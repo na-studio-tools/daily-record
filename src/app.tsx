@@ -6,7 +6,7 @@
 // taken over by a newer version, can't be opened, or is closed by the
 // browser, it says so in plain words instead of showing the check-in.
 
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { CheckIn } from './checkin/CheckIn.tsx'
 import { afterMidnightNote, checkInDate, dayHeading } from './checkin/day.ts'
 import { readHandTestOptions } from './devHandTest.ts'
@@ -20,7 +20,7 @@ import {
 } from './storage/connection.ts'
 import { DB_NAME, DB_VERSION, openTrackerDB, type TrackerDatabase } from './storage/db.ts'
 import { scopeFor, showsTestBanner } from './storage/scope.ts'
-import { getStoredQuestionnaire } from './storage/settings.ts'
+import { getStoredQuestionnaire, requestPersistenceOnce } from './storage/settings.ts'
 
 type View = 'checkin' | 'list' | 'help' | 'setup'
 
@@ -91,6 +91,18 @@ export function App() {
   // scope would make the check-in reload and jump back to its first gap.
   const questionnaire = status.kind === 'ready' ? status.questionnaire : null
   const scope = useMemo(() => (questionnaire ? scopeFor(questionnaire) : null), [questionnaire])
+
+  // D46: the first time the app runs with the real question file loaded, ask
+  // the browser once to keep this app's data, and save its answer. Nothing is
+  // shown either way. (requestPersistenceOnce does nothing for the TEST items
+  // or if it has asked before.)
+  const readyDb = status.kind === 'ready' ? status.db : null
+  const askedThisSession = useRef(false)
+  useEffect(() => {
+    if (!readyDb || !questionnaire || questionnaire.mode !== 'licensed' || askedThisSession.current) return
+    askedThisSession.current = true
+    appWriteGate.run(() => requestPersistenceOnce(readyDb, questionnaire, navigator.storage)).catch(() => {})
+  }, [readyDb, questionnaire])
 
   if (status.kind === 'opening') return <main><p class="loading">Loading…</p></main>
 
@@ -172,6 +184,7 @@ export function App() {
             date={date}
             afterMidnightNote={afterMidnightNote(openedAt)}
             showList={view === 'list'}
+            onScreen={onCheckIn}
             onListClosed={() => setView('checkin')}
           />
         </div>

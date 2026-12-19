@@ -1,0 +1,82 @@
+# Publishes the app to GitHub Pages (D27, Stage 5).
+#
+# Runs every time main is pushed (or by hand from the Actions tab).
+# 1. build: installs exactly the locked packages (npm ci) and runs
+#    npm run check: tests, type check, network scan of the source, build,
+#    and network scan of the BUILT app (D44). If anything fails, it stops
+#    here and nothing is published.
+# 2. deploy: publishes the built app (dist/). Only runs if build passed.
+#
+# Only GitHub's own official actions are used, each pinned to an exact
+# commit so it can't change underneath us. The version is in the comment.
+#
+# The question file is never in the repository (private/ is git-ignored),
+# so the published app starts with the TEST items until a file is loaded
+# on the device.
+
+name: Publish to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Nothing by default; each job asks only for what it needs.
+permissions: {}
+
+# One publish at a time; a newer one waits instead of cutting one off.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make sure no question file is in the repository
+        run: |
+          if [ -e private ]; then
+            echo "The private/ folder must never be in the repository."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+
+      - name: Install exactly the locked packages
+        run: npm ci
+
+      - name: Run every check, build, and scan the built app
+        run: npm run check
+
+      - name: Prepare Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Package the built app
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

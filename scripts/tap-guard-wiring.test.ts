@@ -1,0 +1,30 @@
+// D52: Next, Back, All questions and Get help now are never blocked by the
+// double-tap guard (src/checkin/tapGuard.ts). The guard itself is tested in
+// src/checkin/tapGuard.test.ts.
+
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+// There is no screen-testing set-up (it would need a new package), so this
+// checks the code itself: only the answer buttons go through the guard.
+describe('navigation buttons are never blocked (D52)', () => {
+  const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
+  const checkIn = read('../src/checkin/CheckIn.tsx')
+  const app = read('../src/app.tsx')
+
+  it('in the check-in, exactly one button uses the guard: the answer buttons', () => {
+    const clickLines = checkIn.split('\n').filter((line) => line.includes('onClick='))
+    const guarded = clickLines.filter((line) => line.includes('guard'))
+    expect(guarded).toEqual(['            onClick={() => guard.answer(c.onTap)}'])
+    // Back, Next, the list entries and "Back to the question" are not guarded.
+    expect(clickLines.length).toBeGreaterThan(guarded.length)
+    for (const line of clickLines.filter((l) => /\b(back|next|goTo|onListClosed)\b/.test(l))) {
+      expect(line).not.toContain('guard')
+    }
+  })
+
+  it('All questions and Get help now (in app.tsx) never use the guard', () => {
+    expect(app).not.toMatch(/guard/i)
+  })
+})

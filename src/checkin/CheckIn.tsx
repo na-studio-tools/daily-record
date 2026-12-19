@@ -2,7 +2,7 @@
 // saved on every tap. Only this day's answers, in this set (test or real),
 // are ever loaded (D6, D16).
 
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Questionnaire } from '../questions/types.ts'
 import { appWriteGate } from '../storage/connection.ts'
 import type { RatingValue, Scope, TrackerDatabase } from '../storage/db.ts'
@@ -14,6 +14,7 @@ import {
   questionList, stepTitle, tapAnswer, type DayAnswers, type Step,
 } from './flow.ts'
 import { loadDayAnswers } from './loadDay.ts'
+import { createTapGuard } from './tapGuard.ts'
 
 interface Props {
   db: TrackerDatabase
@@ -22,12 +23,13 @@ interface Props {
   date: string
   afterMidnightNote: string | null // shown under the first bleeding question before 03:00
   showList: boolean // the "All questions" list (D41)
+  onScreen: boolean // false while help or Setup covers the check-in
   onListClosed: () => void
 }
 
 type SaveStatus = 'idle' | 'saved' | 'failed'
 
-export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, showList, onListClosed }: Props) {
+export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, showList, onScreen, onListClosed }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
   const [currentKey, setCurrentKey] = useState<string>('')
   const [status, setStatus] = useState<SaveStatus>('idle')
@@ -41,6 +43,15 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
       setCurrentKey(firstUnansweredKey(buildSteps(questionnaire, loaded), loaded))
     })
   }, [db, scope, date, questionnaire])
+
+  // D52: answer buttons ignore taps for a moment after a screen opens:
+  // a new question, closing the list, coming back from help or Setup, or
+  // the first load. Runs before the screen is drawn.
+  const [guard] = useState(() => createTapGuard())
+  const loaded = answers !== null
+  useLayoutEffect(() => {
+    guard.screenOpened()
+  }, [guard, currentKey, showList, onScreen, loaded])
 
   if (answers === null) return <p class="loading">Loading…</p>
 
@@ -229,7 +240,7 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
             type="button"
             class="choice"
             aria-pressed={c.pressed}
-            onClick={c.onTap}
+            onClick={() => guard.answer(c.onTap)}
             key={c.label}
           >
             <span class="choice-label">{c.label}</span>

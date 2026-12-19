@@ -6,17 +6,28 @@
 // uses buttons instead (CLAUDE.md, Privacy rules D33).
 // Exits with an error, listing every match, if it finds any.
 //
-// What it scans: src/, public/ and index.html.
+// What it scans:
+// - by default: the app's source, src/, public/ and index.html;
+// - with --built: the BUILT app in dist/, exactly as it is published,
+//   library code (Preact, idb) included (D44). This is the final check (D35).
+//   It also fails if dev-only hand-test code (src/devHandTest.ts) got into
+//   the build, and if dist/ holds a question file.
 //
-// Run it with: node scripts/check-no-network.mjs
-// (It is also the last step of: npm run check, and npm test runs it too,
-// through scripts/check-no-network.test.ts.)
+// Run it with: node scripts/check-no-network.mjs          (source)
+//              node scripts/check-no-network.mjs --built  (after vite build)
+// npm run check runs both, building the app in between. npm test runs the
+// source scan too, through scripts/check-no-network.test.ts.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCAN_TARGETS = ['src', 'public', 'index.html']
+const BUILT_TARGETS = ['dist']
+
+// Words that only appear in the dev-only hand-test code (src/devHandTest.ts).
+// None of them may reach the published app.
+const DEV_ONLY = /handtest|hand test|stubborn/gi
 
 // Only text files are scanned. Images such as .png are skipped.
 const TEXT_EXTENSIONS = new Set([
@@ -26,7 +37,14 @@ const TEXT_EXTENSIONS = new Set([
 
 // Fixed labels that mark a file as SVG. They look like web addresses, but
 // browsers never contact them. Only these exact strings are let through.
-const ALLOWED = ['http://www.w3.org/2000/svg', 'http://www.w3.org/1999/xlink']
+// The last two (D44) are the same kind of label, used inside Preact's code
+// to tell ordinary page elements and maths elements apart.
+const ALLOWED = [
+  'http://www.w3.org/2000/svg',
+  'http://www.w3.org/1999/xlink',
+  'http://www.w3.org/1999/xhtml',
+  'http://www.w3.org/1998/Math/MathML',
+]
 
 const PATTERNS = [
   { name: 'web address', regex: /https?:\/\/[^\s"'`)<>]*/gi },
@@ -73,10 +91,19 @@ function listTextFiles(dir) {
   return files
 }
 
+// Pure function: every sign of dev-only hand-test code in a piece of text.
+export function findDevOnlyCode(text) {
+  const found = []
+  text.split('\n').forEach((line, index) => {
+    for (const match of line.matchAll(DEV_ONLY)) found.push({ line: index + 1, match: match[0] })
+  })
+  return found
+}
+
 // Returns every text file to scan, as paths relative to the project folder.
-export function listFilesToScan(root) {
+export function listFilesToScan(root, targets = SCAN_TARGETS) {
   const files = []
-  for (const target of SCAN_TARGETS) {
+  for (const target of targets) {
     const path = join(root, target)
     if (!existsSync(path)) continue
     if (statSync(path).isDirectory()) files.push(...listTextFiles(path))
@@ -97,10 +124,41 @@ export function scanProject(root) {
   return problems
 }
 
+// Scans the BUILT app in dist/ (D44). Same network checks, plus: no
+// dev-only code, and no question file. Every file in dist/ is looked at:
+// text files are scanned, and no file may be named like a question file.
+export function scanBuilt(root) {
+  const dist = join(root, 'dist')
+  if (!existsSync(join(dist, 'index.html'))) {
+    return ['dist/index.html is missing. Build the app first (vite build).']
+  }
+  const problems = []
+  for (const file of listFilesToScan(root, BUILT_TARGETS)) {
+    const text = readFileSync(join(root, file), 'utf8')
+    for (const use of findNetworkUses(text)) problems.push(`${file}:${use.line}  ${use.kind}: ${use.match}`)
+    for (const dev of findDevOnlyCode(text)) problems.push(`${file}:${dev.line}  dev-only code: ${dev.match}`)
+  }
+  for (const file of listAllFiles(dist)) {
+    if (/question/i.test(file)) problems.push(`${relative(root, file)}  looks like a question file`)
+  }
+  return problems
+}
+
+function listAllFiles(dir) {
+  const files = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) files.push(...listAllFiles(path))
+    else files.push(path)
+  }
+  return files
+}
+
 function main() {
   const root = fileURLToPath(new URL('..', import.meta.url))
-  const problems = scanProject(root).map((p) => `  ${p}`)
-  const where = 'src/, public/ and index.html'
+  const built = process.argv.includes('--built')
+  const problems = (built ? scanBuilt(root) : scanProject(root)).map((p) => `  ${p}`)
+  const where = built ? 'the built app (dist/, library code included)' : 'src/, public/ and index.html'
   if (problems.length > 0) {
     console.error(`Network scan FAILED: found ${problems.length} possible network use(s) in ${where}:`)
     console.error(problems.join('\n'))

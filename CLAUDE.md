@@ -42,6 +42,7 @@ Privacy by architecture is a core pillar: we never receive your data. No account
 - D4: The daily check-in uses IAPMD's printable Premenstrual Symptom Tracker (adapted from the DRSP): 11 symptom items and 3 impact items, rated 1–6, wording unchanged except item 12 (D37). The real question file is never shared until IAPMD gives permission.
 - D37: item 12 uses the instrument's original wording. This is the only change from the printed form, and a documented exception to D4.
 - `npm test` scans `src/`, `public/` and `index.html` for banned network APIs and `<form>` (`scripts/check-no-network.mjs`).
+- D44: `npm run check` also builds the app and scans the BUILT app in `dist/`, library code included (`--built`). It fails on any banned network API, on dev-only hand-test code, or on a file named like a question file. Vite's module-preload helper is off (`build.modulePreload.polyfill = false`). The only web-address-like strings let through are fixed labels the browser never contacts: the SVG, XLink, XHTML and MathML namespace labels (the last two are inside Preact).
 
 ## Data model (IndexedDB stores)
 - `ratings`: one per date + itemId. value 1–6 or empty; firstSavedAt, lastEditedAt.
@@ -50,6 +51,7 @@ Privacy by architecture is a core pillar: we never receive your data. No account
 - `history`: every edit, with old and new value, written in the same step as the change.
 - `notes`: per date or cycle.
 - `settings`: questionnaire mode, persistent-storage result, schema version.
+  - D46: `persistentStorage` = the browser's answer to `navigator.storage.persist()` (`granted`, `not granted` or `unavailable`) and when it was asked. Asked once, the first time the app runs with the real question file loaded; never in TEST mode; nothing shown to the person.
 Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed, never stored.
 
 ## Cycle rules
@@ -67,6 +69,9 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - One question per screen, Back and Next, "N of M" progress, the day at the top. Saved on every tap; tapping a chosen answer again clears it.
 - "Get help now" on every screen. Its numbers are tap-to-call links (tel:999, tel:116123). Wording is a DRAFT awaiting clinical review.
 - D41: an "All questions" button on every check-in screen, next to "Get help now". It lists today's questions, each marked answered or empty; tapping one jumps to it. Today only, never other days (D16).
+- D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or Setup, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked. No message (`src/checkin/tapGuard.ts`).
+- D42/D47: the app never hangs on "Loading…". An older open copy gives way to a newer version: no new saves, wait for saves in progress, close, reload. It says "Your answers are saved" only if every save in progress succeeded. Plain messages for blocked, can't open, newer version open and connection lost (`src/storage/connection.ts`).
+- D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
 
 ## Test answers are kept apart (D6)
 - Every rating is saved with the instrumentId it was answered under. Placeholder TEST items use the instrumentId `placeholder`; a real question file may not use that id.
@@ -92,19 +97,24 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 
 ## Hosting (D27)
 GitHub Pages, public repo. The questionnaire item file never goes in the repo.
+- D50: a dedicated GitHub account that hosts only this app. (Every repo under one account shares the address `<username>.github.io`, and with it one browser storage area, so no other site may live there.) Nothing in the code depends on the username or repo name.
+- Relative base path (`base: './'` in `vite.config.ts`), so the build works under `https://<username>.github.io/<repo>/`. Check locally with `npm run preview:subfolder`, then open `http://localhost:4173/subfolder-check/`.
+- `.github/workflows/pages.yml` publishes on every push to main. It runs `npm ci` and `npm run check` and publishes nothing if anything fails. Only GitHub's official actions, each pinned to an exact commit: checkout, setup-node, configure-pages, upload-pages-artifact (which uses upload-artifact inside), deploy-pages.
+- The published app starts with the TEST items until a question file is loaded on the device.
 
-## Next session (Sat 19 Dec)
-Start with the sync check as usual, then, in this order:
-1. **D42: database upgrade must never hang.** (Handle `versionchange`, `blocked` and an unexpected close.) If an older copy of the app (another tab, or the phone app in the background) holds the database open, it must give way: close its connection and reload onto the new version. If the upgrade is still blocked, show "This app is open in another tab or window. Close it and this page will carry on." instead of "Loading…". If the database can't be opened at all, say so plainly. The automatic reload must never lose a saved answer. Tests: recreate a blocked upgrade; a half-done check-in is still there after the reload. Files: `src/storage/db.ts`, `src/app.tsx`.
-2. **Stage 5: on the phone.**
+## Devices
+- D51: the laptop is for development only. Never export from the laptop.
+- iOS: the question file is loaded, and check-ins are done, only in the Home Screen app, never in a Safari tab. On iOS, the Home Screen app and Safari keep separate storage.
+
+## Stage 5: on the phone (Sat 19 Dec)
+Done: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent storage), D52 (double-tap guard), relative base path, Pages workflow.
+Still to do, in this order:
    - Turn on Remote Control.
-   - I create a GitHub account: free plan, "Keep my email addresses private" on, and the GitHub noreply address for commits.
-   - D44: extend the network scan to the BUILT app (`dist/`, library code included, gap 6) and run it before the first push. This is the final check (D35). If it flags Vite's module-preload polyfill, turn the polyfill off (`build.modulePreload.polyfill = false`) instead of adding a scanner exception. If that causes any problem, stop and ask.
-   - Publish to GitHub Pages (fix the sub-folder paths).
+   - D50: create the dedicated GitHub account: free plan, "Keep my email addresses private" and "Block command line pushes that expose my email" on. Create an empty PUBLIC repository (no README, licence or .gitignore). Pages source: "GitHub Actions".
+   - Set the commit author on all commits to the GitHub noreply address, add the remote, push. The workflow publishes.
    - After publishing, live network check: during a check-in, the browser's network log shows requests only for the app's own files on its own host (GEN-04).
    - AirDrop `private/questions.json` to the phone's Files app. Never email it or put it in a cloud folder.
-   - Open the app on the phone, Add to Home Screen, load the file, and check that a check-in saves.
-   - D46: the first time the app runs with the real question file, call `navigator.storage.persist()` once and save the result in settings. Show no alarming message either way.
+   - Open the app in Safari, Add to Home Screen, then open the Home Screen app. Load the file there (never in a Safari tab) and check that a check-in saves.
    - Not in Stage 5: offline support and cycle-day counting (Sun 20 Dec).
      - D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
 

@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { findNetworkUses, listFilesToScan, scanProject } from './check-no-network.mjs'
+import {
+  findDevOnlyCode, findNetworkUses, listFilesToScan, scanBuilt, scanProject,
+} from './check-no-network.mjs'
 
 describe('findNetworkUses', () => {
   it('finds nothing in ordinary code', () => {
@@ -28,6 +33,13 @@ describe('findNetworkUses', () => {
 
   it('ignores words that merely contain "fetch"', () => {
     expect(findNetworkUses('const prefetched = true\nrefetchCount++')).toEqual([])
+  })
+
+  it("lets through Preact's two fixed labels (D44), and only exactly", () => {
+    expect(findNetworkUses('a="http://www.w3.org/1999/xhtml"')).toEqual([])
+    expect(findNetworkUses('a="http://www.w3.org/1998/Math/MathML"')).toEqual([])
+    expect(findNetworkUses('"http://www.w3.org/1999/xhtml/x"')).toHaveLength(1)
+    expect(findNetworkUses('"http://www.w3.org/1998/Math/MathML2"')).toHaveLength(1)
   })
 
   it('lets through only the exact SVG labels', () => {
@@ -122,5 +134,65 @@ describe('the real project', () => {
   it('has nothing that could send data off the device, and no <form>', () => {
     const root = fileURLToPath(new URL('..', import.meta.url))
     expect(scanProject(root)).toEqual([])
+  })
+})
+
+// D44: the scan of the BUILT app (dist/). These use a made-up dist/ folder
+// in a temporary place; the real one is scanned by npm run check after building.
+describe('scanBuilt', () => {
+  function madeUpProject(files: Record<string, string>) {
+    const root = mkdtempSync(join(tmpdir(), 'scan-built-'))
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(root, path, '..'), { recursive: true })
+      writeFileSync(join(root, path), text)
+    }
+    return root
+  }
+  const withRoot = (files: Record<string, string>, check: (root: string) => void) => {
+    const root = madeUpProject(files)
+    try { check(root) } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+
+  it('passes a clean build', () => {
+    withRoot({ 'dist/index.html': '<div id="app"></div>', 'dist/assets/index.js': 'const a = 1' }, (root) => {
+      expect(scanBuilt(root)).toEqual([])
+    })
+  })
+
+  it('fails if the app has not been built', () => {
+    withRoot({ 'src/main.tsx': '' }, (root) => {
+      expect(scanBuilt(root)).toEqual(['dist/index.html is missing. Build the app first (vite build).'])
+    })
+  })
+
+  it('finds network uses in library code, such as a module-preload fetch', () => {
+    withRoot({ 'dist/index.html': '', 'dist/assets/index.js': 'function n(e){fetch(e.href,n)}' }, (root) => {
+      expect(scanBuilt(root)).toEqual(['dist/assets/index.js:1  fetch call: fetch('])
+    })
+  })
+
+  it('finds dev-only hand-test code', () => {
+    withRoot({ 'dist/index.html': '', 'dist/assets/index.js': 'x.has(`handtest`)' }, (root) => {
+      expect(scanBuilt(root)).toEqual(['dist/assets/index.js:1  dev-only code: handtest'])
+    })
+  })
+
+  it('finds a question file, whatever its type', () => {
+    withRoot({ 'dist/index.html': '', 'dist/questions.json': '{}', 'dist/assets/Questions.bin': '' }, (root) => {
+      expect(scanBuilt(root)).toHaveLength(2)
+    })
+  })
+})
+
+describe('findDevOnlyCode', () => {
+  it('finds the hand-test words in any capitals, with line numbers', () => {
+    expect(findDevOnlyCode('a\nHAND TEST b\nstubborn')).toEqual([
+      { line: 2, match: 'HAND TEST' },
+      { line: 3, match: 'stubborn' },
+    ])
+  })
+
+  it('finds nothing in ordinary code', () => {
+    expect(findDevOnlyCode('const handle = 1; const test = 2')).toEqual([])
   })
 })

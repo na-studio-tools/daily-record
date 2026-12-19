@@ -47,3 +47,56 @@ export async function getStoredQuestionnaire(db: TrackerDatabase): Promise<Store
 export async function unloadQuestionnaire(db: TrackerDatabase): Promise<void> {
   await db.delete('settings', QUESTIONNAIRE_KEY)
 }
+
+// ----- Keeping this app's data (D46) -----
+// Browsers, iOS in particular, may clear a website's stored data to free up
+// space (R1). Asking navigator.storage.persist() makes that less likely.
+// It is asked ONCE, the first time the app runs with the real question file
+// loaded, and the answer is kept in settings. Nothing is shown to the person.
+// This only talks to the browser on this device; nothing leaves it.
+
+const PERSISTENCE_KEY = 'persistentStorage'
+
+// 'granted' / 'not granted': the browser's answer.
+// 'unavailable': this browser can't be asked, or asking failed.
+export type PersistenceResult = 'granted' | 'not granted' | 'unavailable'
+
+export interface PersistenceRecord {
+  result: PersistenceResult
+  askedAt: string
+}
+
+// The one part of navigator.storage used here. Tests pass a made-up one.
+export interface PersistAsker {
+  persist?: () => Promise<boolean>
+}
+
+// Asks once and saves the answer. Returns what was saved, or null if nothing
+// was asked (TEST items in use, or asked before).
+export async function requestPersistenceOnce(
+  db: TrackerDatabase,
+  questionnaire: Questionnaire,
+  storage: PersistAsker | undefined,
+  now: Date = new Date(),
+): Promise<PersistenceRecord | null> {
+  if (questionnaire.mode !== 'licensed') return null
+  if (await db.get('settings', PERSISTENCE_KEY)) return null
+
+  let result: PersistenceResult = 'unavailable'
+  if (storage && typeof storage.persist === 'function') {
+    try {
+      result = (await storage.persist()) ? 'granted' : 'not granted'
+    } catch {
+      result = 'unavailable'
+    }
+  }
+  const record: PersistenceRecord = { result, askedAt: now.toISOString() }
+  await db.put('settings', { key: PERSISTENCE_KEY, value: record })
+  return record
+}
+
+// What was saved, or null if the browser hasn't been asked yet.
+export async function getPersistenceRecord(db: TrackerDatabase): Promise<PersistenceRecord | null> {
+  const record = await db.get('settings', PERSISTENCE_KEY)
+  return (record?.value as PersistenceRecord | undefined) ?? null
+}
