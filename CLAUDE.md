@@ -105,18 +105,20 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 ## Devices
 - D51: the laptop is for development only. Never export from the laptop.
 - iOS: the question file is loaded, and check-ins are done, only in the Home Screen app, never in a Safari tab. On iOS, the Home Screen app and Safari keep separate storage.
+- The question file reaches a phone by AirDrop only, saved to On My iPhone (not iCloud Drive). Never email it or put it in a cloud folder.
 
-## Stage 5: on the phone (Sat 19 Dec)
-Done: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent storage), D52 (double-tap guard), relative base path, Pages workflow.
-Still to do, in this order:
-   - Turn on Remote Control.
-   - D54: GitHub organisation and empty public repo created; "Keep my email addresses private" and "Block command line pushes that expose my email" on; Pages source "GitHub Actions". (Done.)
-   - Commit author set to the GitHub noreply address on all commits and in this repo's local git config (never the global one). (Done.) Remote added. (Done.) Push with VS Code's browser sign-in, organisation access granted, two-factor sign-in on (D56). The workflow publishes.
-   - After publishing, live network check: during a check-in, the browser's network log shows requests only for the app's own files on its own host (GEN-04).
-   - AirDrop `private/questions.json` to the phone's Files app. Never email it or put it in a cloud folder.
-   - Open the app in Safari, Add to Home Screen, then open the Home Screen app. Load the file there (never in a Safari tab) and check that a check-in saves.
-   - Not in Stage 5: offline support and cycle-day counting (Sun 20 Dec).
-     - D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
+## Stage 5: done (Sat 19 Dec)
+- Published at https://na-studio-tools.github.io/daily-record/ by the Pages workflow, on every push to `main` (D54, D56).
+- Live network check on the laptop passed (GEN-04): only the app's own files from its own host, and nothing sent when answering. Next time, run it in a Chrome Guest window: browser extensions add their own rows.
+- Installed on a phone from the Home Screen, with the question file loaded there (never in a Safari tab).
+- Also done in Stage 5: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent storage), D52 (double-tap guard), relative base path, commit author set to the GitHub noreply address in this repo's local git config only.
+
+## Next session (Sun 20 Dec)
+Start with the sync check. Decisions to expect: D57–D59. Then, in this order, to be confirmed at the sync check:
+1. D59: the bottom button in the "All questions" list ("Back to the question") should take the user back to "the last question". Before any code, describe what it does now and ask which behaviour is meant.
+2. Export and backup (D34, R1), needed by Sat 26 Dec.
+3. Offline support (the service worker). D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
+4. Cycle-day counting (D14).
 
 ## Not now
 - D25 "How I'd describe it" line (needs clinical review first).
