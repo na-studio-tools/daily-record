@@ -125,6 +125,7 @@ Still to do, in this order:
 
 ## Not now / before other users
 - D56: consider branch protection on `main`, requiring two-factor sign-in for the organisation, and pushing with a fine-grained token limited to this repository instead of the browser sign-in.
+- D58: Privacy page must state that the phone's own backup (e.g. iCloud Backup) may include the app's stored data and the question file. This is controlled by the user's phone settings, not the app. Never claim either way what iOS includes.
 
 ## Still open (ask, don't decide)
 A rule for very short cycles.
