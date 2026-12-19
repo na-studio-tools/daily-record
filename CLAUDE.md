@@ -42,7 +42,7 @@ Privacy by architecture is a core pillar: we never receive your data. No account
 - D4: The daily check-in uses IAPMD's printable Premenstrual Symptom Tracker (adapted from the DRSP): 11 symptom items and 3 impact items, rated 1–6, wording unchanged except item 12 (D37). The real question file is never shared until IAPMD gives permission.
 - D37: item 12 uses the instrument's original wording. This is the only change from the printed form, and a documented exception to D4.
 - `npm test` scans `src/`, `public/` and `index.html` for banned network APIs and `<form>` (`scripts/check-no-network.mjs`).
-- D44: `npm run check` also builds the app and scans the BUILT app in `dist/`, library code included (`--built`). It fails on any banned network API, on dev-only hand-test code, or on a file named like a question file. Vite's module-preload helper is off (`build.modulePreload.polyfill = false`). The only web-address-like strings let through are fixed labels the browser never contacts: the SVG, XLink, XHTML and MathML namespace labels (the last two are inside Preact).
+- D44: `npm run check` also builds the app and scans the BUILT app in `dist/`, library code included (`--built`). It fails on any banned network API, on dev-only hand-test code, or on a file named like a question file. Vite's module-preload helper is off (`build.modulePreload.polyfill = false`). The only web-address-like strings let through are fixed labels the browser never contacts: the SVG and XLink namespace labels, and (D53) exactly `http://www.w3.org/1999/xhtml` and `http://www.w3.org/1998/Math/MathML`, which are inside Preact. No other exceptions.
 
 ## Data model (IndexedDB stores)
 - `ratings`: one per date + itemId. value 1–6 or empty; firstSavedAt, lastEditedAt.
@@ -97,7 +97,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 
 ## Hosting (D27)
 GitHub Pages, public repo. The questionnaire item file never goes in the repo.
-- D50: a dedicated GitHub account that hosts only this app. (Every repo under one account shares the address `<username>.github.io`, and with it one browser storage area, so no other site may live there.) Nothing in the code depends on the username or repo name.
+- D54 (replaces D50): the repo lives in a free GitHub organisation, `na-studio-tools`, owned by the owner's existing account. The organisation hosts only this app. The app's address is `https://na-studio-tools.github.io/daily-record/`; its browser storage is separate from the personal `github.io` address. (Every repo in one organisation shares `<org>.github.io` and with it one browser storage area, so no other site may live there.) The organisation and repo names are permanent. Nothing in the code depends on them.
 - Relative base path (`base: './'` in `vite.config.ts`), so the build works under `https://<username>.github.io/<repo>/`. Check locally with `npm run preview:subfolder`, then open `http://localhost:4173/subfolder-check/`.
 - `.github/workflows/pages.yml` publishes on every push to main. It runs `npm ci` and `npm run check` and publishes nothing if anything fails. Only GitHub's official actions, each pinned to an exact commit: checkout, setup-node, configure-pages, upload-pages-artifact (which uses upload-artifact inside), deploy-pages.
 - The published app starts with the TEST items until a question file is loaded on the device.
@@ -110,8 +110,8 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 Done: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent storage), D52 (double-tap guard), relative base path, Pages workflow.
 Still to do, in this order:
    - Turn on Remote Control.
-   - D50: create the dedicated GitHub account: free plan, "Keep my email addresses private" and "Block command line pushes that expose my email" on. Create an empty PUBLIC repository (no README, licence or .gitignore). Pages source: "GitHub Actions".
-   - Set the commit author on all commits to the GitHub noreply address, add the remote, push. The workflow publishes.
+   - D54: GitHub organisation and empty public repo created; "Keep my email addresses private" and "Block command line pushes that expose my email" on; Pages source "GitHub Actions". (Done.)
+   - Commit author set to the GitHub noreply address on all commits and in this repo's local git config (never the global one). (Done.) Add the remote, push. The workflow publishes.
    - After publishing, live network check: during a check-in, the browser's network log shows requests only for the app's own files on its own host (GEN-04).
    - AirDrop `private/questions.json` to the phone's Files app. Never email it or put it in a cloud folder.
    - Open the app in Safari, Add to Home Screen, then open the Home Screen app. Load the file there (never in a Safari tab) and check that a check-in saves.
