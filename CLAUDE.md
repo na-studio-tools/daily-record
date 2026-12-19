@@ -24,7 +24,7 @@ TypeScript + Vite + Preact. `idb` for IndexedDB. Vitest for tests. A hand-writte
 5. The questionnaire item file lives in `private/`, which is git-ignored. Do not open, copy or quote anything in `private/`. Use placeholder items (`item01`, `item02`…) in code and tests. The real questions are never bundled into the build; they are loaded onto the device while the app is running.
 6. Never describe storage as encrypted. It isn't.
 7. Say "people with menstrual cycles", not "women". Don't imply everyone gets worse before a period.
-8. Nothing personal or identifying goes in this repository. It will be public.
+8. D55: Nothing personal or identifying goes into the repository's content (files, comments, tests, commit messages). The only exception is the GitHub account name and noreply address that GitHub itself shows on commits and Actions runs (D54). Nothing in the repo may suggest that anyone involved uses the app (D43).
 9. Never put real health data in any design tool, artifact or outside service. Use mock data only, clearly labelled MOCK (D30).
 10. D18: the clinician covered by D18 is never named in anything public: no file (this one included), comment, test or commit message. Refer to "D18" only.
 
@@ -111,7 +111,7 @@ Done: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent stora
 Still to do, in this order:
    - Turn on Remote Control.
    - D54: GitHub organisation and empty public repo created; "Keep my email addresses private" and "Block command line pushes that expose my email" on; Pages source "GitHub Actions". (Done.)
-   - Commit author set to the GitHub noreply address on all commits and in this repo's local git config (never the global one). (Done.) Add the remote, push. The workflow publishes.
+   - Commit author set to the GitHub noreply address on all commits and in this repo's local git config (never the global one). (Done.) Remote added. (Done.) Push with VS Code's browser sign-in, organisation access granted, two-factor sign-in on (D56). The workflow publishes.
    - After publishing, live network check: during a check-in, the browser's network log shows requests only for the app's own files on its own host (GEN-04).
    - AirDrop `private/questions.json` to the phone's Files app. Never email it or put it in a cloud folder.
    - Open the app in Safari, Add to Home Screen, then open the Home Screen app. Load the file there (never in a Safari tab) and check that a check-in saves.
@@ -122,6 +122,9 @@ Still to do, in this order:
 - D25 "How I'd describe it" line (needs clinical review first).
 - npm's 5 "moderate" security warnings. All come from Preact's build helper (`@preact/preset-vite`), which runs on the computer only and isn't shipped. npm's suggested fix (`--force`) makes breaking changes.
 - Network scanner gaps 3, 4, 7, 8 (later task; gap 6 moved into Stage 5, D44): bare `fetch` without a bracket; `//host` addresses without http; WebRTC and WebTransport; a narrow exception for the service worker.
+
+## Not now / before other users
+- D56: consider branch protection on `main`, requiring two-factor sign-in for the organisation, and pushing with a fine-grained token limited to this repository instead of the browser sign-in.
 
 ## Still open (ask, don't decide)
 A rule for very short cycles.
