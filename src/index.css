@@ -1,0 +1,186 @@
+/* Phone-first styles. System fonts only: nothing is downloaded.
+   Answer buttons all look the same: no severity or good/bad colours. */
+
+:root {
+  --text: #1d1b20;
+  --muted: #5a5660;
+  --bg: #ffffff;
+  --border: #b9b5be;
+  --accent: #2f4a73;
+  --accent-bg: #e4ebf5;
+  --warn-bg: #fff3c4;
+  --warn-text: #4a3b00;
+  font: 18px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+main {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem 2rem;
+}
+
+h2 { font-size: 1.35rem; line-height: 1.3; margin: 0.5rem 0 1rem; }
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  min-height: 3rem;
+  padding: 0.6rem 1rem;
+  border: 2px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--bg);
+}
+
+button:disabled { opacity: 0.4; cursor: default; }
+
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.test-banner {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 700;
+  text-align: center;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.day { margin: 0; }
+
+.top-buttons { display: flex; flex-direction: column; gap: 0.4rem; flex-shrink: 0; }
+
+.top-button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.top-button[aria-pressed='true'] { background: var(--accent-bg); border-color: var(--accent); }
+
+.help-button { border-color: var(--accent); color: var(--accent); }
+
+.day-note { margin: -0.5rem 0 1rem; color: var(--muted); }
+
+a { color: var(--accent); font-weight: 700; }
+
+.question-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.list-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  border-width: 1px;
+}
+.list-title { flex: 1; }
+.mark { flex-shrink: 0; font-size: 0.85rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 0.3rem; }
+/* Answered/empty marks are plain: no good/bad colours. */
+.mark-answered { color: var(--accent); background: var(--accent-bg); }
+.mark-empty { color: var(--muted); border: 1px dashed var(--border); }
+
+.progress { color: var(--muted); margin: 1rem 0 0; font-size: 0.9rem; }
+
+.choices { display: flex; flex-direction: column; gap: 0.6rem; }
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  min-height: 3.5rem;
+  text-align: left;
+}
+
+.choice-label { font-size: 1.25rem; font-weight: 700; min-width: 1.5rem; }
+.choice-detail { color: var(--muted); }
+
+.choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.choice[aria-pressed='true'] .choice-detail { color: var(--text); }
+.choice[aria-pressed='true']::after { content: '✓ chosen'; margin-left: auto; font-size: 0.9rem; color: var(--accent); }
+
+.note { color: var(--muted); font-size: 0.95rem; margin-top: 1rem; }
+.hint { color: var(--muted); font-size: 0.85rem; margin: 1rem 0 0; }
+
+.status { min-height: 1.5rem; margin: 0.5rem 0 0; font-weight: 600; }
+.status-saved { color: var(--accent); }
+.status-failed { color: var(--warn-text); background: var(--warn-bg); padding: 0.4rem 0.6rem; border-radius: 0.4rem; }
+
+/* On question screens, "Saved" and Back/Next stay visible at the bottom of
+   the screen, even when the answers are taller than the phone screen. */
+.footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: 1rem;
+  padding: 0.4rem 0 env(safe-area-inset-bottom);
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+.footer .status { margin: 0; text-align: center; }
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-bottom: 0.75rem;
+}
+.footer .nav { margin-top: 0.25rem; }
+.nav button { flex: 1; min-height: 3.25rem; font-weight: 600; }
+
+.empty-list { padding-left: 1.2rem; }
+.empty-list li { margin: 0.35rem 0; }
+.link-button {
+  min-height: 2.75rem;
+  border: none;
+  padding: 0.25rem 0;
+  text-align: left;
+  text-decoration: underline;
+  color: var(--accent);
+  background: none;
+}
+
+.draft-label {
+  display: inline-block;
+  margin: 1rem 0 0;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.4rem;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.loading { margin-top: 2rem; color: var(--muted); }
+
+/* Setup screen */
+h3 { font-size: 1.1rem; margin: 1.5rem 0 0.25rem; }
+.wide { width: 100%; min-height: 3.25rem; font-weight: 600; margin-top: 0.5rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.message { margin-top: 1rem; padding: 0.6rem 0.8rem; border-radius: 0.5rem; }
+.message p { margin: 0.3rem 0; }
+.message-ok { background: var(--accent-bg); }
+.message-problem { background: var(--warn-bg); color: var(--warn-text); }
+.banner-link { color: var(--warn-text); font-weight: 700; min-height: 2.5rem; }
+.page-foot { text-align: center; margin-top: 1.5rem; }

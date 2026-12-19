@@ -1,0 +1,246 @@
+// The check-in for one day: one question per screen, Back and Next,
+// saved on every tap. Only this day's answers, in this set (test or real),
+// are ever loaded (D6, D16).
+
+import { useEffect, useRef, useState } from 'preact/hooks'
+import type { Questionnaire } from '../questions/types.ts'
+import type { RatingValue, Scope, TrackerDatabase } from '../storage/db.ts'
+import {
+  applyBleedingChange, answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating,
+} from '../storage/records.ts'
+import {
+  BLEEDING_QUESTIONS, PERIOD_START_NOTE, buildSteps, emptySteps, firstUnansweredKey, isAnswered,
+  questionList, stepTitle, tapAnswer, type DayAnswers, type Step,
+} from './flow.ts'
+import { loadDayAnswers } from './loadDay.ts'
+
+interface Props {
+  db: TrackerDatabase
+  questionnaire: Questionnaire
+  scope: Scope
+  date: string
+  afterMidnightNote: string | null // shown under the first bleeding question before 03:00
+  showList: boolean // the "All questions" list (D41)
+  onListClosed: () => void
+}
+
+type SaveStatus = 'idle' | 'saved' | 'failed'
+
+export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, showList, onListClosed }: Props) {
+  const [answers, setAnswers] = useState<DayAnswers | null>(null)
+  const [currentKey, setCurrentKey] = useState<string>('')
+  const [status, setStatus] = useState<SaveStatus>('idle')
+  const [statusCount, setStatusCount] = useState(0) // makes "Saved" re-appear on every tap
+  const timer = useRef<number | undefined>(undefined)
+
+  // On opening (and after a reload): load this day, go to the first gap.
+  useEffect(() => {
+    loadDayAnswers(db, scope, date).then((loaded) => {
+      setAnswers(loaded)
+      setCurrentKey(firstUnansweredKey(buildSteps(questionnaire, loaded), loaded))
+    })
+  }, [db, scope, date, questionnaire])
+
+  if (answers === null) return <p class="loading">Loading…</p>
+
+  const steps = buildSteps(questionnaire, answers)
+  const index = steps.findIndex((s) => s.key === currentKey)
+  const step: Step | undefined = steps[index]
+
+  function showStatus(next: SaveStatus) {
+    setStatus(next)
+    setStatusCount((n) => n + 1)
+    window.clearTimeout(timer.current)
+    if (next === 'saved') timer.current = window.setTimeout(() => setStatus('idle'), 2000)
+  }
+
+  // Show the new answer straight away, then save it. If saving fails,
+  // say so and reload what is really saved.
+  async function save(update: DayAnswers, write: () => Promise<unknown>) {
+    setAnswers(update)
+    try {
+      await write()
+      showStatus('saved')
+    } catch {
+      showStatus('failed')
+      setAnswers(await loadDayAnswers(db, scope, date))
+    }
+  }
+
+  function tapRating(itemId: string, value: RatingValue) {
+    const next = tapAnswer(answers!.ratings[itemId], value)
+    save({ ...answers!, ratings: { ...answers!.ratings, [itemId]: next } }, () =>
+      saveRating(db, scope, date, itemId, next),
+    )
+  }
+
+  function tapAnyBleeding(value: boolean) {
+    const next = tapAnswer(answers!.bleeding.anyBleeding, value)
+    const bleeding = applyBleedingChange(answers!.bleeding, { question: 'anyBleeding', answer: next })
+    save({ ...answers!, bleeding }, () => answerAnyBleeding(db, scope.dataset, date, next))
+  }
+
+  function tapKind(value: 'spotting' | 'bleeding') {
+    // This screen only appears after a Yes, so the current answer is never 'none'.
+    const current = answers!.bleeding.value === 'none' ? null : answers!.bleeding.value
+    const next = tapAnswer(current, value)
+    const bleeding = applyBleedingChange(answers!.bleeding, { question: 'value', answer: next })
+    save({ ...answers!, bleeding }, () => answerBleedingKind(db, scope.dataset, date, next))
+  }
+
+  function tapPeriodStart(value: boolean) {
+    const next = tapAnswer(answers!.bleeding.periodStart, value)
+    const bleeding = applyBleedingChange(answers!.bleeding, { question: 'periodStart', answer: next })
+    save({ ...answers!, bleeding }, () => answerPeriodStart(db, scope.dataset, date, next))
+  }
+
+  const goTo = (key: string) => {
+    setCurrentKey(key)
+    setStatus('idle')
+    onListClosed()
+    window.scrollTo(0, 0)
+  }
+  const back = () => goTo(index > 0 ? steps[index - 1].key : steps[0].key)
+  const next = () => goTo(index < steps.length - 1 ? steps[index + 1].key : 'done')
+
+  // ----- "All questions" (D41) -----
+  if (showList) {
+    return (
+      <section class="screen">
+        <h2>All questions for today</h2>
+        <ol class="question-list">
+          {questionList(steps, answers).map((entry) => (
+            <li key={entry.key}>
+              <button type="button" class="list-entry" onClick={() => goTo(entry.key)}>
+                <span class="list-title">{entry.title}</span>
+                <span class={entry.answered ? 'mark mark-answered' : 'mark mark-empty'}>
+                  {entry.answered ? 'Answered' : 'Empty'}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <nav class="nav">
+          <button type="button" onClick={onListClosed}>Back to the question</button>
+        </nav>
+      </section>
+    )
+  }
+
+  const statusLine = (
+    <p class={`status status-${status}`} role="status" aria-live="polite" key={statusCount}>
+      {status === 'saved' && 'Saved'}
+      {status === 'failed' && 'Not saved. Please tap your answer again.'}
+    </p>
+  )
+
+  // ----- "Done for today" -----
+  if (!step) {
+    const empty = emptySteps(steps, answers)
+    return (
+      <section class="screen">
+        <h2>Done for today</h2>
+        {empty.length === 0 ? (
+          <p>Every question for today has an answer.</p>
+        ) : (
+          <>
+            <p>
+              {empty.length === 1 ? 'One question is' : `${empty.length} questions are`} still empty.
+              Tap one to go back to it, or leave it empty.
+            </p>
+            <ul class="empty-list">
+              {empty.map((s) => (
+                <li key={s.key}>
+                  <button type="button" class="link-button" onClick={() => goTo(s.key)}>
+                    {stepTitle(s)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p>
+              Partial days still count. A day with empty answers is kept, and will show as partial.
+            </p>
+          </>
+        )}
+        <nav class="nav">
+          <button type="button" onClick={() => goTo(steps[steps.length - 1].key)}>Back</button>
+        </nav>
+      </section>
+    )
+  }
+
+  // ----- One question -----
+  let question: string
+  let choices: { label: string; detail?: string; pressed: boolean; onTap: () => void }[]
+  let note: string | undefined
+  let dayNote: string | null = null
+
+  if (step.kind === 'item') {
+    const current = answers.ratings[step.item.id]
+    const labels = questionnaire.scale.labels
+    question = step.item.text
+    choices = ([1, 2, 3, 4, 5, 6] as const).map((value) => ({
+      label: String(value),
+      detail: labels?.[value - 1],
+      pressed: current === value,
+      onTap: () => tapRating(step.item.id, value),
+    }))
+  } else if (step.kind === 'anyBleeding') {
+    const current = answers.bleeding.anyBleeding
+    question = BLEEDING_QUESTIONS.anyBleeding
+    dayNote = afterMidnightNote
+    choices = [
+      { label: 'Yes', pressed: current === true, onTap: () => tapAnyBleeding(true) },
+      { label: 'No', pressed: current === false, onTap: () => tapAnyBleeding(false) },
+    ]
+  } else if (step.kind === 'bleedingKind') {
+    const current = answers.bleeding.value
+    question = BLEEDING_QUESTIONS.bleedingKind
+    choices = [
+      { label: 'Spotting', pressed: current === 'spotting', onTap: () => tapKind('spotting') },
+      { label: 'Bleeding', pressed: current === 'bleeding', onTap: () => tapKind('bleeding') },
+    ]
+  } else {
+    const current = answers.bleeding.periodStart
+    question = BLEEDING_QUESTIONS.periodStart
+    note = PERIOD_START_NOTE
+    choices = [
+      { label: 'Yes', pressed: current === true, onTap: () => tapPeriodStart(true) },
+      { label: 'No', pressed: current === false, onTap: () => tapPeriodStart(false) },
+    ]
+  }
+
+  return (
+    <section class="screen">
+      <p class="progress">
+        {index + 1} of {steps.length}
+        {!isAnswered(step, answers) && ' · not answered yet'}
+      </p>
+      <h2 class="question">{question}</h2>
+      {dayNote && <p class="day-note">{dayNote}</p>}
+      <div class="choices">
+        {choices.map((c) => (
+          <button
+            type="button"
+            class="choice"
+            aria-pressed={c.pressed}
+            onClick={c.onTap}
+            key={c.label}
+          >
+            <span class="choice-label">{c.label}</span>
+            {c.detail && <span class="choice-detail">{c.detail}</span>}
+          </button>
+        ))}
+      </div>
+      {note && <p class="note">{note}</p>}
+      <p class="hint">Tap a chosen answer again to clear it. You can skip any question.</p>
+      <div class="footer">
+        {statusLine}
+        <nav class="nav">
+          <button type="button" onClick={back} disabled={index === 0}>Back</button>
+          <button type="button" onClick={next}>Next</button>
+        </nav>
+      </div>
+    </section>
+  )
+}

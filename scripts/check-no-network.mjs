@@ -1,0 +1,115 @@
+// Scans the app's own files for anything that could send data off the device:
+// web addresses (http:// or https://), fetch( calls, and the browser features
+// XMLHttpRequest, WebSocket, EventSource, sendBeacon and importScripts.
+// It also finds forms and ways of sending them (<form>, formaction, .submit(,
+// requestSubmit), because a form can send answers to a web address. The app
+// uses buttons instead (CLAUDE.md, Privacy rules D33).
+// Exits with an error, listing every match, if it finds any.
+//
+// What it scans: src/, public/ and index.html.
+//
+// Run it with: node scripts/check-no-network.mjs
+// (It is also the last step of: npm run check, and npm test runs it too,
+// through scripts/check-no-network.test.ts.)
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { extname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const SCAN_TARGETS = ['src', 'public', 'index.html']
+
+// Only text files are scanned. Images such as .png are skipped.
+const TEXT_EXTENSIONS = new Set([
+  '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs',
+  '.css', '.html', '.json', '.svg', '.md', '.webmanifest',
+])
+
+// Fixed labels that mark a file as SVG. They look like web addresses, but
+// browsers never contact them. Only these exact strings are let through.
+const ALLOWED = ['http://www.w3.org/2000/svg', 'http://www.w3.org/1999/xlink']
+
+const PATTERNS = [
+  { name: 'web address', regex: /https?:\/\/[^\s"'`)<>]*/gi },
+  { name: 'fetch call', regex: /\bfetch\s*\(/g },
+  { name: 'XMLHttpRequest', regex: /\bXMLHttpRequest\b/g },
+  { name: 'WebSocket', regex: /\bWebSocket\b/g },
+  { name: 'EventSource', regex: /\bEventSource\b/g },
+  // Matches sendBeacon however it is reached, not only navigator.sendBeacon.
+  { name: 'sendBeacon', regex: /\bsendBeacon\b/g },
+  { name: 'importScripts', regex: /\bimportScripts\b/g },
+  // Forms (gap 2). "<form" followed by a non-letter, so "<formatted" is fine.
+  { name: 'form', regex: /<form\b/gi },
+  { name: 'form', regex: /createElement\(\s*['"`]form['"`]/gi },
+  { name: 'form', regex: /\bformaction\b/gi },
+  { name: 'form', regex: /\.submit\s*\(/g },
+  { name: 'form', regex: /\brequestSubmit\b/g },
+]
+
+// Pure function: returns every match in a piece of text, with line numbers.
+export function findNetworkUses(text) {
+  const found = []
+  text.split('\n').forEach((line, index) => {
+    for (const { name, regex } of PATTERNS) {
+      for (const match of line.matchAll(regex)) {
+        if (ALLOWED.includes(match[0])) continue
+        found.push({ line: index + 1, kind: name, match: match[0] })
+      }
+    }
+  })
+  return found
+}
+
+function isTextFile(path) {
+  return TEXT_EXTENSIONS.has(extname(path).toLowerCase())
+}
+
+function listTextFiles(dir) {
+  const files = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) files.push(...listTextFiles(path))
+    else if (isTextFile(path)) files.push(path)
+  }
+  return files
+}
+
+// Returns every text file to scan, as paths relative to the project folder.
+export function listFilesToScan(root) {
+  const files = []
+  for (const target of SCAN_TARGETS) {
+    const path = join(root, target)
+    if (!existsSync(path)) continue
+    if (statSync(path).isDirectory()) files.push(...listTextFiles(path))
+    else if (isTextFile(path)) files.push(path)
+  }
+  return files.map((file) => relative(root, file))
+}
+
+// Scans every file the app is made from and returns one line per problem.
+// An empty list means nothing was found.
+export function scanProject(root) {
+  const problems = []
+  for (const file of listFilesToScan(root)) {
+    for (const use of findNetworkUses(readFileSync(join(root, file), 'utf8'))) {
+      problems.push(`${file}:${use.line}  ${use.kind}: ${use.match}`)
+    }
+  }
+  return problems
+}
+
+function main() {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const problems = scanProject(root).map((p) => `  ${p}`)
+  const where = 'src/, public/ and index.html'
+  if (problems.length > 0) {
+    console.error(`Network scan FAILED: found ${problems.length} possible network use(s) in ${where}:`)
+    console.error(problems.join('\n'))
+    process.exit(1)
+  }
+  console.log(`Network scan passed: nothing that could send data off the device in ${where}.`)
+}
+
+// Run main() only when this file is run directly, not when tests import it.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main()
+}

@@ -1,0 +1,36 @@
+// Which day a check-in is for, and how to write that day as a heading.
+// Pure functions: they only use what they are given.
+
+// A check-in before 03:00 counts as the previous day (D28). Fixed for the MVP.
+export const CUT_OFF_HOUR = 3
+
+// The check-in date for a moment in time, as "YYYY-MM-DD", using the
+// phone's own clock and time zone.
+// Examples: Sat 19 Dec 02:59 -> "2026-12-18"; Sat 19 Dec 03:00 -> "2026-12-19".
+export function checkInDate(now: Date): string {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (now.getHours() < CUT_OFF_HOUR) day.setDate(day.getDate() - 1)
+  const y = day.getFullYear()
+  const m = String(day.getMonth() + 1).padStart(2, '0')
+  const d = String(day.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+// Before 03:00, the line shown under the first bleeding question, so it is
+// clear which day "today" means. From 03:00 onwards: null (no line).
+// Example: Sat 19 Dec 02:59 -> "(This check-in is for Friday 18 December.)"
+export function afterMidnightNote(now: Date): string | null {
+  if (now.getHours() >= CUT_OFF_HOUR) return null
+  return `(This check-in is for ${dayHeading(checkInDate(now))}.)`
+}
+
+// "2026-12-18" -> "Friday 18 December"
+export function dayHeading(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d)))
+}
