@@ -1,19 +1,38 @@
 // The app: today's check-in, with "All questions" and "Get help now" on
 // every check-in screen, a Setup screen to load the real question file,
 // and a banner whenever the TEST items are in use.
+//
+// D42/D47: the app never hangs on "Loading…". If its database is blocked,
+// taken over by a newer version, can't be opened, or is closed by the
+// browser, it says so in plain words instead of showing the check-in.
 
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useMemo, useState } from 'preact/hooks'
 import { CheckIn } from './checkin/CheckIn.tsx'
 import { afterMidnightNote, checkInDate, dayHeading } from './checkin/day.ts'
+import { readHandTestOptions } from './devHandTest.ts'
 import { HelpPage } from './HelpPage.tsx'
 import { placeholderQuestionnaire } from './questions/placeholderItems.ts'
 import type { Questionnaire } from './questions/types.ts'
 import { SetupPage } from './SetupPage.tsx'
-import { openTrackerDB, type TrackerDatabase } from './storage/db.ts'
+import {
+  appWriteGate, giveWay, offersReload, openProblem, RELOAD_DELAY_MS, statusMessage,
+  type GiveWayOutcome, type StatusKind,
+} from './storage/connection.ts'
+import { DB_NAME, DB_VERSION, openTrackerDB, type TrackerDatabase } from './storage/db.ts'
 import { scopeFor, showsTestBanner } from './storage/scope.ts'
 import { getStoredQuestionnaire } from './storage/settings.ts'
 
 type View = 'checkin' | 'list' | 'help' | 'setup'
+
+type DbStatus =
+  | { kind: 'opening' }
+  | { kind: 'ready'; db: TrackerDatabase; questionnaire: Questionnaire }
+  | { kind: Exclude<StatusKind, 'updating'> }
+  | { kind: 'updating'; outcome: GiveWayOutcome | null }
+
+// DEV ONLY (npm run dev): hand-test switches in the address. Always null in
+// the published app, where import.meta.env.DEV is false. See devHandTest.ts.
+const HAND_TEST = import.meta.env.DEV ? readHandTestOptions(window.location.search) : null
 
 export function App() {
   // The day is worked out when the app opens, so a check-in started at 02:50
@@ -21,23 +40,40 @@ export function App() {
   // when you come back to the app, because a phone can keep the app open in
   // the background for days.
   const [openedAt, setOpenedAt] = useState(() => new Date())
-  const [db, setDb] = useState<TrackerDatabase | null>(null)
-  const [dbError, setDbError] = useState(false)
-  // null until we know whether a real question file is stored on the device.
-  const [questionnaire, setQuestionnaire] = useState<Questionnaire | null>(null)
+  const [status, setStatus] = useState<DbStatus>({ kind: 'opening' })
   const [view, setView] = useState<View>('checkin')
 
   useEffect(() => {
-    openTrackerDB().then(
-      async (opened) => {
-        setDb(opened)
-        const stored = await getStoredQuestionnaire(opened).catch(() => null)
-        setQuestionnaire(stored ? stored.questionnaire : placeholderQuestionnaire)
+    let opened: TrackerDatabase | undefined
+
+    openTrackerDB(HAND_TEST?.dbName ?? DB_NAME, {
+      version: HAND_TEST?.newer ? DB_VERSION + 1 : DB_VERSION,
+      // Waiting for an older copy to close. Carries on by itself once it has.
+      blocked: () => setStatus({ kind: 'blocked' }),
+      // A newer version wants the database: give way, then reload onto it.
+      blocking: () => {
+        if (!opened || HAND_TEST?.stubborn) return
+        const db = opened
+        setStatus({ kind: 'updating', outcome: null })
+        giveWay(db, appWriteGate).then((outcome) => {
+          setStatus({ kind: 'updating', outcome })
+          window.setTimeout(() => window.location.reload(), RELOAD_DELAY_MS)
+        })
       },
-      () => {
-        setDbError(true)
-        setQuestionnaire(placeholderQuestionnaire)
+      // The browser closed the database. No new saves until the page reloads.
+      terminated: () => {
+        appWriteGate.close()
+        setStatus({ kind: 'lost' })
       },
+    }).then(
+      async (db) => {
+        opened = db
+        const stored = await getStoredQuestionnaire(db).catch(() => null)
+        const questionnaire = stored ? stored.questionnaire : placeholderQuestionnaire
+        // Only if nothing else (such as giving way) happened in the meantime.
+        setStatus((s) => (s.kind === 'opening' || s.kind === 'blocked' ? { kind: 'ready', db, questionnaire } : s))
+      },
+      (error) => setStatus({ kind: openProblem(error) }),
     )
   }, [])
 
@@ -51,18 +87,30 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', onReturn)
   }, [openedAt])
 
-  if (questionnaire === null) return <main><p class="loading">Loading…</p></main>
+  // Worked out once per questionnaire, not on every screen update: a new
+  // scope would make the check-in reload and jump back to its first gap.
+  const questionnaire = status.kind === 'ready' ? status.questionnaire : null
+  const scope = useMemo(() => (questionnaire ? scopeFor(questionnaire) : null), [questionnaire])
 
-  const scope = scopeFor(questionnaire)
+  if (status.kind === 'opening') return <main><p class="loading">Loading…</p></main>
+
+  const ready = status.kind === 'ready' ? status : null
   const date = checkInDate(openedAt)
-  const onCheckIn = view === 'checkin' || view === 'list'
+  const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')
 
   return (
     <main>
-      {showsTestBanner(questionnaire) && (
+      {HAND_TEST && (
+        <p class="dev-note">
+          HAND TEST (dev only): made-up database "{HAND_TEST.dbName}"
+          {HAND_TEST.newer && ', acting as a NEWER version'}
+          {HAND_TEST.stubborn && ', acting as an OLD copy that never gives way'}
+        </p>
+      )}
+      {ready && showsTestBanner(ready.questionnaire) && (
         <p class="test-banner" role="note">
           TEST ITEMS – not the real questionnaire
-          {view !== 'setup' && db && (
+          {view !== 'setup' && (
             <>
               <br />
               <button type="button" class="link-button banner-link" onClick={() => setView('setup')}>
@@ -90,38 +138,46 @@ export function App() {
 
       {view === 'help' && <HelpPage onClose={() => setView('checkin')} />}
 
-      {view === 'setup' && db && (
+      {/* The database isn't usable: say why, in place of the check-in. */}
+      {status.kind !== 'ready' && view !== 'help' && (
+        <div class="message message-problem status-screen" role="status" aria-live="polite">
+          <p>{statusMessage(status.kind, status.kind === 'updating' ? status.outcome : null)}</p>
+          {offersReload(status.kind) && (
+            <button type="button" class="wide" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          )}
+        </div>
+      )}
+
+      {ready && view === 'setup' && (
         <SetupPage
-          db={db}
-          current={questionnaire}
-          onChanged={(loaded) => setQuestionnaire(loaded ?? placeholderQuestionnaire)}
+          db={ready.db}
+          current={ready.questionnaire}
+          onChanged={(loaded) =>
+            setStatus((s) => (s.kind === 'ready' ? { ...s, questionnaire: loaded ?? placeholderQuestionnaire } : s))
+          }
           onClose={() => setView('checkin')}
         />
       )}
 
       {/* The check-in stays open underneath, so closing help returns to the same question. */}
-      <div hidden={!onCheckIn}>
-        {dbError && (
-          <p class="status status-failed">
-            This browser can't save answers here (for example in some private browsing modes).
-            Nothing has been saved.
-          </p>
-        )}
-        {db && (
+      {ready && scope && (
+        <div hidden={!onCheckIn}>
           <CheckIn
             key={`${scope.dataset}|${scope.instrumentId}|${date}`}
-            db={db}
-            questionnaire={questionnaire}
+            db={ready.db}
+            questionnaire={ready.questionnaire}
             scope={scope}
             date={date}
             afterMidnightNote={afterMidnightNote(openedAt)}
             showList={view === 'list'}
             onListClosed={() => setView('checkin')}
           />
-        )}
-      </div>
+        </div>
+      )}
 
-      {view !== 'setup' && db && (
+      {ready && view !== 'setup' && (
         <p class="page-foot">
           <button type="button" class="link-button" onClick={() => setView('setup')}>Setup</button>
         </p>

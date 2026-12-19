@@ -5,6 +5,7 @@
 import { useRef, useState } from 'preact/hooks'
 import { readQuestionFile } from './questions/questionFile.ts'
 import type { Questionnaire } from './questions/types.ts'
+import { appWriteGate } from './storage/connection.ts'
 import type { TrackerDatabase } from './storage/db.ts'
 import { storeQuestionnaire, unloadQuestionnaire } from './storage/settings.ts'
 
@@ -40,7 +41,8 @@ export function SetupPage({ db, current, onChanged, onClose }: Props) {
       return
     }
     try {
-      const { previousDifferentId } = await storeQuestionnaire(db, result.questionnaire)
+      // Through the write gate, so a newer version taking over waits for it (D42).
+      const { previousDifferentId } = await appWriteGate.run(() => storeQuestionnaire(db, result.questionnaire))
       const lines = ['Questionnaire loaded. The check-in now uses your file, and the TEST ITEMS banner is gone.']
       if (previousDifferentId) {
         lines.push(
@@ -56,7 +58,7 @@ export function SetupPage({ db, current, onChanged, onClose }: Props) {
 
   async function unload() {
     try {
-      await unloadQuestionnaire(db)
+      await appWriteGate.run(() => unloadQuestionnaire(db))
       setMessage({ kind: 'ok', lines: ['Questionnaire unloaded. The TEST items are back. No answers were deleted.'] })
       onChanged(null)
     } catch {

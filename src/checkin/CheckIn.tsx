@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Questionnaire } from '../questions/types.ts'
+import { appWriteGate } from '../storage/connection.ts'
 import type { RatingValue, Scope, TrackerDatabase } from '../storage/db.ts'
 import {
   applyBleedingChange, answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating,
@@ -56,14 +57,18 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
 
   // Show the new answer straight away, then save it. If saving fails,
   // say so and reload what is really saved.
+  // Every save goes through the app's write gate, so that if a newer version
+  // of the app takes over, this copy waits for the save to finish (D42).
   async function save(update: DayAnswers, write: () => Promise<unknown>) {
     setAnswers(update)
     try {
-      await write()
+      await appWriteGate.run(write)
       showStatus('saved')
     } catch {
       showStatus('failed')
-      setAnswers(await loadDayAnswers(db, scope, date))
+      // The database may already be closed (D42); then the message stays as is.
+      const saved = await loadDayAnswers(db, scope, date).catch(() => null)
+      if (saved) setAnswers(saved)
     }
   }
 

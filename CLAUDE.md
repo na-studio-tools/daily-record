@@ -106,6 +106,7 @@ Start with the sync check as usual, then, in this order:
    - Open the app on the phone, Add to Home Screen, load the file, and check that a check-in saves.
    - D46: the first time the app runs with the real question file, call `navigator.storage.persist()` once and save the result in settings. Show no alarming message either way.
    - Not in Stage 5: offline support and cycle-day counting (Sun 20 Dec).
+     - D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
 
 ## Not now
 - D25 "How I'd describe it" line (needs clinical review first).

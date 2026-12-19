@@ -184,12 +184,38 @@ async function upgradeFromVersion1(db: IDBPDatabase<TrackerDB>, tx: UpgradeTx) {
   }
 }
 
+// What the app wants to hear about while its database is open (D42).
+export interface OpenOptions {
+  // Which version to open. Normally DB_VERSION. Tests and the dev-only hand
+  // test use DB_VERSION + 1 to act as a newer version of the app.
+  version?: number
+  // This copy wants to upgrade the database, but an older copy (another tab,
+  // or the app in the background) still has it open.
+  blocked?: () => void
+  // A newer version of the app wants to upgrade the database, and this copy
+  // is in the way. It should give way (see giveWay in connection.ts).
+  blocking?: () => void
+  // The browser closed the database unexpectedly.
+  terminated?: () => void
+}
+
 // Opens (and on first use, creates or upgrades) the database.
-export function openTrackerDB(name: string = DB_NAME): Promise<TrackerDatabase> {
-  return openDB<TrackerDB>(name, DB_VERSION, {
+export function openTrackerDB(name: string = DB_NAME, options: OpenOptions = {}): Promise<TrackerDatabase> {
+  return openDB<TrackerDB>(name, options.version ?? DB_VERSION, {
     async upgrade(db, oldVersion, _newVersion, tx) {
       if (oldVersion === 0) createStores(db)
       else if (oldVersion === 1) await upgradeFromVersion1(db, tx)
+      // From version 2 upwards nothing changes yet. (Versions above 2 are
+      // only used by tests and the hand test, to act as a newer version.)
+    },
+    blocked() {
+      options.blocked?.()
+    },
+    blocking() {
+      options.blocking?.()
+    },
+    terminated() {
+      options.terminated?.()
     },
   })
 }
