@@ -68,7 +68,8 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 
 ## Check-in screen
 - One question per screen, Back and Next, "N of M" progress (to be replaced by D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it.
-- "Get help now" on every screen. Its numbers are tap-to-call links (tel:999, tel:116123). Wording is a DRAFT awaiting clinical review.
+- "Get help now" on every screen. Its numbers are tap-to-call links (tel:999, tel:116123).
+- D70 (SAF-01): the help page shows no draft label. Its two lines (999 / A&E, and Samaritans 116 123) and their links stay exactly as they are; add no new wording. The fuller D19 wording is still held back pending clinical review.
 - D41: an "All questions" button on every check-in screen, next to "Get help now". It lists today's questions, each marked answered or empty; tapping one jumps to it. Today only, never other days (D16).
 - D65 (settles D59; planned, not built): remove the "Back to the question" button at the bottom of the "All questions" list. Add an X (close) button pinned to the top of the list so it never scrolls away, with a large tap target and the accessible label "Close list". Behaviour doesn't change: it returns to the question the user was on. Tapping a list item still jumps to it (D41). D16 and D52 still apply.
 - D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or Setup, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked. No message (`src/checkin/tapGuard.ts`).
@@ -129,7 +130,7 @@ Every session still starts with the sync check.
 3. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
 4. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: report and appointment-page mock-up with made-up data, clearly labelled MOCK (D26, D30).
 5. Christmas session 6, done by Sun 3 Jan: the review.
-- Flag (SAF-01): check that "Get help now" shows no draft wording on the live app. As of 20 Dec the help page shows a visible "DRAFT" line (`src/HelpPage.tsx`). Needs a decision; don't change it without asking.
+- SAF-01: settled by D70 (draft label removed). Check it on the live app after the next push.
 
 ## Not now
 - D25 "How I'd describe it" line (needs clinical review first).

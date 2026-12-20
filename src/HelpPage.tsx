@@ -1,11 +1,12 @@
-// "Get help now". The wording is a DRAFT awaiting clinical review.
+// "Get help now". D70: shown without a draft label. Keep these two lines and
+// their links exactly as they are. The fuller D19 wording is held back
+// pending clinical review.
 // The numbers are tap-to-call links: on a phone they open the phone's own
 // dialler. They are not internet requests.
 
 export function HelpPage({ onClose }: { onClose: () => void }) {
   return (
     <section class="screen help">
-      <p class="draft-label">DRAFT – wording awaiting clinical review</p>
       <h2>Get help now</h2>
       <p>
         If you're in danger or might act on thoughts of harming yourself, call{' '}
