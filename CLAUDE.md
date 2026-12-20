@@ -61,8 +61,12 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - D40: the 14 items always appear in the question file's order, after the bleeding questions. No random or user-chosen order.
 - Before 03:00, the first bleeding question keeps its wording ("…today?") and shows the line "(This check-in is for <day>.)" underneath.
 - A check-in before 03:00 counts as the previous day (D28). 03:00 is fixed for the MVP, not a setting.
+- D14 cycle-day counting uses confirmed period starts only. With no confirmed start to count from, there is no cycle day: never a guessed one.
 - Forward count = (date − last period start) + 1. Backward count = date − next period start. No day 0. When both apply, prefer the backward count.
+- cycleDay() returns forward and backward counts separately and never picks one (D76). Which count a screen or report uses is decided per purpose: D9 windows use forward for days 4–10 and backward for days −7..−1; 'Day 12 of this cycle' uses forward (D23). Before any screen or report uses cycle days, check the supplement's exact wording on which count applies to which days (D17).
+- Counts use the check-in dates as stored (D28) and calendar-date arithmetic, never times, so clock changes can't shift them.
 - A period start saved as estimated counts as not confirmed.
+- No cycle-length cap, short-cycle rule or threshold (open research task 6). Long and short cycles are just counted.
 - Describe a cycle only with at least 4 rated days in days −7 to −1 and at least 4 in days 4–10.
 - Ratings saved more than 48 hours after the day they describe are flagged as late, never excluded (48 is a setting).
 - Rule functions are pure (no side effects) and tested with Vitest.
@@ -81,6 +85,10 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - D63: replace the "1 of 15" counter with section progress (Bleeding · Mood · Body · Impact) and a progress bar with no total count. Item wording and order don't change (D4, D40). At the start of the check-in, say that every answer saves as you go and the user can stop at any time. No minimum number of questions per day.
 - D64 (trial only): a "tap bar" on one or two items, compared with the current buttons: one bar of 6 tappable segments with the D36 labels, starting empty, neutral shading, with the D52 guard. No drag slider. Stored data doesn't change.
 
+## New and changed screens (D75)
+- Any new or changed screen uses relative text sizes (`rem` or `em`, never `px` for text), so the phone's text-size setting can apply, and only the colour variables in `src/index.css` (never a colour written directly), so dark mode can be added later.
+- Don't rework existing screens now. Note: the base text size in `src/index.css` is still a fixed `18px`, so on iOS the phone's text-size setting doesn't reach the app yet. Changing that belongs to the pre-beta accessibility pass (D73).
+
 ## Test answers are kept apart (D6)
 - Every rating is saved with the instrumentId it was answered under. Placeholder TEST items use the instrumentId `placeholder`; a real question file may not use that id.
 - Bleeding answers, period starts and history are saved as either `test` (while the placeholder items are in use) or `real` (while a real question file is loaded).
@@ -88,7 +96,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - When the real file is loaded, the real check-in starts clean.
 - The question file is loaded on the Setup screen and kept in the `settings` store; it is checked by the loader again every time the app opens. "Unload questionnaire" goes back to the TEST items and never deletes answers. Loading a file with a different instrumentId shows a warning, because ratings under the old id won't show.
 
-## Progress feedback (D23), built in step 3. Show facts, never interpretation.
+## Progress feedback (D23), planned for build step 3, not built. Show facts, never interpretation.
 - After saving: "Saved. Day N of this cycle" (forward count). If the period start isn't confirmed (including estimated starts), show no cycle day, never a guessed one.
 - Days recorded against the minimum (4 rated days in −7..−1, 4 in 4..10). The −7..−1 count is provisional until the next period starts, and says so.
 - Calendar of recorded and not-recorded days, with no severity colours.
@@ -98,7 +106,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - Hard rule 4 (D16) still applies.
 
 ## Build order (D26, D34)
-1. Basic check-in, working on a phone. No offline support at first: the app needs a connection to open, but data still stays on the device. Offline support comes next (D34).
+1. Basic check-in, working on a phone. No offline support at first: the app needs a connection to open, but data still stays on the device. Offline support follows cycle-day counting (D74).
    Export and backup follow soon after, because iOS may clear stored data (R1). Done 20 Dec.
    D62: export and backup come before offline support and cycle-day counting. Ship nothing that changes the database, offline support included, until export exists (R1 risk).
 2. Static report and appointment-page mock-up with clearly labelled MOCK data.
@@ -163,11 +171,11 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D67–D72 (check they're all in this file).
+Every session still starts with the sync check. Decisions to expect at the next sync check: D73–D76 (check they're all in this file).
 Export and backup (D34, D62, D67, R1): done 20 Dec.
 1. D60 GitHub security (no code), done by Thu 24 Dec.
-2. Offline support (the service worker). D71 allows it. No deadline; its own session. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
-3. Cycle-day counting (D14).
+2. Cycle-day counting (D14), next (D74). First step: pure functions and tests only, no screen or database change.
+3. Offline support (the service worker), its own, longer session after cycle-day counting (D74). D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
 4. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
 5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
 6. Christmas session 6, done by Sun 3 Jan: the review.
@@ -177,10 +185,11 @@ Export and backup (D34, D62, D67, R1): done 20 Dec.
 - D25 "How I'd describe it" line (needs clinical review first).
 - npm's 5 "moderate" security warnings. All come from Preact's build helper (`@preact/preset-vite`), which runs on the computer only and isn't shipped. npm's suggested fix (`--force`) makes breaking changes.
 - Network scanner gaps 3, 4, 7, 8 (later task; gap 6 moved into Stage 5, D44): bare `fetch` without a bracket; `//host` addresses without http; WebRTC and WebTransport; a narrow exception for the service worker.
+- D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size and dark mode is a candidate for the pre-beta accessibility pass, not scheduled yet.
 
 ## Not now / before other users
 - D56: consider pushing with a fine-grained token limited to this repository instead of the browser sign-in. (Branch protection and two-factor sign-in moved to D60.)
 - D58: the app adds no rule about phone backups. The future privacy page must say that the phone's own backup (e.g. iCloud Backup) may include the app's stored data and the question file, and that the user's phone settings control that. Never claim either way what iOS includes.
 
 ## Still open (ask, don't decide)
-A rule for very short cycles.
+A rule for very short cycles (open research task 6).
