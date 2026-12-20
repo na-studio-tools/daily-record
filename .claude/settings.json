@@ -2,7 +2,18 @@
   "permissions": {
     "deny": [
       "Read(./private/**)",
-      "Edit(./private/**)"
+      "Edit(./private/**)",
+      "Bash(git push *)",
+      "Bash(git * push)",
+      "Bash(git * push *)",
+      "Bash(git send-pack *)",
+      "Bash(gh *)",
+      "Edit(./.claude/settings.json)"
+    ],
+    "ask": [
+      "Edit(./.github/workflows/**)",
+      "Edit(./scripts/check-no-network.mjs)",
+      "Edit(./scripts/check-no-network.test.ts)"
     ]
   }
 }

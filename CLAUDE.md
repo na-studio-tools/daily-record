@@ -12,6 +12,7 @@ A free, privacy-first, phone-first installable web app (PWA) for people with pos
 - Say clearly what is built, what is planned and what is mock data.
 - Suggest a Git commit after each working step, and ask before committing.
 - If something needs clinical or expert input, or a product decision not covered here, stop and ask. Don't guess.
+- Any change to .github/workflows/ or to the network scanner (source or built-app scan) must be listed separately in the summary, under its own heading, and approved by the owner before it is committed (D77). Claude Code never runs git push; the owner pushes (D77).
 
 ## Stack (decided)
 TypeScript + Vite + Preact. `idb` for IndexedDB. Vitest for tests. A hand-written service worker for offline use (deferred until after the first phone version, D34). Add no other libraries without asking (no CSS framework, date library, chart library or analytics). See also "Privacy rules (D33)".
@@ -171,7 +172,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D73–D76 (check they're all in this file).
+Every session still starts with the sync check. Decisions to expect at the next sync check: D73–D77 (check they're all in this file).
 Export and backup (D34, D62, D67, R1): done 20 Dec.
 1. D60 GitHub security (no code), done by Thu 24 Dec.
 2. Cycle-day counting (D14), next (D74). First step: pure functions and tests only, no screen or database change.
