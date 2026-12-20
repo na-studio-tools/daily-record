@@ -52,6 +52,7 @@ Privacy by architecture is a core pillar: we never receive your data. No account
 - `history`: every edit, with old and new value, written in the same step as the change.
 - `notes`: per date or cycle. Planned, not built: the database has no `notes` store yet.
 - `settings`: questionnaire mode, persistent-storage result, schema version.
+  - `lastBackup`: when a backup was last saved on this device (share sheet not cancelled, or a laptop download). Kept on the device only: never in a backup, never restored.
   - D46: `persistentStorage` = the browser's answer to `navigator.storage.persist()` (`granted`, `not granted` or `unavailable`) and when it was asked. Asked once, the first time the app runs with the real question file loaded; never in TEST mode; nothing shown to the person.
 Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed, never stored.
 
@@ -103,6 +104,23 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 2. Static report and appointment-page mock-up with clearly labelled MOCK data.
 3. D23 feedback screens.
 
+## Export and backup (D34, D62, D68)
+Part 1, backup and restore: built 20 Dec, in `src/export/` (not in `CheckIn.tsx`). Phone hand test pending. Part 2, the spreadsheet (D7): not built.
+D68 rules:
+1. The backup leaves out the question file's wording and scale labels. It keeps only the loaded file's instrumentId and load time (D4, D36).
+2. The backup is the real record only. Test answers and their history are never in it, the same rule as the spreadsheet (D6).
+3. Restoring onto a phone that already holds real records is blocked by default. "Replace everything on this phone" first saves a safety backup, then asks a second time, then replaces the real record in one step. Never merge. Test answers are never touched.
+4. Spreadsheet: item ids only (item01…) plus a section column. No item wording.
+5. Spreadsheet: real answers under every instrumentId, with an instrumentId column.
+6. Spreadsheet: no late flag for now; `first_saved_at` and `last_edited_at` are enough. The late flag belongs to the grid and report later (D10).
+7. Saving uses the phone's share sheet. Laptop browsers fall back to a download. Wording on the page: "Choose where to save it. On My iPhone keeps it on this phone. iCloud Drive or another app sends a copy off this phone, to your own account."
+8. Backup reminder: shown when real answers exist and there has never been a backup or the last one was 7 or more days ago. Wording: "Your answers are stored only on this phone. Back up to keep a safe copy." with a "Why?" link that opens a short explanation that iOS can clear data stored by web apps. It never blocks answering. Where it shows: D69.
+9. Build order: backup and restore first, then a phone hand test, then the spreadsheet.
+- D69: the backup reminder shows in two places only: at the bottom of the first check-in screen (below Back and Next) and on "Done for today". Never on the other question screens, never at the top (`showsBackupReminder` in `src/checkin/flow.ts`).
+- How it works: the backup is a JSON file named `daily-record-backup-YYYY-MM-DD.json` (`…-before-restore.json` for the safety backup), made on the device. Every file is checked in full before a restore, and messages never quote it. A restore is one all-or-nothing step and doesn't change the database version (D62). History entries get new ids but keep their order and times. A restore never changes the loaded question file or the D46 storage answer.
+- A backup counts only if the share sheet wasn't cancelled. To check on the phone: whether iOS reports "Save to Files" followed by Cancel as saved.
+- No network code: the file is made in memory and handed to the share sheet, or downloaded from a local `blob:` link.
+
 ## Hosting (D27)
 GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D54 (replaces D50): the repo lives in a free GitHub organisation, `na-studio-tools`, owned by the owner's existing account. The organisation hosts only this app. The app's address is `https://na-studio-tools.github.io/daily-record/`; its browser storage is separate from the personal `github.io` address. (Every repo in one organisation shares `<org>.github.io` and with it one browser storage area, so no other site may live there.) The organisation and repo names are permanent. Nothing in the code depends on them.
@@ -125,12 +143,12 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 
 ## Next tasks (D66), by "done by" date
 Every session still starts with the sync check.
-1. Export and backup (D34, D62, R1 risk). Done by Sat 26 Dec (hard deadline). Sun 20 Dec if possible.
+1. Export and backup (D34, D62, R1 risk). Done by Sat 26 Dec (hard deadline). Part 1 (backup and restore) built 20 Dec; next, the phone hand test. Then part 2, the spreadsheet (D7, D68 rules 4–6).
 2. Offline support (the service worker), then cycle-day counting (D14). Sun 20 Dec if there's time after export, otherwise Christmas session 3. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
 3. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
 4. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: report and appointment-page mock-up with made-up data, clearly labelled MOCK (D26, D30).
 5. Christmas session 6, done by Sun 3 Jan: the review.
-- SAF-01: settled by D70 (draft label removed). Check it on the live app after the next push.
+- SAF-01: settled by D70 (draft label removed). Check it on the live app after the next push. The fuller D19 wording is still held back pending clinical review.
 
 ## Not now
 - D25 "How I'd describe it" line (needs clinical review first).
