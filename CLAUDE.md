@@ -105,7 +105,8 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 3. D23 feedback screens.
 
 ## Export and backup (D34, D62, D68)
-Part 1, backup and restore: built 20 Dec, in `src/export/` (not in `CheckIn.tsx`). Phone hand test pending. Part 2, the spreadsheet (D7): not built.
+Part 1, backup and restore: built 20 Dec, in `src/export/` (not in `CheckIn.tsx`). Phone hand test passed 20 Dec, steps A–G, in the Home Screen app: new version and help page, reminder placement (D69), a closed share sheet not counted, Save to Files → On My iPhone, the file present in Files, a restore onto a phone that already holds records blocked and nothing changed. Step G: Cancel inside the Files screen is reported as "Not saved", so "Last backup" stays accurate. Restore drill (step H): not run yet. Part 2, the spreadsheet (D7): not built.
+- D71: a passed phone hand test of backup and restore meets D62's safety condition, but only after a successful restore drill (step H: restoring the backup file into a Safari Private tab on the same phone, without loading the question file there). Until then, nothing that changes the database ships.
 D68 rules:
 1. The backup leaves out the question file's wording and scale labels. It keeps only the loaded file's instrumentId and load time (D4, D36).
 2. The backup is the real record only. Test answers and their history are never in it, the same rule as the spreadsheet (D6).
@@ -118,7 +119,7 @@ D68 rules:
 9. Build order: backup and restore first, then a phone hand test, then the spreadsheet.
 - D69: the backup reminder shows in two places only: at the bottom of the first check-in screen (below Back and Next) and on "Done for today". Never on the other question screens, never at the top (`showsBackupReminder` in `src/checkin/flow.ts`).
 - How it works: the backup is a JSON file named `daily-record-backup-YYYY-MM-DD.json` (`…-before-restore.json` for the safety backup), made on the device. Every file is checked in full before a restore, and messages never quote it. A restore is one all-or-nothing step and doesn't change the database version (D62). History entries get new ids but keep their order and times. A restore never changes the loaded question file or the D46 storage answer.
-- A backup counts only if the share sheet wasn't cancelled. To check on the phone: whether iOS reports "Save to Files" followed by Cancel as saved.
+- A backup counts only if the share sheet wasn't cancelled (checked on the phone, including Cancel inside Files).
 - No network code: the file is made in memory and handed to the share sheet, or downloaded from a local `blob:` link.
 
 ## Hosting (D27)
@@ -143,12 +144,12 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 
 ## Next tasks (D66), by "done by" date
 Every session still starts with the sync check.
-1. Export and backup (D34, D62, R1 risk). Done by Sat 26 Dec (hard deadline). Part 1 (backup and restore) built 20 Dec; next, the phone hand test. Then part 2, the spreadsheet (D7, D68 rules 4–6).
-2. Offline support (the service worker), then cycle-day counting (D14). Sun 20 Dec if there's time after export, otherwise Christmas session 3. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
+1. Export and backup (D34, D62, R1 risk). Done by Sat 26 Dec (hard deadline). Part 1 (backup and restore) built and phone-tested 20 Dec; the restore drill (step H) is still to run (D71). Next: part 2, the spreadsheet (D7, D68 rules 4–6), which is in the 26 Dec hard deadline (D67).
+2. Offline support (the service worker), then cycle-day counting (D14), after the spreadsheet and after the restore drill (D71). Christmas session 3 if there's no time before. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
 3. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
 4. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: report and appointment-page mock-up with made-up data, clearly labelled MOCK (D26, D30).
 5. Christmas session 6, done by Sun 3 Jan: the review.
-- SAF-01: settled by D70 (draft label removed). Check it on the live app after the next push. The fuller D19 wording is still held back pending clinical review.
+- SAF-01: settled by D70. Checked on the live app 20 Dec: no draft label, both lines shown. The fuller D19 wording is still held back pending clinical review.
 
 ## Not now
 - D25 "How I'd describe it" line (needs clinical review first).
