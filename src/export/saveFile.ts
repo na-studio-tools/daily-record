@@ -27,6 +27,10 @@ export function makeJsonFile(text: string, name: string): File {
   return new File([text], name, { type: 'application/json' })
 }
 
+export function makeCsvFile(text: string, name: string): File {
+  return new File([text], name, { type: 'text/csv' })
+}
+
 export async function saveFile(
   file: File,
   sharer: Sharer = navigator,

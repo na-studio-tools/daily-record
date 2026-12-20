@@ -164,10 +164,15 @@ export function backupText(backup: Backup): string {
 // The safety backup made before "Replace everything" gets its own name, so
 // it can't be mistaken for the backup being restored.
 export function backupFileName(now: Date, kind: 'backup' | 'safety' = 'backup'): string {
+  return `daily-record-backup-${localDateText(now)}${kind === 'safety' ? '-before-restore' : ''}.json`
+}
+
+// The phone's own calendar date as "YYYY-MM-DD", for file names.
+export function localDateText(now: Date): string {
   const y = now.getFullYear()
   const m = String(now.getMonth() + 1).padStart(2, '0')
   const d = String(now.getDate()).padStart(2, '0')
-  return `daily-record-backup-${y}-${m}-${d}${kind === 'safety' ? '-before-restore' : ''}.json`
+  return `${y}-${m}-${d}`
 }
 
 // ---------- What a backup holds ----------

@@ -1,17 +1,21 @@
-// "Back up and restore". Everything here happens on this device: the
-// backup file is made in the phone's memory and handed to the phone's own
-// share sheet (or downloaded on a laptop). Nothing is uploaded anywhere.
+// "Back up and export": back up, restore, and the spreadsheet (D7).
+// Everything here happens on this device: each file is made in the phone's
+// memory and handed to the phone's own share sheet (or downloaded on a
+// laptop). Nothing is uploaded anywhere.
 //
 // Backup: the real record only (D6), never the question wording (D4, D36).
 // Restore: refused onto a phone that already holds real answers, unless the
 // person chooses "Replace everything on this phone", saves a safety backup
 // first, and confirms a second time. Never merged.
+// Spreadsheet: real answers only, item ids only (D68, D72). It can't be
+// restored from, so saving it never counts as a backup.
 
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { backupFileName, backupText, parseBackup, summarizeBackup, type Backup, type BackupSummary } from './backup.ts'
-import { countRealRecords, hasAnyRealRecord, hasRealAnswers, makeBackup, restoreBackup } from './restore.ts'
-import { makeJsonFile, saveFile, type SaveOutcome } from './saveFile.ts'
-import { dayHeading } from '../checkin/day.ts'
+import { countRealRecords, hasAnyRealRecord, hasRealAnswers, makeBackup, readSnapshot, restoreBackup } from './restore.ts'
+import { makeCsvFile, makeJsonFile, saveFile, type SaveOutcome } from './saveFile.ts'
+import { buildSpreadsheetRows, spreadsheetCsv, spreadsheetFileName, spreadsheetRange } from './spreadsheet.ts'
+import { checkInDate, dayHeading } from '../checkin/day.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { appWriteGate } from '../storage/connection.ts'
 import type { TrackerDatabase } from '../storage/db.ts'
@@ -29,6 +33,14 @@ interface Prepared {
   file: File
   summary: BackupSummary
   hasAnswers: boolean
+}
+
+// The spreadsheet file, made ready before the tap. null file = no answers yet.
+interface PreparedSheet {
+  file: File | null
+  dayCount: number
+  firstDate: string | null
+  lastDate: string | null
 }
 
 type RestoreStep =
@@ -52,7 +64,10 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
   const [backupMessage, setBackupMessage] = useState<Message | null>(null)
   const [restore, setRestore] = useState<RestoreStep>({ step: 'idle' })
   const [restoreMessage, setRestoreMessage] = useState<Message | null>(null)
-  const [refresh, setRefresh] = useState(0) // make a fresh backup file after a restore
+  const [sheet, setSheet] = useState<PreparedSheet | null>(null)
+  const [sheetFailed, setSheetFailed] = useState(false)
+  const [sheetMessage, setSheetMessage] = useState<Message | null>(null)
+  const [refresh, setRefresh] = useState(0) // make fresh files after a restore
   const picker = useRef<HTMLInputElement>(null)
 
   // Make the backup file ready as soon as the page opens, so that tapping
@@ -63,6 +78,10 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
     prepare(db, 'backup')
       .then((p) => live && setPrepared(p))
       .catch(() => live && setPrepareFailed(true))
+    setSheet(null)
+    prepareSheet(db)
+      .then((p) => live && setSheet(p))
+      .catch(() => live && setSheetFailed(true))
     getLastBackupAt(db).then((at) => live && setLastBackupAt(at)).catch(() => {})
     return () => {
       live = false
@@ -87,6 +106,19 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
     await appWriteGate.run(() => recordBackupMade(db, now)).catch(() => {})
     setLastBackupAt(now.toISOString())
     return true
+  }
+
+  // Called straight from the tap (iPhone). Never counts as a backup.
+  async function saveSheet(file: File) {
+    setSheetMessage(null)
+    const outcome = await saveFile(file)
+    if (outcome === 'shared' || outcome === 'downloaded') {
+      setSheetMessage({ kind: 'ok', lines: ['Spreadsheet saved.'] })
+    } else if (outcome === 'cancelled') {
+      setSheetMessage({ kind: 'problem', lines: ['Not saved: the share sheet was closed.'] })
+    } else {
+      setSheetMessage({ kind: 'problem', lines: ["The spreadsheet couldn't be saved.", 'Please try again.'] })
+    }
   }
 
   // ----- Restore -----
@@ -181,7 +213,7 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
 
   return (
     <section class="screen backup">
-      <h2>Back up and restore</h2>
+      <h2>Back up and export</h2>
 
       <h3>Back up</h3>
       <p class="note">
@@ -289,6 +321,29 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
 
       {restoreMessage && <MessageBox message={restoreMessage} />}
 
+      <h3>Spreadsheet</h3>
+      <p class="note">
+        A spreadsheet of your answers to read in Numbers or Excel: one row for each day and question. Days with
+        nothing recorded are included and say so. It shows question numbers (item01 to item14), not the question
+        wording. It doesn't include test answers, and it can't be used to restore.
+      </p>
+      {sheetFailed && (
+        <div class="message message-problem" role="status"><p>The spreadsheet could not be made. Close this page and try again.</p></div>
+      )}
+      {!sheet && !sheetFailed && <p class="loading">Getting the spreadsheet ready…</p>}
+      {sheet && !sheet.file && <p>There are no answers to put in a spreadsheet yet.</p>}
+      {sheet && sheet.file && (
+        <>
+          <p>
+            The spreadsheet covers {days(sheet.dayCount)}
+            {range({ firstDate: sheet.firstDate, lastDate: sheet.lastDate })}.
+          </p>
+          <p class="note">{WHERE_TO_SAVE}</p>
+          <button type="button" class="wide" onClick={() => saveSheet(sheet.file!)}>Save spreadsheet</button>
+        </>
+      )}
+      {sheetMessage && <MessageBox message={sheetMessage} />}
+
       <nav class="nav">
         <button type="button" onClick={onClose}>Back to check-in</button>
       </nav>
@@ -303,6 +358,18 @@ async function prepare(db: TrackerDatabase, kind: 'backup' | 'safety'): Promise<
     file: makeJsonFile(backupText(backup), backupFileName(now, kind)),
     summary: summarizeBackup(backup),
     hasAnswers: hasRealAnswers(counts),
+  }
+}
+
+async function prepareSheet(db: TrackerDatabase): Promise<PreparedSheet> {
+  const now = new Date()
+  const rows = buildSpreadsheetRows(await readSnapshot(db), checkInDate(now))
+  const { dayCount, firstDate, lastDate } = spreadsheetRange(rows)
+  return {
+    file: rows.length === 0 ? null : makeCsvFile(spreadsheetCsv(rows), spreadsheetFileName(now)),
+    dayCount,
+    firstDate,
+    lastDate,
   }
 }
 
@@ -325,7 +392,7 @@ function days(n: number): string {
   return n === 1 ? '1 day' : `${n} days`
 }
 
-function range(summary: BackupSummary): string {
+function range(summary: Pick<BackupSummary, 'firstDate' | 'lastDate'>): string {
   if (!summary.firstDate || !summary.lastDate) return ''
   if (summary.firstDate === summary.lastDate) return ` (${dayHeading(summary.firstDate)})`
   return ` (${dayHeading(summary.firstDate)} to ${dayHeading(summary.lastDate)})`
