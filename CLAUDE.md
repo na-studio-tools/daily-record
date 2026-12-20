@@ -99,14 +99,15 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 
 ## Build order (D26, D34)
 1. Basic check-in, working on a phone. No offline support at first: the app needs a connection to open, but data still stays on the device. Offline support comes next (D34).
-   Export and backup follow soon after, because iOS may clear stored data (R1).
+   Export and backup follow soon after, because iOS may clear stored data (R1). Done 20 Dec.
    D62: export and backup come before offline support and cycle-day counting. Ship nothing that changes the database, offline support included, until export exists (R1 risk).
 2. Static report and appointment-page mock-up with clearly labelled MOCK data.
 3. D23 feedback screens.
 
 ## Export and backup (D34, D62, D68)
+Done 20 Dec (D34, D62, D67, R1). D67: the spreadsheet was part of the Sat 26 Dec hard deadline; met.
 Part 1, backup and restore: built 20 Dec, in `src/export/` (not in `CheckIn.tsx`). Phone hand test passed 20 Dec, steps A–G, in the Home Screen app: new version and help page, reminder placement (D69), a closed share sheet not counted, Save to Files → On My iPhone, the file present in Files, a restore onto a phone that already holds records blocked and nothing changed. Step G: Cancel inside the Files screen is reported as "Not saved", so "Last backup" stays accurate. Restore drill passed (step H): D71 condition met; offline support may follow.
-Part 2, the spreadsheet (D7): built 20 Dec (`src/export/spreadsheet.ts`). Laptop smoke test passed; phone hand test pending. The page is now headed "Back up and export" (back up, restore, spreadsheet); the footer link stays "Back up".
+Part 2, the spreadsheet (D7): built 20 Dec (`src/export/spreadsheet.ts`). Laptop smoke test passed; phone hand test S1–S9 passed. The page is now headed "Back up and export" (back up, restore, spreadsheet); the footer link stays "Back up".
 - D71: a passed phone hand test of backup and restore meets D62's safety condition, but only after a successful restore drill (step H: restoring the backup file into a Safari Private tab on the same phone, without loading the question file there). The drill has passed, so this condition is met.
 D68 rules:
 1. The backup leaves out the question file's wording and scale labels. It keeps only the loaded file's instrumentId and load time (D4, D36).
@@ -162,12 +163,14 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check.
-1. Export and backup (D34, D62, R1 risk). Done by Sat 26 Dec (hard deadline, D67). Part 1 (backup and restore) built, phone-tested and restore drill passed (D71). Part 2 (the spreadsheet) built 20 Dec; next, its phone hand test.
-2. Offline support (the service worker), then cycle-day counting (D14). D71 condition met; offline support may follow. Christmas session 3 if there's no time before. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
-3. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
-4. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: report and appointment-page mock-up with made-up data, clearly labelled MOCK (D26, D30).
-5. Christmas session 6, done by Sun 3 Jan: the review.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D67–D72 (check they're all in this file).
+Export and backup (D34, D62, D67, R1): done 20 Dec.
+1. D60 GitHub security (no code), done by Thu 24 Dec.
+2. Offline support (the service worker). D71 allows it. No deadline; its own session. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
+3. Cycle-day counting (D14).
+4. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
+5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
+6. Christmas session 6, done by Sun 3 Jan: the review.
 - SAF-01: settled by D70. Checked on the live app 20 Dec: no draft label, both lines shown. The fuller D19 wording is still held back pending clinical review.
 
 ## Not now
