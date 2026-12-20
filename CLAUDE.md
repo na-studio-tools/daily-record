@@ -62,7 +62,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - Before 03:00, the first bleeding question keeps its wording ("…today?") and shows the line "(This check-in is for <day>.)" underneath.
 - A check-in before 03:00 counts as the previous day (D28). 03:00 is fixed for the MVP, not a setting.
 - D14 cycle-day counting uses confirmed period starts only. With no confirmed start to count from, there is no cycle day: never a guessed one.
-- Forward count = (date − last period start) + 1. Backward count = date − next period start. No day 0. When both apply, prefer the backward count.
+- Forward count = (date − last period start) + 1. Backward count = date − next period start. No day 0. D14's 'prefer the backward count when both apply' is NOT applied as a single label (D76): cycleDay() returns both counts, and each screen or report picks the count for its purpose. Check the supplement's exact wording on which count applies to which days before any screen or report uses cycle days (D17).
 - cycleDay() returns forward and backward counts separately and never picks one (D76). Which count a screen or report uses is decided per purpose: D9 windows use forward for days 4–10 and backward for days −7..−1; 'Day 12 of this cycle' uses forward (D23). Before any screen or report uses cycle days, check the supplement's exact wording on which count applies to which days (D17).
 - Counts use the check-in dates as stored (D28) and calendar-date arithmetic, never times, so clock changes can't shift them.
 - A period start saved as estimated counts as not confirmed.
