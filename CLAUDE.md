@@ -105,8 +105,9 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 3. D23 feedback screens.
 
 ## Export and backup (D34, D62, D68)
-Part 1, backup and restore: built 20 Dec, in `src/export/` (not in `CheckIn.tsx`). Phone hand test passed 20 Dec, steps A–G, in the Home Screen app: new version and help page, reminder placement (D69), a closed share sheet not counted, Save to Files → On My iPhone, the file present in Files, a restore onto a phone that already holds records blocked and nothing changed. Step G: Cancel inside the Files screen is reported as "Not saved", so "Last backup" stays accurate. Restore drill (step H): not run yet. Part 2, the spreadsheet (D7): not built.
-- D71: a passed phone hand test of backup and restore meets D62's safety condition, but only after a successful restore drill (step H: restoring the backup file into a Safari Private tab on the same phone, without loading the question file there). Until then, nothing that changes the database ships.
+Part 1, backup and restore: built 20 Dec, in `src/export/` (not in `CheckIn.tsx`). Phone hand test passed 20 Dec, steps A–G, in the Home Screen app: new version and help page, reminder placement (D69), a closed share sheet not counted, Save to Files → On My iPhone, the file present in Files, a restore onto a phone that already holds records blocked and nothing changed. Step G: Cancel inside the Files screen is reported as "Not saved", so "Last backup" stays accurate. Restore drill passed (step H): D71 condition met; offline support may follow.
+Part 2, the spreadsheet (D7): built 20 Dec (`src/export/spreadsheet.ts`). Laptop smoke test passed; phone hand test pending. The page is now headed "Back up and export" (back up, restore, spreadsheet); the footer link stays "Back up".
+- D71: a passed phone hand test of backup and restore meets D62's safety condition, but only after a successful restore drill (step H: restoring the backup file into a Safari Private tab on the same phone, without loading the question file there). The drill has passed, so this condition is met.
 D68 rules:
 1. The backup leaves out the question file's wording and scale labels. It keeps only the loaded file's instrumentId and load time (D4, D36).
 2. The backup is the real record only. Test answers and their history are never in it, the same rule as the spreadsheet (D6).
@@ -121,6 +122,24 @@ D68 rules:
 - How it works: the backup is a JSON file named `daily-record-backup-YYYY-MM-DD.json` (`…-before-restore.json` for the safety backup), made on the device. Every file is checked in full before a restore, and messages never quote it. A restore is one all-or-nothing step and doesn't change the database version (D62). History entries get new ids but keep their order and times. A restore never changes the loaded question file or the D46 storage answer.
 - A backup counts only if the share sheet wasn't cancelled (checked on the phone, including Cancel inside Files).
 - No network code: the file is made in memory and handed to the share sheet, or downloaded from a local `blob:` link.
+- D72 (spreadsheet):
+  1. After a bleeding "No", the two follow-ups are blank with the status "not asked".
+  2. Each instrumentId gets its own full set of item rows across the date range. The bleeding rows appear once per date with instrument_id blank.
+  3. The section column is bleeding / symptom / impact, matching the code groups. D63's display grouping doesn't change the spreadsheet.
+  4. A rating answered then cleared has the status "cleared", with its save times.
+  5. Times are UTC as stored, in columns ending `_utc`.
+  6. The spreadsheet is a third section on the same page, headed "Back up and export"; the footer link stays "Back up".
+- How the spreadsheet works:
+  - The file is `daily-record-YYYY-MM-DD.csv` (UTF-8 with a byte-order mark, CRLF line ends).
+  - Columns: `instrument_id, date, section, question_id, answer, status, first_saved_at_utc, last_edited_at_utc`.
+  - One row per date per question: `bleeding_any`, `bleeding_type`, `period_start`, then item01–item14 (D40 order).
+  - Every date from the first recorded day to the export day (D28) is included.
+  - Statuses: answered, not answered, not asked, cleared, day not recorded. Missing is blank, never 0.
+  - The code is never given the question file, so no wording can get in.
+  - Cells that could be read as formulas get a leading `'`.
+  - The three bleeding rows share the day's bleeding record save times.
+  - With no ratings at all, there are no item rows.
+  - Saving the spreadsheet never counts as a backup.
 
 ## Hosting (D27)
 GitHub Pages, public repo. The questionnaire item file never goes in the repo.
@@ -144,8 +163,8 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 
 ## Next tasks (D66), by "done by" date
 Every session still starts with the sync check.
-1. Export and backup (D34, D62, R1 risk). Done by Sat 26 Dec (hard deadline). Part 1 (backup and restore) built and phone-tested 20 Dec; the restore drill (step H) is still to run (D71). Next: part 2, the spreadsheet (D7, D68 rules 4–6), which is in the 26 Dec hard deadline (D67).
-2. Offline support (the service worker), then cycle-day counting (D14), after the spreadsheet and after the restore drill (D71). Christmas session 3 if there's no time before. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
+1. Export and backup (D34, D62, R1 risk). Done by Sat 26 Dec (hard deadline, D67). Part 1 (backup and restore) built, phone-tested and restore drill passed (D71). Part 2 (the spreadsheet) built 20 Dec; next, its phone hand test.
+2. Offline support (the service worker), then cycle-day counting (D14). D71 condition met; offline support may follow. Christmas session 3 if there's no time before. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
 3. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
 4. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: report and appointment-page mock-up with made-up data, clearly labelled MOCK (D26, D30).
 5. Christmas session 6, done by Sun 3 Jan: the review.
