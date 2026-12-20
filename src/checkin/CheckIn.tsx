@@ -2,6 +2,7 @@
 // saved on every tap. Only this day's answers, in this set (test or real),
 // are ever loaded (D6, D16).
 
+import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Questionnaire } from '../questions/types.ts'
 import { appWriteGate } from '../storage/connection.ts'
@@ -11,7 +12,7 @@ import {
 } from '../storage/records.ts'
 import {
   BLEEDING_QUESTIONS, PERIOD_START_NOTE, buildSteps, emptySteps, firstUnansweredKey, isAnswered,
-  questionList, stepTitle, tapAnswer, type DayAnswers, type Step,
+  questionList, showsBackupReminder, stepTitle, tapAnswer, type DayAnswers, type Step,
 } from './flow.ts'
 import { loadDayAnswers } from './loadDay.ts'
 import { createTapGuard } from './tapGuard.ts'
@@ -25,11 +26,13 @@ interface Props {
   showList: boolean // the "All questions" list (D41)
   onScreen: boolean // false while help or Setup covers the check-in
   onListClosed: () => void
+  // The backup reminder (R1). Shown only where showsBackupReminder says (D69).
+  backupReminder?: ComponentChildren
 }
 
 type SaveStatus = 'idle' | 'saved' | 'failed'
 
-export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, showList, onScreen, onListClosed }: Props) {
+export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, showList, onScreen, onListClosed, backupReminder }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
   const [currentKey, setCurrentKey] = useState<string>('')
   const [status, setStatus] = useState<SaveStatus>('idle')
@@ -58,6 +61,8 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
   const steps = buildSteps(questionnaire, answers)
   const index = steps.findIndex((s) => s.key === currentKey)
   const step: Step | undefined = steps[index]
+  // D69: only on the first screen and on "Done for today", below everything else.
+  const reminder = showsBackupReminder(steps, currentKey) ? backupReminder : null
 
   function showStatus(next: SaveStatus) {
     setStatus(next)
@@ -181,6 +186,7 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
         <nav class="nav">
           <button type="button" onClick={() => goTo(steps[steps.length - 1].key)}>Back</button>
         </nav>
+        {reminder}
       </section>
     )
   }
@@ -257,6 +263,7 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
           <button type="button" onClick={next}>Next</button>
         </nav>
       </div>
+      {reminder}
     </section>
   )
 }

@@ -100,3 +100,21 @@ export async function getPersistenceRecord(db: TrackerDatabase): Promise<Persist
   const record = await db.get('settings', PERSISTENCE_KEY)
   return (record?.value as PersistenceRecord | undefined) ?? null
 }
+
+// ----- Last backup (R1) -----
+// When a backup file was last handed to the phone's share sheet (and not
+// cancelled), or downloaded on a laptop. Kept on this phone only: it is never
+// put in a backup and never restored.
+
+const LAST_BACKUP_KEY = 'lastBackup'
+
+export async function recordBackupMade(db: TrackerDatabase, now: Date = new Date()): Promise<void> {
+  await db.put('settings', { key: LAST_BACKUP_KEY, value: { at: now.toISOString() } })
+}
+
+// The time of the last backup, or null if there has never been one.
+export async function getLastBackupAt(db: TrackerDatabase): Promise<string | null> {
+  const record = await db.get('settings', LAST_BACKUP_KEY)
+  const at = (record?.value as { at?: unknown } | undefined)?.at
+  return typeof at === 'string' ? at : null
+}

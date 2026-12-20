@@ -65,6 +65,14 @@ export function firstUnansweredKey(steps: Step[], answers: DayAnswers): string {
   return steps.find((step) => !isAnswered(step, answers))?.key ?? 'done'
 }
 
+// D69: the backup reminder shows in two places only: at the bottom of the
+// FIRST screen of the check-in, and on "Done for today". Never on the other
+// question screens, never at the top.
+export function showsBackupReminder(steps: Step[], currentKey: string): boolean {
+  const onDone = !steps.some((step) => step.key === currentKey) // 'done' (or an unknown key) = "Done for today"
+  return onDone || currentKey === steps[0]?.key
+}
+
 // Every screen still empty, in order (for the "Done for today" list).
 export function emptySteps(steps: Step[], answers: DayAnswers): Step[] {
   return steps.filter((step) => !isAnswered(step, answers))

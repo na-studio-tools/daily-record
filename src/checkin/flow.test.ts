@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import {
-  buildSteps, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, tapAnswer, type DayAnswers,
+  buildSteps, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, showsBackupReminder, tapAnswer,
+  type DayAnswers,
 } from './flow.ts'
 
 const q = placeholderQuestionnaire
@@ -83,5 +84,30 @@ describe('firstUnansweredKey and emptySteps', () => {
     const steps = buildSteps(q, answers)
     expect(firstUnansweredKey(steps, answers)).toBe('done')
     expect(emptySteps(steps, answers)).toEqual([])
+  })
+})
+
+describe('showsBackupReminder: where the backup reminder may appear (D69)', () => {
+  const steps = buildSteps(q, day())
+
+  it('shows on the first screen of the check-in', () => {
+    expect(steps[0].key).toBe('anyBleeding')
+    expect(showsBackupReminder(steps, steps[0].key)).toBe(true)
+  })
+
+  it('shows on "Done for today"', () => {
+    expect(showsBackupReminder(steps, 'done')).toBe(true)
+  })
+
+  it('never shows on any other question screen', () => {
+    const others = steps.slice(1)
+    expect(others.length).toBeGreaterThan(10)
+    for (const step of others) expect(showsBackupReminder(steps, step.key)).toBe(false)
+  })
+
+  it('the first screen is the same after a Yes adds the extra bleeding questions', () => {
+    const withYes = buildSteps(q, day({ bleeding: { anyBleeding: true, value: null, periodStart: null } }))
+    expect(showsBackupReminder(withYes, 'anyBleeding')).toBe(true)
+    expect(showsBackupReminder(withYes, withYes[1].key)).toBe(false)
   })
 })

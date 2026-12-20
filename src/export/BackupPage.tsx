@@ -1,0 +1,343 @@
+// "Back up and restore". Everything here happens on this device: the
+// backup file is made in the phone's memory and handed to the phone's own
+// share sheet (or downloaded on a laptop). Nothing is uploaded anywhere.
+//
+// Backup: the real record only (D6), never the question wording (D4, D36).
+// Restore: refused onto a phone that already holds real answers, unless the
+// person chooses "Replace everything on this phone", saves a safety backup
+// first, and confirms a second time. Never merged.
+
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { backupFileName, backupText, parseBackup, summarizeBackup, type Backup, type BackupSummary } from './backup.ts'
+import { countRealRecords, hasAnyRealRecord, hasRealAnswers, makeBackup, restoreBackup } from './restore.ts'
+import { makeJsonFile, saveFile, type SaveOutcome } from './saveFile.ts'
+import { dayHeading } from '../checkin/day.ts'
+import type { Questionnaire } from '../questions/types.ts'
+import { appWriteGate } from '../storage/connection.ts'
+import type { TrackerDatabase } from '../storage/db.ts'
+import { getLastBackupAt, recordBackupMade } from '../storage/settings.ts'
+
+interface Props {
+  db: TrackerDatabase
+  current: Questionnaire
+  onRestored: () => void
+  onClose: () => void
+}
+
+// A backup file made ready before the tap (see saveFile.ts).
+interface Prepared {
+  file: File
+  summary: BackupSummary
+  hasAnswers: boolean
+}
+
+type RestoreStep =
+  | { step: 'idle' }
+  | { step: 'checked'; backup: Backup; summary: BackupSummary; phoneHasRecords: boolean }
+  | { step: 'safety'; backup: Backup; summary: BackupSummary; safety: Prepared | null }
+  | { step: 'confirm-replace'; backup: Backup; summary: BackupSummary }
+
+interface Message {
+  kind: 'ok' | 'problem'
+  lines: string[]
+}
+
+const WHERE_TO_SAVE =
+  'Choose where to save it. On My iPhone keeps it on this phone. iCloud Drive or another app sends a copy off this phone, to your own account.'
+
+export function BackupPage({ db, current, onRestored, onClose }: Props) {
+  const [prepared, setPrepared] = useState<Prepared | null>(null)
+  const [prepareFailed, setPrepareFailed] = useState(false)
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null)
+  const [backupMessage, setBackupMessage] = useState<Message | null>(null)
+  const [restore, setRestore] = useState<RestoreStep>({ step: 'idle' })
+  const [restoreMessage, setRestoreMessage] = useState<Message | null>(null)
+  const [refresh, setRefresh] = useState(0) // make a fresh backup file after a restore
+  const picker = useRef<HTMLInputElement>(null)
+
+  // Make the backup file ready as soon as the page opens, so that tapping
+  // "Save backup" opens the share sheet straight away.
+  useEffect(() => {
+    let live = true
+    setPrepared(null)
+    prepare(db, 'backup')
+      .then((p) => live && setPrepared(p))
+      .catch(() => live && setPrepareFailed(true))
+    getLastBackupAt(db).then((at) => live && setLastBackupAt(at)).catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [db, refresh])
+
+  // Called straight from the tap, with nothing awaited first (iPhone).
+  async function saveBackup(p: Prepared) {
+    setBackupMessage(null)
+    const outcome = await saveFile(p.file)
+    if (await counted(outcome)) {
+      setBackupMessage({ kind: 'ok', lines: ['Backup saved.'] })
+    } else {
+      setBackupMessage(notSavedMessage(outcome))
+    }
+  }
+
+  // A backup counts only if the share sheet wasn't cancelled.
+  async function counted(outcome: SaveOutcome): Promise<boolean> {
+    if (outcome !== 'shared' && outcome !== 'downloaded') return false
+    const now = new Date()
+    await appWriteGate.run(() => recordBackupMade(db, now)).catch(() => {})
+    setLastBackupAt(now.toISOString())
+    return true
+  }
+
+  // ----- Restore -----
+
+  async function onFileChosen(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = '' // so choosing the same file again still works
+    if (!file) return
+    setRestoreMessage(null)
+    setRestore({ step: 'idle' })
+
+    let text: string
+    try {
+      text = await file.text() // read on this device only
+    } catch {
+      setRestoreMessage({ kind: 'problem', lines: ['This file could not be read.'] })
+      return
+    }
+    const result = parseBackup(text, file.size)
+    if (!result.ok) {
+      setRestoreMessage({ kind: 'problem', lines: ['This backup cannot be restored. Nothing was changed.', ...result.errors] })
+      return
+    }
+    try {
+      const counts = await countRealRecords(db)
+      setRestore({
+        step: 'checked',
+        backup: result.backup,
+        summary: summarizeBackup(result.backup),
+        phoneHasRecords: hasAnyRealRecord(counts),
+      })
+    } catch {
+      setRestoreMessage({ kind: 'problem', lines: ["This phone's answers could not be checked. Nothing was changed."] })
+    }
+  }
+
+  async function doRestore(backup: Backup, summary: BackupSummary, replace: boolean) {
+    try {
+      const result = await appWriteGate.run(() => restoreBackup(db, backup, { replace }))
+      if (result === 'blocked') {
+        setRestore({ step: 'checked', backup, summary, phoneHasRecords: true })
+        setRestoreMessage({ kind: 'problem', lines: ['This phone now has answers, so nothing was restored.'] })
+        return
+      }
+      setRestore({ step: 'idle' })
+      const lines = [`Restored: answers for ${days(summary.dayCount)}.`]
+      const loadedId = current.mode === 'licensed' ? current.instrumentId : null
+      if (summary.instrumentIds.length > 0 && (loadedId === null || !summary.instrumentIds.includes(loadedId))) {
+        lines.push('Load your question file on Setup to see these answers in the check-in.')
+      }
+      setRestoreMessage({ kind: 'ok', lines })
+      setRefresh((n) => n + 1)
+      onRestored()
+    } catch {
+      setRestore({ step: 'idle' })
+      setRestoreMessage({ kind: 'problem', lines: ['The backup could not be restored. Nothing was changed.'] })
+    }
+  }
+
+  // "Replace everything on this phone": first make a safety backup ready.
+  async function startReplace(backup: Backup, summary: BackupSummary) {
+    setRestoreMessage(null)
+    setRestore({ step: 'safety', backup, summary, safety: null })
+    try {
+      const safety = await prepare(db, 'safety')
+      setRestore({ step: 'safety', backup, summary, safety })
+    } catch {
+      setRestore({ step: 'idle' })
+      setRestoreMessage({ kind: 'problem', lines: ["A safety backup couldn't be made, so nothing was replaced."] })
+    }
+  }
+
+  // Called straight from the tap (iPhone).
+  async function saveSafety(backup: Backup, summary: BackupSummary, safety: Prepared) {
+    const outcome = await saveFile(safety.file)
+    if (await counted(outcome)) {
+      setRestore({ step: 'confirm-replace', backup, summary })
+    } else {
+      setRestore({ step: 'idle' })
+      setRestoreMessage({
+        kind: 'problem',
+        lines: ['The safety backup was not saved, so nothing was replaced.', ...notSavedMessage(outcome).lines.slice(1)],
+      })
+    }
+  }
+
+  const cancelRestore = () => {
+    setRestore({ step: 'idle' })
+    setRestoreMessage({ kind: 'ok', lines: ['Cancelled. Nothing was changed.'] })
+  }
+
+  return (
+    <section class="screen backup">
+      <h2>Back up and restore</h2>
+
+      <h3>Back up</h3>
+      <p class="note">
+        A backup is a file with your answers and when each was saved. It doesn't include the question file or
+        test answers.
+      </p>
+      <p>Last backup: <strong>{lastBackupAt ? when(lastBackupAt) : 'never'}</strong></p>
+
+      {prepareFailed && (
+        <div class="message message-problem" role="status"><p>The backup could not be made. Close this page and try again.</p></div>
+      )}
+      {!prepared && !prepareFailed && <p class="loading">Getting the backup ready…</p>}
+      {prepared && !prepared.hasAnswers && (
+        <p>There are no answers to back up yet.</p>
+      )}
+      {prepared && prepared.hasAnswers && (
+        <>
+          <p>This backup holds answers for {days(prepared.summary.dayCount)}{range(prepared.summary)}.</p>
+          <p class="note">{WHERE_TO_SAVE}</p>
+          <button type="button" class="wide" onClick={() => saveBackup(prepared)}>Save backup</button>
+        </>
+      )}
+      {backupMessage && <MessageBox message={backupMessage} />}
+
+      <h3>Restore from a backup</h3>
+      <p class="note">
+        Choose a backup file made by this app. It is read on this device only. Restoring never changes test answers.
+      </p>
+      <input
+        ref={picker}
+        type="file"
+        accept=".json,application/json,text/plain"
+        class="visually-hidden"
+        onChange={onFileChosen}
+      />
+      {restore.step === 'idle' && (
+        <button type="button" class="wide" onClick={() => picker.current?.click()}>Choose a backup file</button>
+      )}
+
+      {restore.step === 'checked' && (
+        <div class="restore-step">
+          <p>
+            This backup was made on <strong>{when(restore.summary.exportedAt)}</strong>. It holds answers for{' '}
+            {days(restore.summary.dayCount)}{range(restore.summary)}.
+          </p>
+          {!restore.phoneHasRecords ? (
+            <>
+              <button type="button" class="wide" onClick={() => doRestore(restore.backup, restore.summary, false)}>
+                Restore this backup
+              </button>
+              <button type="button" class="wide secondary" onClick={cancelRestore}>Cancel</button>
+            </>
+          ) : (
+            <>
+              <div class="message message-problem" role="status">
+                <p><strong>This phone already has answers, so this backup can't be restored over them.</strong></p>
+                <p>Nothing was changed.</p>
+              </div>
+              <button type="button" class="wide secondary" onClick={cancelRestore}>Keep the answers on this phone</button>
+              <button type="button" class="wide secondary" onClick={() => startReplace(restore.backup, restore.summary)}>
+                Replace everything on this phone…
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {restore.step === 'safety' && (
+        <div class="restore-step">
+          <p>
+            <strong>Step 1 of 2:</strong> first, save a safety backup of the answers on this phone now.
+          </p>
+          <p class="note">{WHERE_TO_SAVE}</p>
+          {restore.safety ? (
+            <button
+              type="button"
+              class="wide"
+              onClick={() => saveSafety(restore.backup, restore.summary, restore.safety!)}
+            >
+              Save safety backup
+            </button>
+          ) : (
+            <p class="loading">Getting the safety backup ready…</p>
+          )}
+          <button type="button" class="wide secondary" onClick={cancelRestore}>Cancel</button>
+        </div>
+      )}
+
+      {restore.step === 'confirm-replace' && (
+        <div class="restore-step">
+          <p>
+            <strong>Step 2 of 2:</strong> replace the answers on this phone with the backup made on{' '}
+            {when(restore.summary.exportedAt)}?
+          </p>
+          <p class="note">
+            The answers on this phone now will be removed from the app. Your safety backup keeps a copy of them.
+            Test answers aren't changed.
+          </p>
+          <button type="button" class="wide danger" onClick={() => doRestore(restore.backup, restore.summary, true)}>
+            Replace everything
+          </button>
+          <button type="button" class="wide secondary" onClick={cancelRestore}>Cancel</button>
+        </div>
+      )}
+
+      {restoreMessage && <MessageBox message={restoreMessage} />}
+
+      <nav class="nav">
+        <button type="button" onClick={onClose}>Back to check-in</button>
+      </nav>
+    </section>
+  )
+}
+
+async function prepare(db: TrackerDatabase, kind: 'backup' | 'safety'): Promise<Prepared> {
+  const now = new Date()
+  const [backup, counts] = await Promise.all([makeBackup(db, now), countRealRecords(db)])
+  return {
+    file: makeJsonFile(backupText(backup), backupFileName(now, kind)),
+    summary: summarizeBackup(backup),
+    hasAnswers: hasRealAnswers(counts),
+  }
+}
+
+function notSavedMessage(outcome: SaveOutcome): Message {
+  if (outcome === 'cancelled') {
+    return { kind: 'problem', lines: ['Not saved: the share sheet was closed.', 'This does not count as a backup.'] }
+  }
+  return { kind: 'problem', lines: ["The backup couldn't be saved.", 'Please try again.'] }
+}
+
+function MessageBox({ message }: { message: Message }) {
+  return (
+    <div class={message.kind === 'ok' ? 'message message-ok' : 'message message-problem'} role="status">
+      {message.lines.map((line, i) => (i === 0 ? <p key={i}><strong>{line}</strong></p> : <p key={i}>{line}</p>))}
+    </div>
+  )
+}
+
+function days(n: number): string {
+  return n === 1 ? '1 day' : `${n} days`
+}
+
+function range(summary: BackupSummary): string {
+  if (!summary.firstDate || !summary.lastDate) return ''
+  if (summary.firstDate === summary.lastDate) return ` (${dayHeading(summary.firstDate)})`
+  return ` (${dayHeading(summary.firstDate)} to ${dayHeading(summary.lastDate)})`
+}
+
+// A saved time, in the phone's own time zone, e.g. "20 Dec 2026, 18:05".
+function when(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(iso))
+}

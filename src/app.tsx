@@ -1,6 +1,9 @@
 // The app: today's check-in, with "All questions" and "Get help now" on
 // every check-in screen, a Setup screen to load the real question file,
 // and a banner whenever the TEST items are in use.
+// Back up and restore (R1) has its own screen. A reminder to back up shows,
+// when one is due, at the bottom of the first check-in screen and on
+// "Done for today" (D69).
 //
 // D42/D47: the app never hangs on "Loading…". If its database is blocked,
 // taken over by a newer version, can't be opened, or is closed by the
@@ -10,6 +13,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { CheckIn } from './checkin/CheckIn.tsx'
 import { afterMidnightNote, checkInDate, dayHeading } from './checkin/day.ts'
 import { readHandTestOptions } from './devHandTest.ts'
+import { BackupPage } from './export/BackupPage.tsx'
+import { BackupReminder } from './export/BackupReminder.tsx'
 import { HelpPage } from './HelpPage.tsx'
 import { placeholderQuestionnaire } from './questions/placeholderItems.ts'
 import type { Questionnaire } from './questions/types.ts'
@@ -22,7 +27,7 @@ import { DB_NAME, DB_VERSION, openTrackerDB, type TrackerDatabase } from './stor
 import { scopeFor, showsTestBanner } from './storage/scope.ts'
 import { getStoredQuestionnaire, requestPersistenceOnce } from './storage/settings.ts'
 
-type View = 'checkin' | 'list' | 'help' | 'setup'
+type View = 'checkin' | 'list' | 'help' | 'setup' | 'backup'
 
 type DbStatus =
   | { kind: 'opening' }
@@ -42,6 +47,8 @@ export function App() {
   const [openedAt, setOpenedAt] = useState(() => new Date())
   const [status, setStatus] = useState<DbStatus>({ kind: 'opening' })
   const [view, setView] = useState<View>('checkin')
+  // Goes up after a restore, so the check-in reloads today's answers.
+  const [restoreCount, setRestoreCount] = useState(0)
 
   useEffect(() => {
     let opened: TrackerDatabase | undefined
@@ -173,11 +180,20 @@ export function App() {
         />
       )}
 
+      {ready && view === 'backup' && (
+        <BackupPage
+          db={ready.db}
+          current={ready.questionnaire}
+          onRestored={() => setRestoreCount((n) => n + 1)}
+          onClose={() => setView('checkin')}
+        />
+      )}
+
       {/* The check-in stays open underneath, so closing help returns to the same question. */}
       {ready && scope && (
         <div hidden={!onCheckIn}>
           <CheckIn
-            key={`${scope.dataset}|${scope.instrumentId}|${date}`}
+            key={`${scope.dataset}|${scope.instrumentId}|${date}|${restoreCount}`}
             db={ready.db}
             questionnaire={ready.questionnaire}
             scope={scope}
@@ -186,13 +202,18 @@ export function App() {
             showList={view === 'list'}
             onScreen={onCheckIn}
             onListClosed={() => setView('checkin')}
+            // key={view}: the check-in stays open underneath other screens, so the
+            // reminder looks again on coming back (e.g. hidden after a backup).
+            backupReminder={<BackupReminder key={view} db={ready.db} onBackUp={() => setView('backup')} />}
           />
         </div>
       )}
 
-      {ready && view !== 'setup' && (
+      {ready && view !== 'setup' && view !== 'backup' && (
         <p class="page-foot">
           <button type="button" class="link-button" onClick={() => setView('setup')}>Setup</button>
+          {' · '}
+          <button type="button" class="link-button" onClick={() => setView('backup')}>Back up</button>
         </p>
       )}
     </main>
