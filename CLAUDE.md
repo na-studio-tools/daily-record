@@ -38,6 +38,7 @@ Privacy by architecture is a core pillar: we never receive your data. No account
 - Any future AI feature must run fully on the device, or it isn't built.
 - The real question file is loaded by the person choosing a file on their device, never downloaded (R4, D5).
 - Question file shape: `instrumentId`, `mode` ("licensed"), `scale` (`min` 1, `max` 6, optional `labels`: exactly 6 non-empty strings for values 1–6, shown on the check-in, D36), and `items` (exactly item01–item14, in that order, with fixed groups).
+- D61: the question file must stay swappable without code changes. Item wording and scale labels come only from the file, so a new file with the same shape needs no code change. A file with a different number of items, different ids or different groups would need one.
 - Scale labels and item wording are licensed. They live only in the question file, never in code, tests or this file (D36).
 - D4: The daily check-in uses IAPMD's printable Premenstrual Symptom Tracker (adapted from the DRSP): 11 symptom items and 3 impact items, rated 1–6, wording unchanged except item 12 (D37). The real question file is never shared until IAPMD gives permission.
 - D37: item 12 uses the instrument's original wording. This is the only change from the printed form, and a documented exception to D4.
@@ -49,7 +50,7 @@ Privacy by architecture is a core pillar: we never receive your data. No account
 - `bleeding`: one per date; no record = not recorded. Holds the day's three answers as given: anyBleeding (yes/no), value (none, spotting or bleeding; none after a No), periodStart (yes/no; a No is saved and stays answered after a reload, D38). Empty = null. A periodStart Yes adds a confirmed `cycleStarts` entry for that date; anything else removes it, in the same step, with history.
 - `cycleStarts`: confirmed period starts. date, confirmedAt, estimated.
 - `history`: every edit, with old and new value, written in the same step as the change.
-- `notes`: per date or cycle.
+- `notes`: per date or cycle. Planned, not built: the database has no `notes` store yet.
 - `settings`: questionnaire mode, persistent-storage result, schema version.
   - D46: `persistentStorage` = the browser's answer to `navigator.storage.persist()` (`granted`, `not granted` or `unavailable`) and when it was asked. Asked once, the first time the app runs with the real question file loaded; never in TEST mode; nothing shown to the person.
 Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed, never stored.
@@ -66,12 +67,17 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - Rule functions are pure (no side effects) and tested with Vitest.
 
 ## Check-in screen
-- One question per screen, Back and Next, "N of M" progress, the day at the top. Saved on every tap; tapping a chosen answer again clears it.
+- One question per screen, Back and Next, "N of M" progress (to be replaced by D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it.
 - "Get help now" on every screen. Its numbers are tap-to-call links (tel:999, tel:116123). Wording is a DRAFT awaiting clinical review.
 - D41: an "All questions" button on every check-in screen, next to "Get help now". It lists today's questions, each marked answered or empty; tapping one jumps to it. Today only, never other days (D16).
+- D65 (settles D59; planned, not built): remove the "Back to the question" button at the bottom of the "All questions" list. Add an X (close) button pinned to the top of the list so it never scrolls away, with a large tap target and the accessible label "Close list". Behaviour doesn't change: it returns to the question the user was on. Tapping a list item still jumps to it (D41). D16 and D52 still apply.
 - D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or Setup, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked. No message (`src/checkin/tapGuard.ts`).
 - D42/D47: the app never hangs on "Loading…". An older open copy gives way to a newer version: no new saves, wait for saves in progress, close, reload. It says "Your answers are saved" only if every save in progress succeeded. Plain messages for blocked, can't open, newer version open and connection lost (`src/storage/connection.ts`).
 - D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
+
+## Planned check-in changes (Christmas session 3, not built)
+- D63: replace the "1 of 15" counter with section progress (Bleeding · Mood · Body · Impact) and a progress bar with no total count. Item wording and order don't change (D4, D40). At the start of the check-in, say that every answer saves as you go and the user can stop at any time. No minimum number of questions per day.
+- D64 (trial only): a "tap bar" on one or two items, compared with the current buttons: one bar of 6 tappable segments with the D36 labels, starting empty, neutral shading, with the D52 guard. No drag slider. Stored data doesn't change.
 
 ## Test answers are kept apart (D6)
 - Every rating is saved with the instrumentId it was answered under. Placeholder TEST items use the instrumentId `placeholder`; a real question file may not use that id.
@@ -92,6 +98,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 ## Build order (D26, D34)
 1. Basic check-in, working on a phone. No offline support at first: the app needs a connection to open, but data still stays on the device. Offline support comes next (D34).
    Export and backup follow soon after, because iOS may clear stored data (R1).
+   D62: export and backup come before offline support and cycle-day counting. Ship nothing that changes the database, offline support included, until export exists (R1 risk).
 2. Static report and appointment-page mock-up with clearly labelled MOCK data.
 3. D23 feedback screens.
 
@@ -101,6 +108,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - Relative base path (`base: './'` in `vite.config.ts`), so the build works under `https://<username>.github.io/<repo>/`. Check locally with `npm run preview:subfolder`, then open `http://localhost:4173/subfolder-check/`.
 - `.github/workflows/pages.yml` publishes on every push to main. It runs `npm ci` and `npm run check` and publishes nothing if anything fails. Only GitHub's official actions, each pinned to an exact commit: checkout, setup-node, configure-pages, upload-pages-artifact (which uses upload-artifact inside), deploy-pages.
 - The published app starts with the TEST items until a question file is loaded on the device.
+- D60: GitHub security is done outside the code by Thu 24 Dec: two-factor sign-in on the account, two-factor required for the organisation, and branch protection on `main`. Branch protection must not block the normal push-and-deploy.
 
 ## Devices
 - D51: the laptop is for development only. Never export from the laptop.
@@ -112,13 +120,16 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - Live network check on the laptop passed (GEN-04): only the app's own files from its own host, and nothing sent when answering. Next time, run it in a Chrome Guest window: browser extensions add their own rows.
 - Installed on a phone from the Home Screen, with the question file loaded there (never in a Safari tab).
 - Also done in Stage 5: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent storage), D52 (double-tap guard), relative base path, commit author set to the GitHub noreply address in this repo's local git config only.
+- D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
-## Next session (Sun 20 Dec)
-Start with the sync check. Decisions to expect: D57–D59. Then, in this order, to be confirmed at the sync check:
-1. D59: the bottom button in the "All questions" list ("Back to the question") should take the user back to "the last question". Before any code, describe what it does now and ask which behaviour is meant.
-2. Export and backup (D34, R1), needed by Sat 26 Dec.
-3. Offline support (the service worker). D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
-4. Cycle-day counting (D14).
+## Next tasks (D66), by "done by" date
+Every session still starts with the sync check.
+1. Export and backup (D34, D62, R1 risk). Done by Sat 26 Dec (hard deadline). Sun 20 Dec if possible.
+2. Offline support (the service worker), then cycle-day counting (D14). Sun 20 Dec if there's time after export, otherwise Christmas session 3. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
+3. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
+4. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: report and appointment-page mock-up with made-up data, clearly labelled MOCK (D26, D30).
+5. Christmas session 6, done by Sun 3 Jan: the review.
+- Flag (SAF-01): check that "Get help now" shows no draft wording on the live app. As of 20 Dec the help page shows a visible "DRAFT" line (`src/HelpPage.tsx`). Needs a decision; don't change it without asking.
 
 ## Not now
 - D25 "How I'd describe it" line (needs clinical review first).
@@ -126,8 +137,8 @@ Start with the sync check. Decisions to expect: D57–D59. Then, in this order, 
 - Network scanner gaps 3, 4, 7, 8 (later task; gap 6 moved into Stage 5, D44): bare `fetch` without a bracket; `//host` addresses without http; WebRTC and WebTransport; a narrow exception for the service worker.
 
 ## Not now / before other users
-- D56: consider branch protection on `main`, requiring two-factor sign-in for the organisation, and pushing with a fine-grained token limited to this repository instead of the browser sign-in.
-- D58: Privacy page must state that the phone's own backup (e.g. iCloud Backup) may include the app's stored data and the question file. This is controlled by the user's phone settings, not the app. Never claim either way what iOS includes.
+- D56: consider pushing with a fine-grained token limited to this repository instead of the browser sign-in. (Branch protection and two-factor sign-in moved to D60.)
+- D58: the app adds no rule about phone backups. The future privacy page must say that the phone's own backup (e.g. iCloud Backup) may include the app's stored data and the question file, and that the user's phone settings control that. Never claim either way what iOS includes.
 
 ## Still open (ask, don't decide)
 A rule for very short cycles.
