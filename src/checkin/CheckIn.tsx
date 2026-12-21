@@ -124,11 +124,26 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
   const back = () => goTo(index > 0 ? steps[index - 1].key : steps[0].key)
   const next = () => goTo(index < steps.length - 1 ? steps[index + 1].key : 'done')
 
+  // Closing the list (D65) returns to the question that was open when the
+  // list was opened: currentKey doesn't change while the list is open.
+  // Scrolls to the top so the question is seen from its start.
+  const closeList = () => {
+    onListClosed()
+    window.scrollTo(0, 0)
+  }
+
   // ----- "All questions" (D41) -----
+  // D65: the close button sits in a bar pinned to the top of the list, so it
+  // never scrolls away. There is no button at the bottom.
   if (showList) {
     return (
       <section class="screen">
-        <h2>All questions for today</h2>
+        <div class="list-head">
+          <h2>All questions for today</h2>
+          <button type="button" class="close-button" aria-label="Close list" onClick={closeList}>
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
         <ol class="question-list">
           {questionList(steps, answers).map((entry) => (
             <li key={entry.key}>
@@ -141,9 +156,6 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
             </li>
           ))}
         </ol>
-        <nav class="nav">
-          <button type="button" onClick={onListClosed}>Back to the question</button>
-        </nav>
       </section>
     )
   }

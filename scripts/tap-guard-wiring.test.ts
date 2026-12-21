@@ -17,7 +17,7 @@ describe('navigation buttons are never blocked (D52)', () => {
     const clickLines = checkIn.split('\n').filter((line) => line.includes('onClick='))
     const guarded = clickLines.filter((line) => line.includes('guard'))
     expect(guarded).toEqual(['            onClick={() => guard.answer(c.onTap)}'])
-    // Back, Next, the list entries and "Back to the question" are not guarded.
+    // Back, Next, the list entries and "Close list" (D65) are not guarded.
     expect(clickLines.length).toBeGreaterThan(guarded.length)
     for (const line of clickLines.filter((l) => /\b(back|next|goTo|onListClosed)\b/.test(l))) {
       expect(line).not.toContain('guard')

@@ -77,7 +77,8 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - "Get help now" on every screen. Its numbers are tap-to-call links (tel:999, tel:116123).
 - D70 (SAF-01): the help page shows no draft label. Its two lines (999 / A&E, and Samaritans 116 123) and their links stay exactly as they are; add no new wording. The fuller D19 wording is still held back pending clinical review.
 - D41: an "All questions" button on every check-in screen, next to "Get help now". It lists today's questions, each marked answered or empty; tapping one jumps to it. Today only, never other days (D16).
-- D65 (settles D59; planned, not built): remove the "Back to the question" button at the bottom of the "All questions" list. Add an X (close) button pinned to the top of the list so it never scrolls away, with a large tap target and the accessible label "Close list". Behaviour doesn't change: it returns to the question the user was on. Tapping a list item still jumps to it (D41). D16 and D52 still apply.
+- D65 (settles D59; built 21 Dec, laptop hand test passed, phone check still to do): no "Back to the question" button at the bottom of the "All questions" list. An X (close) button sits in a bar pinned to the top of the list (`.list-head`), so it never scrolls away, with a large tap target and the accessible label "Close list". It returns to the question the user was on and scrolls to the top. Tapping a list item still jumps to it (D41). D16 and D52 still apply (`scripts/list-close-wiring.test.ts`).
+- D86: "Get help now" stays in the page header, not pinned in the list bar; revisit at the clinical review of the help page.
 - D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or Setup, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked. No message (`src/checkin/tapGuard.ts`).
 - D42/D47: the app never hangs on "Loading…". An older open copy gives way to a newer version: no new saves, wait for saves in progress, close, reload. It says "Your answers are saved" only if every save in progress succeeded. Plain messages for blocked, can't open, newer version open and connection lost (`src/storage/connection.ts`).
 - D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
@@ -180,11 +181,11 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D83 onwards. D78 and D80–D82 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D87 onwards. D78 and D80–D82 are project direction, nothing for the code.
 Export and backup (D34, D62, D67, R1): done 20 Dec.
 1. D60 GitHub security (no code): done 20 Dec.
 2. Cycle-day counting (D14, D74). First step done (pure functions and tests, D76). Next step: check the supplement's wording on which count applies (D76) and settle the D9 coverage questions, before any screen or report uses cycle days.
-3. Offline support (the service worker), its own, longer session after cycle-day counting (D74). D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
+3. Offline support (the service worker), its own, longer session after cycle-day counting (D74). D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it. If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
 4. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
 5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
 6. Christmas session 6, done by Sun 3 Jan: the review.

@@ -80,6 +80,33 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 a { color: var(--accent); font-weight: 700; }
 
+/* D65: the "All questions" heading and its close button stay pinned to the
+   top while the list scrolls. A solid background, so list items don't show
+   through. No parent element sets overflow, so sticking works. */
+.list-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.list-head h2 { margin: 0; }
+.close-button {
+  flex-shrink: 0;
+  min-width: 3rem;
+  min-height: 3rem;
+  padding: 0;
+  font-size: 1.75rem;
+  line-height: 1;
+  font-weight: 700;
+}
+
 .question-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .list-entry {
   display: flex;
