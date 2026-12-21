@@ -13,7 +13,11 @@
     "ask": [
       "Edit(./.github/workflows/**)",
       "Edit(./scripts/check-no-network.mjs)",
-      "Edit(./scripts/check-no-network.test.ts)"
+      "Edit(./scripts/check-no-network.test.ts)",
+      "Edit(./package.json)",
+"Bash(npm install *)",
+"Bash(npm i *)",
+"Bash(npm uninstall *)"
     ]
   }
 }

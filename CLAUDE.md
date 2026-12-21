@@ -19,7 +19,7 @@ TypeScript + Vite + Preact. `idb` for IndexedDB. Vitest for tests. A hand-writte
 
 ## Hard rules
 1. Health data never leaves the device. See "Privacy rules (D33)".
-2. Never diagnose any condition, never show whether a record "meets criteria", and never advise on medication. Describe patterns as associations, never as causes.
+2. Never diagnose any condition, never show whether a record "meets criteria", and never advise on medication. Describe patterns as associations, never as causes. See also "Report and public wording (D79)".
 3. Missing data is never zero. Unanswered items stay empty; days not recorded are shown as not recorded.
 4. Never pre-fill answers from another day, and never show other days' ratings during a check-in.
 5. The questionnaire item file lives in `private/`, which is git-ignored. Do not open, copy or quote anything in `private/`. Use placeholder items (`item01`, `item02`…) in code and tests. The real questions are never bundled into the build; they are loaded onto the device while the app is running.
@@ -106,6 +106,14 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - No scores, streaks, forecasts, summaries or good/bad colours.
 - Hard rule 4 (D16) still applies.
 
+## Report and public wording (D79)
+These rules cover the clinician report and the appointment page.
+- a) The report always shows the raw daily ratings.
+- b) Only simple, checkable counts: days rated, and how often each item was rated at each level. No scores, thresholds, comparisons between the premenstrual and post-period weeks, or "meets criteria" statements. D9's minimum number of rated days still applies: it describes how complete the record is, not the symptoms.
+- c) ICD-11 headings are layout labels only, with no tick, verdict or summary against them.
+- d) User-facing text in the app and report never uses diagnose, detect, screen (in the medical sense), predict or "meets criteria". These go on the banned-words list (D84, planned, not built).
+- e) Public wording is "record your symptoms and share them with your doctor", never "helps you get diagnosed". A "not a medical device" disclaimer is not relied on. Recheck these rules once the report mock-up exists.
+
 ## Build order (D26, D34)
 1. Basic check-in, working on a phone. No offline support at first: the app needs a connection to open, but data still stays on the device. Offline support follows cycle-day counting (D74).
    Export and backup follow soon after, because iOS may clear stored data (R1). Done 20 Dec.
@@ -157,7 +165,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - Relative base path (`base: './'` in `vite.config.ts`), so the build works under `https://<username>.github.io/<repo>/`. Check locally with `npm run preview:subfolder`, then open `http://localhost:4173/subfolder-check/`.
 - `.github/workflows/pages.yml` publishes on every push to main. It runs `npm ci` and `npm run check` and publishes nothing if anything fails. Only GitHub's official actions, each pinned to an exact commit: checkout, setup-node, configure-pages, upload-pages-artifact (which uses upload-artifact inside), deploy-pages.
 - The published app starts with the TEST items until a question file is loaded on the device.
-- D60: GitHub security is done outside the code by Thu 24 Dec: two-factor sign-in on the account, two-factor required for the organisation, and branch protection on `main`. Branch protection must not block the normal push-and-deploy.
+- D60: GitHub security, done outside the code (20 Dec): two-factor sign-in on the account, two-factor required for the organisation, and the "Protect main" ruleset on `main`. A normal push-and-deploy worked afterwards.
 
 ## Devices
 - D51: the laptop is for development only. Never export from the laptop.
@@ -172,14 +180,16 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D73–D77 (check they're all in this file).
+Every session still starts with the sync check. Decisions to expect at the next sync check: D83 onwards. D78 and D80–D82 are project direction, nothing for the code.
 Export and backup (D34, D62, D67, R1): done 20 Dec.
-1. D60 GitHub security (no code), done by Thu 24 Dec.
-2. Cycle-day counting (D14), next (D74). First step: pure functions and tests only, no screen or database change.
+1. D60 GitHub security (no code): done 20 Dec.
+2. Cycle-day counting (D14, D74). First step done (pure functions and tests, D76). Next step: check the supplement's wording on which count applies (D76) and settle the D9 coverage questions, before any screen or report uses cycle days.
 3. Offline support (the service worker), its own, longer session after cycle-day counting (D74). D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it.
 4. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
 5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
 6. Christmas session 6, done by Sun 3 Jan: the review.
+- D77 open item: done (D85). `Edit(./package.json)`, `Bash(npm install *)`, `Bash(npm i *)` and `Bash(npm uninstall *)` are on the ask list in `.claude/settings.json`. The owner edits that file by hand.
+- D84 banned-words list (planned, not built): its own step, built before any report or appointment-page text goes into the repo. It checks user-facing text only, never code comments. Scope: the diagnose, detect and predict word families; "screening", "screened", "screen for"; "meets criteria"; "women", "females" (D15); "encrypt" and its forms (hard rule 6). Known exception for later: the name of IAPMD's "PMDs Self Screen" link (D21).
 - SAF-01: settled by D70. Checked on the live app 20 Dec: no draft label, both lines shown. The fuller D19 wording is still held back pending clinical review.
 
 ## Not now
