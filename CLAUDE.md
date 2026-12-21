@@ -77,14 +77,25 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - "Get help now" on every screen. Its numbers are tap-to-call links (tel:999, tel:116123).
 - D70 (SAF-01): the help page shows no draft label. Its two lines (999 / A&E, and Samaritans 116 123) and their links stay exactly as they are; add no new wording. The fuller D19 wording is still held back pending clinical review.
 - D41: an "All questions" button on every check-in screen, next to "Get help now". It lists today's questions, each marked answered or empty; tapping one jumps to it. Today only, never other days (D16).
-- D65 (settles D59; built 21 Dec, laptop hand test passed, phone check still to do): no "Back to the question" button at the bottom of the "All questions" list. An X (close) button sits in a bar pinned to the top of the list (`.list-head`), so it never scrolls away, with a large tap target and the accessible label "Close list". It returns to the question the user was on and scrolls to the top. Tapping a list item still jumps to it (D41). D16 and D52 still apply (`scripts/list-close-wiring.test.ts`).
+- D65 (settles D59; built 21 Dec, laptop hand test and phone check passed, pushed): no "Back to the question" button at the bottom of the "All questions" list. An X (close) button sits in a bar pinned to the top of the list (`.list-head`), so it never scrolls away, with a large tap target and the accessible label "Close list". It returns to the question the user was on and scrolls to the top. Tapping a list item still jumps to it (D41). D16 and D52 still apply (`scripts/list-close-wiring.test.ts`).
 - D86: "Get help now" stays in the page header, not pinned in the list bar; revisit at the clinical review of the help page.
 - D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or Setup, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked. No message (`src/checkin/tapGuard.ts`).
 - D42/D47: the app never hangs on "Loading…". An older open copy gives way to a newer version: no new saves, wait for saves in progress, close, reload. It says "Your answers are saved" only if every save in progress succeeded. Plain messages for blocked, can't open, newer version open and connection lost (`src/storage/connection.ts`).
 - D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
 
 ## Planned check-in changes (Christmas session 3, not built)
-- D63: replace the "1 of 15" counter with section progress (Bleeding · Mood · Body · Impact) and a progress bar with no total count. Item wording and order don't change (D4, D40). At the start of the check-in, say that every answer saves as you go and the user can stop at any time. No minimum number of questions per day.
+- D63, plan approved (D87), option C, not built: replace the "N of M" counter with section progress and a progress bar with no total count. Item wording and order don't change (D4, D40). No minimum number of questions per day.
+  - Sections: Bleeding · Symptoms · Impact, from the existing groups (bleeding steps, `symptom`, `impact`), following `BLEEDING_FIRST`. This replaces the Mood/Body names. No question file, stored data, backup or spreadsheet change (the spreadsheet's section column stays bleeding / symptom / impact, D72).
+  - The bar shows position in today's screens (worked out fresh from the steps), never answers: answering or clearing never moves it. It is full only on the last screen. A bleeding "Yes" adds two screens, so the fill shrinks slightly; that is accepted. No numbers anywhere in the progress area, no ticks on passed sections, no green or "complete" styling (`--accent` only). "· not answered yet" stays.
+  - The current section is marked with more than colour (e.g. bold). Section names wrap cleanly at larger text sizes.
+  - No bar on "Done for today" (it keeps its neutral list of empty questions and "Partial days still count").
+  - Note at the top of the first check-in screen only, above the first question: "Every answer saves as soon as you tap it. You can stop at any time." A pure rule `showsSavesNote(steps, currentKey)`, like `showsBackupReminder`. The backup reminder stays last on that screen (D69). Reopening mid-day lands on the first gap, so no note then.
+  - Screen reader: the bar is `aria-hidden` (no percentage read out). The visible section row is a list, with `aria-current="step"` on the current section. No numbers.
+  - Files: `src/checkin/flow.ts` (section of each step, bar fill, `showsSavesNote`), `src/checkin/flow.test.ts`, `src/checkin/CheckIn.tsx`, `src/index.css` (rem and colour variables only, D75), new `scripts/progress-wiring.test.ts`, CLAUDE.md.
+  - Tests: the right section for each step, including after a Yes; fill depends on position only; full only on the last screen; `BLEEDING_FIRST = false` puts Bleeding last; no bar on "Done for today"; note on the first screen only. Code-reading: no "of {steps.length}", bar `aria-hidden`, `aria-current="step"`, no numbers or ticks in the progress area, note above the question, D69 tests still pass.
+  - Hand test (laptop, TEST mode, iPhone SE size): first screen shows the note, Bleeding current, a short bar, no "1 of 15". Yes adds two screens, the bar barely moves. Next into the items: Symptoms current, no tick on Bleeding; skipping still moves the bar. Tapping then clearing an answer doesn't move the bar. Last impact question: full bar; "Done for today": no bar. Reload: opens at the first gap with no note. Optional VoiceOver (Cmd+F5): section list read with the current one marked, no numbers.
+  - Mood/Body (option B, an optional `section` field in the question file) is not planned. Revisit after the 3 Jan review.
+- D88 (planned, not built): on the "Get help now" page, remove the "Get help now" button from the header and put nothing in its place. The page's own way back stays clearly visible. Its own commit, in the same session as D63. D70 still applies to the page's content.
 - D64 (trial only): a "tap bar" on one or two items, compared with the current buttons: one bar of 6 tappable segments with the D36 labels, starting empty, neutral shading, with the D52 guard. No drag slider. Stored data doesn't change.
 
 ## New and changed screens (D75)
@@ -181,12 +192,12 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D87 onwards. D78 and D80–D82 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D89 onwards. D78 and D80–D82 are project direction, nothing for the code.
 Export and backup (D34, D62, D67, R1): done 20 Dec.
 1. D60 GitHub security (no code): done 20 Dec.
 2. Cycle-day counting (D14, D74). First step done (pure functions and tests, D76). Next step: check the supplement's wording on which count applies (D76) and settle the D9 coverage questions, before any screen or report uses cycle days.
 3. Offline support (the service worker), its own, longer session after cycle-day counting (D74). D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it. If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
-4. Christmas session 3, done by Sun 27 Dec: D65, D63, the start of the D64 trial.
+4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 (plan approved, D87) and D88 (each its own commit), the start of the D64 trial.
 5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
 6. Christmas session 6, done by Sun 3 Jan: the review.
 - D77 open item: done (D85). `Edit(./package.json)`, `Bash(npm install *)`, `Bash(npm i *)` and `Bash(npm uninstall *)` are on the ask list in `.claude/settings.json`. The owner edits that file by hand.
