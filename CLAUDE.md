@@ -73,7 +73,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - Rule functions are pure (no side effects) and tested with Vitest.
 
 ## Check-in screen
-- One question per screen, Back and Next, "N of M" progress (to be replaced by D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it.
+- One question per screen, Back and Next, section names and a progress bar (D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it.
 - "Get help now" on every screen except the help page itself (D88, planned: today it is still on that page too). Its numbers are tap-to-call links (tel:999, tel:116123).
 - D70 (SAF-01): the help page shows no draft label. Its two lines (999 / A&E, and Samaritans 116 123) and their links stay exactly as they are; add no new wording. The fuller D19 wording is still held back pending clinical review.
 - D41: an "All questions" button on every check-in screen, next to "Get help now". It lists today's questions, each marked answered or empty; tapping one jumps to it. Today only, never other days (D16).
@@ -83,10 +83,10 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - D42/D47: the app never hangs on "Loading…". An older open copy gives way to a newer version: no new saves, wait for saves in progress, close, reload. It says "Your answers are saved" only if every save in progress succeeded. Plain messages for blocked, can't open, newer version open and connection lost (`src/storage/connection.ts`).
 - D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
 
-## Planned check-in changes (Christmas session 3, not built)
-- D63, plan approved (D87), option C, not built: replace the "N of M" counter with section progress and a progress bar with no total count. Item wording and order don't change (D4, D40). No minimum number of questions per day.
+## Check-in changes (Christmas session 3: D63 built, the rest planned)
+- D63 (D87, option C, with the D94 corrections): built 23 Dec, laptop hand test passed, phone check still to do. It replaces the "N of M" counter with section progress and a progress bar with no total count. Item wording and order don't change (D4, D40). No minimum number of questions per day.
   - Sections: Bleeding · Symptoms · Impact, from the existing groups (bleeding steps, `symptom`, `impact`), following `BLEEDING_FIRST`. This replaces the Mood/Body names. No question file, stored data, backup or spreadsheet change (the spreadsheet's section column stays bleeding / symptom / impact, D72).
-  - The bar shows position in today's screens (worked out fresh from the steps), never answers: answering or clearing never moves it. It is full only on the last screen. D94: the bar always leaves room for the two follow-up bleeding questions, whether or not they are asked, so changing a bleeding answer never moves it (after a "No", Next is just a bigger step). It moves only when the question on screen changes. No numbers anywhere in the progress area, no ticks on passed sections, no green or "complete" styling (`--accent` only). "· not answered yet" stays.
+  - The bar shows position in today's screens (worked out fresh from the steps), never answers: answering or clearing never moves it. It is full only on the last screen. D94: the bar always leaves room for the two follow-up bleeding questions, whether or not they are asked, so changing a bleeding answer never moves it (after a "No", Next is just a bigger step). It moves only when the question on screen changes. No numbers anywhere in the progress area, no ticks on passed sections, no green or "complete" styling (`--accent` only). "Not answered yet" stays, on its own line that keeps its height when empty, so the answers don't jump.
   - The current section is marked with more than colour (e.g. bold). Section names wrap cleanly at larger text sizes.
   - No bar on "Done for today" (it keeps its neutral list of empty questions and "Partial days still count").
   - Note at the top of the first check-in screen only, above the first question: "Every answer saves as soon as you tap it. You can stop at any time." A pure rule `showsSavesNote(steps, currentKey)`, like `showsBackupReminder`. The backup reminder stays last on that screen (D69). Reopening mid-day lands on the first gap, so no note then.
@@ -201,7 +201,7 @@ Build order (D89): D63, D88, editing past days, deleting all data, offline suppo
 1. D60 GitHub security (no code): done 20 Dec.
 2. Cycle-day counting (D14, D74). First step done (pure functions and tests, D76). Next step: check the supplement's wording on which count applies (D76) and settle the D9 coverage questions, before any screen or report uses cycle days.
 3. Offline support (the service worker), its own, longer session (D93), after deleting all data (D89). D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it. If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
-4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 (plan approved, D87) and D88 (each its own commit).
+4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 (built 23 Dec) and D88 (each its own commit).
 5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
 6. Christmas session 6, done by Sun 3 Jan: the review.
 - D77 open item: done (D85). `Edit(./package.json)`, `Bash(npm install *)`, `Bash(npm i *)` and `Bash(npm uninstall *)` are on the ask list in `.claude/settings.json`. The owner edits that file by hand.
@@ -213,6 +213,7 @@ Build order (D89): D63, D88, editing past days, deleting all data, offline suppo
 - npm's 5 "moderate" security warnings. All come from Preact's build helper (`@preact/preset-vite`), which runs on the computer only and isn't shipped. npm's suggested fix (`--force`) makes breaking changes.
 - Network scanner gaps 3, 4, 7, 8 (later task; gap 6 moved into Stage 5, D44): bare `fetch` without a bracket; `//host` addresses without http; WebRTC and WebTransport; a narrow exception for the service worker.
 - D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size and dark mode is a candidate for the pre-beta accessibility pass, not scheduled yet.
+  - Accessibility pass: at very large text the header buttons, including "Get help now", run off the right edge. Fix this before or together with following the phone's text size.
 
 ## Not now / before other users
 - D56: consider pushing with a fine-grained token limited to this repository instead of the browser sign-in. (Branch protection and two-factor sign-in moved to D60.)

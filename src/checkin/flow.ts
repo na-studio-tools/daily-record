@@ -73,6 +73,42 @@ export function showsBackupReminder(steps: Step[], currentKey: string): boolean 
   return onDone || currentKey === steps[0]?.key
 }
 
+// D63: the three sections shown above the question. Our own names, from the
+// groups the code already has. They never come from the question file.
+export type Section = 'Bleeding' | 'Symptoms' | 'Impact'
+
+export function sectionOf(step: Step): Section {
+  if (step.kind !== 'item') return 'Bleeding'
+  return step.item.group === 'symptom' ? 'Symptoms' : 'Impact'
+}
+
+// Each section once, in the order its screens come today.
+export function sectionNames(steps: Step[]): Section[] {
+  return [...new Set(steps.map(sectionOf))]
+}
+
+// D63, D94: how full the progress bar is, from 0 to 1. It is worked out from
+// the longest possible day (a bleeding Yes, with both follow-up questions),
+// and is never given the answers, so no answer can ever move it: only going
+// to another question does. null = no bar ("Done for today").
+const LONGEST_DAY: DayAnswers = {
+  ratings: {},
+  bleeding: { anyBleeding: true, value: null, periodStart: null },
+}
+
+export function barFill(questionnaire: Questionnaire, currentKey: string): number | null {
+  const all = buildSteps(questionnaire, LONGEST_DAY)
+  const position = all.findIndex((step) => step.key === currentKey)
+  return position === -1 ? null : (position + 1) / all.length
+}
+
+// D63: the "you can stop at any time" note shows on the first screen only.
+export const SAVES_NOTE = 'Every answer saves as soon as you tap it. You can stop at any time.'
+
+export function showsSavesNote(steps: Step[], currentKey: string): boolean {
+  return currentKey === steps[0]?.key
+}
+
 // Every screen still empty, in order (for the "Done for today" list).
 export function emptySteps(steps: Step[], answers: DayAnswers): Step[] {
   return steps.filter((step) => !isAnswered(step, answers))

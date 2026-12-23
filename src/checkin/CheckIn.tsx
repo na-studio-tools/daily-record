@@ -11,8 +11,9 @@ import {
   applyBleedingChange, answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating,
 } from '../storage/records.ts'
 import {
-  BLEEDING_QUESTIONS, PERIOD_START_NOTE, buildSteps, emptySteps, firstUnansweredKey, isAnswered,
-  questionList, showsBackupReminder, stepTitle, tapAnswer, type DayAnswers, type Step,
+  BLEEDING_QUESTIONS, PERIOD_START_NOTE, SAVES_NOTE, barFill, buildSteps, emptySteps, firstUnansweredKey,
+  isAnswered, questionList, sectionNames, sectionOf, showsBackupReminder, showsSavesNote, stepTitle, tapAnswer,
+  type DayAnswers, type Step,
 } from './flow.ts'
 import { loadDayAnswers } from './loadDay.ts'
 import { createTapGuard } from './tapGuard.ts'
@@ -244,12 +245,27 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
     ]
   }
 
+  // D63: which section this is and how far along, never how much is answered.
+  // D94: screen readers skip the row and the bar, and get one "Section" line,
+  // read in its place before the question. It isn't announced after a tap.
+  const section = sectionOf(step)
+  const fill = barFill(questionnaire, currentKey) ?? 0
+
   return (
     <section class="screen">
-      <p class="progress">
-        {index + 1} of {steps.length}
-        {!isAnswered(step, answers) && ' · not answered yet'}
-      </p>
+      {showsSavesNote(steps, currentKey) && <p class="saves-note">{SAVES_NOTE}</p>}
+      <div class="progress" aria-hidden="true">
+        <div class="section-row">
+          {sectionNames(steps).map((name) => (
+            <span key={name} class={name === section ? 'section-name section-current' : 'section-name'}>{name}</span>
+          ))}
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style={{ width: `${fill * 100}%` }} />
+        </div>
+      </div>
+      <p class="visually-hidden">Section: {section}</p>
+      <p class="answer-state">{!isAnswered(step, answers) && 'Not answered yet'}</p>
       <h2 class="question">{question}</h2>
       {dayNote && <p class="day-note">{dayNote}</p>}
       <div class="choices">

@@ -123,7 +123,18 @@ a { color: var(--accent); font-weight: 700; }
 .mark-answered { color: var(--accent); background: var(--accent-bg); }
 .mark-empty { color: var(--muted); border: 1px dashed var(--border); }
 
-.progress { color: var(--muted); margin: 1rem 0 0; font-size: 0.9rem; }
+/* D63: section names and a bar showing the place in the check-in, not how
+   much is answered. One neutral colour; the current section is bold and
+   underlined, so it doesn't rely on colour. Names wrap onto a new line whole. */
+.saves-note { margin: 1rem 0 0; font-size: 0.95rem; }
+.progress { margin: 1rem 0 0; }
+.section-row { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.section-name { color: var(--muted); font-size: 0.95rem; border-bottom: 0.15rem solid transparent; }
+.section-current { color: var(--text); font-weight: 700; border-bottom-color: var(--accent); }
+.progress-bar { height: 0.6rem; margin-top: 0.5rem; border: 1px solid var(--border); border-radius: 0.3rem; background: var(--bg); }
+.progress-fill { height: 100%; border-radius: 0.2rem; background: var(--accent); }
+/* Keeps its height when empty, so the answers don't jump when one is tapped. */
+.answer-state { min-height: 1.45em; margin: 0.5rem 0 0; color: var(--muted); font-size: 0.9rem; }
 
 .choices { display: flex; flex-direction: column; gap: 0.6rem; }
 

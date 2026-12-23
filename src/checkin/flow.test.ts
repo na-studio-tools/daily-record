@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import {
-  buildSteps, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, showsBackupReminder, tapAnswer,
+  barFill, buildSteps, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, SAVES_NOTE, sectionNames, sectionOf,
+  showsBackupReminder, showsSavesNote, tapAnswer,
   type DayAnswers,
 } from './flow.ts'
 
@@ -109,5 +110,53 @@ describe('showsBackupReminder: where the backup reminder may appear (D69)', () =
     const withYes = buildSteps(q, day({ bleeding: { anyBleeding: true, value: null, periodStart: null } }))
     expect(showsBackupReminder(withYes, 'anyBleeding')).toBe(true)
     expect(showsBackupReminder(withYes, withYes[1].key)).toBe(false)
+  })
+})
+
+describe('progress: sections and bar (D63, D94)', () => {
+  const yes = day({ bleeding: { anyBleeding: true, value: null, periodStart: null } })
+  const no = day({ bleeding: { anyBleeding: false, value: 'none', periodStart: null } })
+
+  it('every screen is in the right section, follow-up questions included', () => {
+    const names = buildSteps(q, yes).map(sectionOf)
+    expect(names).toEqual([
+      ...Array(3).fill('Bleeding'), ...Array(11).fill('Symptoms'), ...Array(3).fill('Impact'),
+    ])
+  })
+
+  it('lists each section once, in the order of the screens', () => {
+    expect(sectionNames(buildSteps(q, day()))).toEqual(['Bleeding', 'Symptoms', 'Impact'])
+    // If the bleeding questions are ever moved to the end, the names follow.
+    const [first, ...items] = buildSteps(q, day())
+    expect(sectionNames([...items, first])).toEqual(['Symptoms', 'Impact', 'Bleeding'])
+  })
+
+  it('leaves room for the two follow-up questions, asked or not (D94)', () => {
+    expect(barFill(q, 'anyBleeding')).toBeCloseTo(1 / 17)
+    expect(barFill(q, 'item01')).toBeCloseTo(4 / 17)
+  })
+
+  it('always moves forwards on Next, after a Yes and after a No', () => {
+    for (const answers of [day(), yes, no]) {
+      const fills = buildSteps(q, answers).map((s) => barFill(q, s.key)!)
+      for (let i = 1; i < fills.length; i++) expect(fills[i]).toBeGreaterThan(fills[i - 1])
+    }
+  })
+
+  it('is full on the last screen only', () => {
+    const fills = buildSteps(q, yes).map((s) => barFill(q, s.key))
+    expect(fills.at(-1)).toBe(1)
+    expect(fills.filter((f) => f === 1)).toHaveLength(1)
+  })
+
+  it('there is no bar on "Done for today"', () => {
+    expect(barFill(q, 'done')).toBeNull()
+  })
+
+  it('the note shows on the first screen only, word for word', () => {
+    expect(SAVES_NOTE).toBe('Every answer saves as soon as you tap it. You can stop at any time.')
+    const steps = buildSteps(q, yes)
+    expect(steps.filter((s) => showsSavesNote(steps, s.key)).map((s) => s.key)).toEqual(['anyBleeding'])
+    expect(showsSavesNote(steps, 'done')).toBe(false)
   })
 })
