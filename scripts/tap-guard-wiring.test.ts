@@ -25,6 +25,9 @@ describe('navigation buttons are never blocked (D52)', () => {
   })
 
   it('All questions and Get help now (in app.tsx) never use the guard', () => {
-    expect(app).not.toMatch(/guard/i)
+    // One link in app.tsx is guarded: the TEST banner's (D88). Nothing else is.
+    const guarded = app.split('\n').filter((line) => line.includes('onClick=') && /guard/i.test(line))
+    expect(guarded).toHaveLength(1)
+    expect(guarded[0]).toContain('banner-link')
   })
 })

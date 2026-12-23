@@ -4,10 +4,17 @@
 // The numbers are tap-to-call links: on a phone they open the phone's own
 // dialler. They are not internet requests.
 
+import { useEffect, useRef } from 'preact/hooks'
+
 export function HelpPage({ onClose }: { onClose: () => void }) {
+  // D88: the button that opened this page is gone from it, so keyboards and
+  // screen readers are moved to the heading instead of losing their place.
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus({ preventScroll: true }), [])
+
   return (
     <section class="screen help">
-      <h2>Get help now</h2>
+      <h2 ref={heading} tabIndex={-1}>Get help now</h2>
       <p>
         If you're in danger or might act on thoughts of harming yourself, call{' '}
         <a href="tel:999">999</a> or go to A&amp;E.

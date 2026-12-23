@@ -1,5 +1,5 @@
 // The app: today's check-in, with "All questions" and "Get help now" on
-// every check-in screen, a Setup screen to load the real question file,
+// every check-in screen (help is on every screen but its own, D88), a Setup screen to load the real question file,
 // and a banner whenever the TEST items are in use.
 // Back up and restore (R1) has its own screen. A reminder to back up shows,
 // when one is due, at the bottom of the first check-in screen and on
@@ -9,9 +9,10 @@
 // taken over by a newer version, can't be opened, or is closed by the
 // browser, it says so in plain words instead of showing the check-in.
 
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { CheckIn } from './checkin/CheckIn.tsx'
 import { afterMidnightNote, checkInDate, dayHeading } from './checkin/day.ts'
+import { createTapGuard } from './checkin/tapGuard.ts'
 import { readHandTestOptions } from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
@@ -49,6 +50,14 @@ export function App() {
   const [view, setView] = useState<View>('checkin')
   // Goes up after a restore, so the check-in reloads today's answers.
   const [restoreCount, setRestoreCount] = useState(0)
+
+  // D88: opening help from further down a page makes the page jump up, which
+  // can put the banner's link under a double-tap on "Get help now". So that
+  // link (only that one) ignores taps for a moment after a screen opens.
+  const [bannerGuard] = useState(() => createTapGuard())
+  useLayoutEffect(() => {
+    bannerGuard.screenOpened()
+  }, [bannerGuard, view])
 
   useEffect(() => {
     let opened: TrackerDatabase | undefined
@@ -132,7 +141,7 @@ export function App() {
           {view !== 'setup' && (
             <>
               <br />
-              <button type="button" class="link-button banner-link" onClick={() => setView('setup')}>
+              <button type="button" class="link-button banner-link" onClick={() => bannerGuard.answer(() => setView('setup'))}>
                 Load the real questionnaire
               </button>
             </>
@@ -143,15 +152,19 @@ export function App() {
         <p class="day">
           Check-in for <strong>{dayHeading(date)}</strong>
         </p>
-        <div class="top-buttons">
+        {/* D88: no buttons on the help page. Their space stays empty, so the header
+            doesn't jump and a double-tap on "Get help now" lands on nothing. */}
+        <div class={view === 'help' ? 'top-buttons top-buttons-empty' : 'top-buttons'}>
           {onCheckIn && (
             <button type="button" class="top-button" aria-pressed={view === 'list'} onClick={() => setView(view === 'list' ? 'checkin' : 'list')}>
               All questions
             </button>
           )}
-          <button type="button" class="top-button help-button" onClick={() => setView('help')}>
-            Get help now
-          </button>
+          {view !== 'help' && (
+            <button type="button" class="top-button help-button" onClick={() => setView('help')}>
+              Get help now
+            </button>
+          )}
         </div>
       </header>
 
