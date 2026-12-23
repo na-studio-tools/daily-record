@@ -1,4 +1,4 @@
-// D52: Next, Back, All questions and Get help now are never blocked by the
+// D52: Next, Back, All questions, Past days and Get help now are never blocked by the
 // double-tap guard (src/checkin/tapGuard.ts). The guard itself is tested in
 // src/checkin/tapGuard.test.ts.
 
@@ -13,13 +13,15 @@ describe('navigation buttons are never blocked (D52)', () => {
   const checkIn = read('../src/checkin/CheckIn.tsx')
   const app = read('../src/app.tsx')
 
-  it('in the check-in, exactly one button uses the guard: the answer buttons', () => {
+  it('in the check-in, only the answer buttons, "Back to today" (D103) and "Past days" on the list (D104) use the guard', () => {
     const clickLines = checkIn.split('\n').filter((line) => line.includes('onClick='))
     const guarded = clickLines.filter((line) => line.includes('guard'))
-    expect(guarded).toEqual(['            onClick={() => guard.answer(c.onTap)}'])
+    expect(guarded.map((line) => line.match(/guard\.answer\([^)]*\)/)?.[0])).toEqual([
+      'guard.answer(onBackToToday)', 'guard.answer(onPastDays)', 'guard.answer(c.onTap)',
+    ])
     // Back, Next, the list entries and "Close list" (D65) are not guarded.
     expect(clickLines.length).toBeGreaterThan(guarded.length)
-    for (const line of clickLines.filter((l) => /\b(back|next|goTo|onListClosed)\b/.test(l))) {
+    for (const line of clickLines.filter((l) => /\b(back|next|goTo|onListClosed|closeList)\b/.test(l))) {
       expect(line).not.toContain('guard')
     }
   })

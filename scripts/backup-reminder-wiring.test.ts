@@ -21,7 +21,7 @@ describe('backup reminder placement (D69)', () => {
   })
 
   it('the check-in decides where, using the D69 rule', () => {
-    expect(checkIn).toMatch(/const reminder = showsBackupReminder\(steps, currentKey\) \? backupReminder : null/)
+    expect(checkIn).toMatch(/const reminder = showsBackupReminder\(steps, currentKey, isPast\) \? backupReminder : null/)
     expect(checkIn).not.toMatch(/\{backupReminder\}/) // never drawn without the rule
   })
 

@@ -1,6 +1,6 @@
 // The check-in for one day: one question per screen, Back and Next,
 // saved on every tap. Only this day's answers, in this set (test or real),
-// are ever loaded (D6, D16).
+// are ever loaded (D6, D16). The day is today or an open past day (D96).
 
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
@@ -11,33 +11,46 @@ import {
   applyBleedingChange, answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating,
 } from '../storage/records.ts'
 import {
-  BLEEDING_QUESTIONS, PERIOD_START_NOTE, SAVES_NOTE, barFill, buildSteps, emptySteps, firstUnansweredKey,
-  isAnswered, questionList, sectionNames, sectionOf, showsBackupReminder, showsSavesNote, stepTitle, tapAnswer,
+  BLEEDING_QUESTIONS, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, barFill, buildSteps, dayWording, emptySteps,
+  firstUnansweredKey, isAnswered, questionList, sectionNames, sectionOf, showsBackupReminder, showsPastDaysLink,
+  showsSavesNote, stepTitle, tapAnswer,
   type DayAnswers, type Step,
 } from './flow.ts'
+import { dayHeading } from './day.ts'
 import { loadDayAnswers } from './loadDay.ts'
+import { dayStatus } from './pastDays.ts'
 import { createTapGuard } from './tapGuard.ts'
 
 interface Props {
   db: TrackerDatabase
   questionnaire: Questionnaire
   scope: Scope
-  date: string
+  date: string // fixed while this check-in is open: every save goes to this day
+  isPast: boolean // a past day is open, not today (D96)
   afterMidnightNote: string | null // shown under the first bleeding question before 03:00
   showList: boolean // the "All questions" list (D41)
   onScreen: boolean // false while help or Setup covers the check-in
   onListClosed: () => void
+  onShowList: () => void // a fully answered past day opens on its list (D96)
+  onBackToToday: () => void
+  onPastDays: () => void
   // The backup reminder (R1). Shown only where showsBackupReminder says (D69).
   backupReminder?: ComponentChildren
 }
 
 type SaveStatus = 'idle' | 'saved' | 'failed'
 
-export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, showList, onScreen, onListClosed, backupReminder }: Props) {
+export function CheckIn({
+  db, questionnaire, scope, date, isPast, afterMidnightNote, showList, onScreen,
+  onListClosed, onShowList, onBackToToday, onPastDays, backupReminder,
+}: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
   const [currentKey, setCurrentKey] = useState<string>('')
   const [status, setStatus] = useState<SaveStatus>('idle')
   const [statusCount, setStatusCount] = useState(0) // makes "Saved" re-appear on every tap
+  // The first screen's note. Chosen once, when the day opens, so it never
+  // changes after an answer and the buttons don't move (D103).
+  const [openingNote, setOpeningNote] = useState(SAVES_NOTE)
   const timer = useRef<number | undefined>(undefined)
 
   // On opening (and after a reload): load this day, go to the first gap.
@@ -45,6 +58,11 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
     loadDayAnswers(db, scope, date).then((loaded) => {
       setAnswers(loaded)
       setCurrentKey(firstUnansweredKey(buildSteps(questionnaire, loaded), loaded))
+      if (isPast) {
+        const status = dayStatus(questionnaire, loaded)
+        setOpeningNote(status === 'Not recorded' ? RECALL_NOTE : SAVES_NOTE)
+        if (status === 'All answered') onShowList()
+      }
     })
   }, [db, scope, date, questionnaire])
 
@@ -62,8 +80,23 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
   const steps = buildSteps(questionnaire, answers)
   const index = steps.findIndex((s) => s.key === currentKey)
   const step: Step | undefined = steps[index]
-  // D69: only on the first screen and on "Done for today", below everything else.
-  const reminder = showsBackupReminder(steps, currentKey) ? backupReminder : null
+  const wording = dayWording(isPast ? dayHeading(date) : null)
+  // D69: only on today's first screen and on "Done for today", below everything else.
+  const reminder = showsBackupReminder(steps, currentKey, isPast) ? backupReminder : null
+  const pastDaysLink = showsPastDaysLink(steps, currentKey, isPast) && (
+    <p class="past-days-link">
+      <button type="button" class="link-button" onClick={onPastDays}>Past days</button>
+    </p>
+  )
+  // D96: always in view on a past day. "Back to today" uses the tap guard, so
+  // a double-tap that opens a screen can't leave the day (D103). It is on the
+  // left, so its own second tap can't land on a header button.
+  const pastBar = isPast && (
+    <div class="past-bar">
+      <button type="button" class="past-bar-button" onClick={() => guard.answer(onBackToToday)}>Back to today</button>
+      <p>Past day: <strong>{dayHeading(date)}</strong></p>
+    </div>
+  )
 
   function showStatus(next: SaveStatus) {
     setStatus(next)
@@ -137,16 +170,20 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
   // D65: the close button sits in a bar pinned to the top of the list, so it
   // never scrolls away. There is no button at the bottom.
   if (showList) {
+    const head = (
+      <div class="list-head">
+        <h2>{wording.listHeading}</h2>
+        <button type="button" class="close-button" aria-label="Close list" onClick={closeList}>
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+    )
     return (
       <section class="screen">
-        <div class="list-head">
-          <h2>All questions for today</h2>
-          <button type="button" class="close-button" aria-label="Close list" onClick={closeList}>
-            <span aria-hidden="true">×</span>
-          </button>
-        </div>
+        {/* On a past day both bars are pinned as one block, so they can't overlap (D103). */}
+        {isPast ? <div class="pinned-bars">{pastBar}{head}</div> : head}
         <ol class="question-list">
-          {questionList(steps, answers).map((entry) => (
+          {questionList(steps, answers, wording).map((entry) => (
             <li key={entry.key}>
               <button type="button" class="list-entry" onClick={() => goTo(entry.key)}>
                 <span class="list-title">{entry.title}</span>
@@ -157,6 +194,10 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
             </li>
           ))}
         </ol>
+        {/* D104: guarded, because this list can open under a double-tap. */}
+        <p class="past-days-link">
+          <button type="button" class="link-button" onClick={() => guard.answer(onPastDays)}>Past days</button>
+        </p>
       </section>
     )
   }
@@ -173,9 +214,10 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
     const empty = emptySteps(steps, answers)
     return (
       <section class="screen">
-        <h2>Done for today</h2>
+        {pastBar}
+        <h2>{wording.doneHeading}</h2>
         {empty.length === 0 ? (
-          <p>Every question for today has an answer.</p>
+          <p>{wording.allAnswered}</p>
         ) : (
           <>
             <p>
@@ -186,7 +228,7 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
               {empty.map((s) => (
                 <li key={s.key}>
                   <button type="button" class="link-button" onClick={() => goTo(s.key)}>
-                    {stepTitle(s)}
+                    {stepTitle(s, wording)}
                   </button>
                 </li>
               ))}
@@ -199,6 +241,7 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
         <nav class="nav">
           <button type="button" onClick={() => goTo(steps[steps.length - 1].key)}>Back</button>
         </nav>
+        {pastDaysLink}
         {reminder}
       </section>
     )
@@ -222,7 +265,7 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
     }))
   } else if (step.kind === 'anyBleeding') {
     const current = answers.bleeding.anyBleeding
-    question = BLEEDING_QUESTIONS.anyBleeding
+    question = wording.anyBleeding
     dayNote = afterMidnightNote
     choices = [
       { label: 'Yes', pressed: current === true, onTap: () => tapAnyBleeding(true) },
@@ -253,7 +296,8 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
 
   return (
     <section class="screen">
-      {showsSavesNote(steps, currentKey) && <p class="saves-note">{SAVES_NOTE}</p>}
+      {pastBar}
+      {showsSavesNote(steps, currentKey) && <p class="saves-note">{openingNote}</p>}
       <div class="progress" aria-hidden="true">
         <div class="section-row">
           {sectionNames(steps).map((name) => (
@@ -291,6 +335,7 @@ export function CheckIn({ db, questionnaire, scope, date, afterMidnightNote, sho
           <button type="button" onClick={next}>Next</button>
         </nav>
       </div>
+      {pastDaysLink}
       {reminder}
     </section>
   )

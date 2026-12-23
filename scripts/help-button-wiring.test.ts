@@ -36,7 +36,7 @@ describe('"Get help now" in the header (D88)', () => {
 
   it('a double-tap cannot open Setup through the TEST banner', () => {
     expect(app).toMatch(/banner-link" onClick=\{\(\) => bannerGuard\.answer\(\(\) => setView\('setup'\)\)\}/)
-    expect(app).toMatch(/bannerGuard\.screenOpened\(\)\s*\}, \[bannerGuard, view\]\)/)
+    expect(app).toMatch(/bannerGuard\.screenOpened\(\)\s*\}, \[bannerGuard, view, pastDay\]\)/)
   })
 
   it('the help page keeps its own way back, to the check-in left open underneath', () => {

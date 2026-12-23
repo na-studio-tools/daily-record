@@ -4,6 +4,7 @@
 // Back up and restore (R1) has its own screen. A reminder to back up shows,
 // when one is due, at the bottom of the first check-in screen and on
 // "Done for today" (D69).
+// "Past days" (D96) opens an earlier day in the same check-in screens.
 //
 // D42/D47: the app never hangs on "Loading…". If its database is blocked,
 // taken over by a newer version, can't be opened, or is closed by the
@@ -12,8 +13,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { CheckIn } from './checkin/CheckIn.tsx'
 import { afterMidnightNote, checkInDate, dayHeading } from './checkin/day.ts'
+import { PastDaysPage } from './checkin/PastDaysPage.tsx'
 import { createTapGuard } from './checkin/tapGuard.ts'
-import { readHandTestOptions } from './devHandTest.ts'
+import { addMadeUpPastDays, readHandTestOptions } from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
 import { HelpPage } from './HelpPage.tsx'
@@ -28,7 +30,7 @@ import { DB_NAME, DB_VERSION, openTrackerDB, type TrackerDatabase } from './stor
 import { scopeFor, showsTestBanner } from './storage/scope.ts'
 import { getStoredQuestionnaire, requestPersistenceOnce } from './storage/settings.ts'
 
-type View = 'checkin' | 'list' | 'help' | 'setup' | 'backup'
+type View = 'checkin' | 'list' | 'help' | 'setup' | 'backup' | 'pastdays'
 
 type DbStatus =
   | { kind: 'opening' }
@@ -48,6 +50,12 @@ export function App() {
   const [openedAt, setOpenedAt] = useState(() => new Date())
   const [status, setStatus] = useState<DbStatus>({ kind: 'opening' })
   const [view, setView] = useState<View>('checkin')
+  // The past day that is open (D96), or null for today. Kept apart from
+  // openedAt, so coming back to the app or passing 03:00 never changes it.
+  const [pastDay, setPastDay] = useState<string | null>(null)
+  // Where the "Past days" list was opened from: a check-in screen or its "All
+  // questions" list. Closing it goes back there (D104).
+  const [pastDaysFrom, setPastDaysFrom] = useState<View>('checkin')
   // Goes up after a restore, so the check-in reloads today's answers.
   const [restoreCount, setRestoreCount] = useState(0)
 
@@ -57,7 +65,7 @@ export function App() {
   const [bannerGuard] = useState(() => createTapGuard())
   useLayoutEffect(() => {
     bannerGuard.screenOpened()
-  }, [bannerGuard, view])
+  }, [bannerGuard, view, pastDay])
 
   useEffect(() => {
     let opened: TrackerDatabase | undefined
@@ -84,6 +92,7 @@ export function App() {
     }).then(
       async (db) => {
         opened = db
+        if (import.meta.env.DEV && HAND_TEST?.pastDays) await addMadeUpPastDays(db, new Date())
         const stored = await getStoredQuestionnaire(db).catch(() => null)
         const questionnaire = stored ? stored.questionnaire : placeholderQuestionnaire
         // Only if nothing else (such as giving way) happened in the meantime.
@@ -123,8 +132,23 @@ export function App() {
   if (status.kind === 'opening') return <main><p class="loading">Loading…</p></main>
 
   const ready = status.kind === 'ready' ? status : null
-  const date = checkInDate(openedAt)
+  const date = pastDay ?? checkInDate(openedAt)
   const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')
+
+  // "Back to today" works out today's date again (D96).
+  const backToToday = () => {
+    setPastDay(null)
+    setOpenedAt(new Date())
+  }
+  // A different question file or a restored backup changes which days exist,
+  // so an open past day is left (D103).
+  const leavePastDay = () => {
+    if (pastDay !== null) backToToday()
+  }
+  const goToTop = (next: View) => {
+    setView(next)
+    window.scrollTo(0, 0)
+  }
 
   return (
     <main>
@@ -186,9 +210,10 @@ export function App() {
         <SetupPage
           db={ready.db}
           current={ready.questionnaire}
-          onChanged={(loaded) =>
+          onChanged={(loaded) => {
+            leavePastDay()
             setStatus((s) => (s.kind === 'ready' ? { ...s, questionnaire: loaded ?? placeholderQuestionnaire } : s))
-          }
+          }}
           onClose={() => setView('checkin')}
         />
       )}
@@ -197,8 +222,24 @@ export function App() {
         <BackupPage
           db={ready.db}
           current={ready.questionnaire}
-          onRestored={() => setRestoreCount((n) => n + 1)}
+          onRestored={() => {
+            leavePastDay()
+            setRestoreCount((n) => n + 1)
+          }}
           onClose={() => setView('checkin')}
+        />
+      )}
+
+      {ready && scope && view === 'pastdays' && (
+        <PastDaysPage
+          db={ready.db}
+          questionnaire={ready.questionnaire}
+          scope={scope}
+          onOpen={(day) => {
+            setPastDay(day)
+            goToTop('checkin')
+          }}
+          onClose={() => goToTop(pastDaysFrom)}
         />
       )}
 
@@ -206,15 +247,25 @@ export function App() {
       {ready && scope && (
         <div hidden={!onCheckIn}>
           <CheckIn
-            key={`${scope.dataset}|${scope.instrumentId}|${date}|${restoreCount}`}
+            key={`${scope.dataset}|${scope.instrumentId}|${pastDay ? 'past' : 'today'}|${date}|${restoreCount}`}
             db={ready.db}
             questionnaire={ready.questionnaire}
             scope={scope}
             date={date}
-            afterMidnightNote={afterMidnightNote(openedAt)}
+            isPast={pastDay !== null}
+            afterMidnightNote={pastDay === null ? afterMidnightNote(openedAt) : null}
             showList={view === 'list'}
             onScreen={onCheckIn}
             onListClosed={() => setView('checkin')}
+            onShowList={() => setView((v) => (v === 'checkin' ? 'list' : v))}
+            onBackToToday={() => {
+              backToToday()
+              goToTop('checkin')
+            }}
+            onPastDays={() => {
+              setPastDaysFrom(view)
+              goToTop('pastdays')
+            }}
             // key={view}: the check-in stays open underneath other screens, so the
             // reminder looks again on coming back (e.g. hidden after a backup).
             backupReminder={<BackupReminder key={view} db={ready.db} onBackUp={() => setView('backup')} />}

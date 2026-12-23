@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import {
-  barFill, buildSteps, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, SAVES_NOTE, sectionNames, sectionOf,
-  showsBackupReminder, showsSavesNote, tapAnswer,
+  barFill, buildSteps, dayWording, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, SAVES_NOTE, sectionNames, sectionOf,
+  questionList, RECALL_NOTE, showsBackupReminder, showsPastDaysLink, showsSavesNote, tapAnswer,
   type DayAnswers,
 } from './flow.ts'
 
@@ -93,23 +93,27 @@ describe('showsBackupReminder: where the backup reminder may appear (D69)', () =
 
   it('shows on the first screen of the check-in', () => {
     expect(steps[0].key).toBe('anyBleeding')
-    expect(showsBackupReminder(steps, steps[0].key)).toBe(true)
+    expect(showsBackupReminder(steps, steps[0].key, false)).toBe(true)
   })
 
   it('shows on "Done for today"', () => {
-    expect(showsBackupReminder(steps, 'done')).toBe(true)
+    expect(showsBackupReminder(steps, 'done', false)).toBe(true)
   })
 
   it('never shows on any other question screen', () => {
     const others = steps.slice(1)
     expect(others.length).toBeGreaterThan(10)
-    for (const step of others) expect(showsBackupReminder(steps, step.key)).toBe(false)
+    for (const step of others) expect(showsBackupReminder(steps, step.key, false)).toBe(false)
+  })
+
+  it('never shows on a past day, not even at its end (D96)', () => {
+    for (const key of [...steps.map((s) => s.key), 'done']) expect(showsBackupReminder(steps, key, true)).toBe(false)
   })
 
   it('the first screen is the same after a Yes adds the extra bleeding questions', () => {
     const withYes = buildSteps(q, day({ bleeding: { anyBleeding: true, value: null, periodStart: null } }))
-    expect(showsBackupReminder(withYes, 'anyBleeding')).toBe(true)
-    expect(showsBackupReminder(withYes, withYes[1].key)).toBe(false)
+    expect(showsBackupReminder(withYes, 'anyBleeding', false)).toBe(true)
+    expect(showsBackupReminder(withYes, withYes[1].key, false)).toBe(false)
   })
 })
 
@@ -158,5 +162,41 @@ describe('progress: sections and bar (D63, D94)', () => {
     const steps = buildSteps(q, yes)
     expect(steps.filter((s) => showsSavesNote(steps, s.key)).map((s) => s.key)).toEqual(['anyBleeding'])
     expect(showsSavesNote(steps, 'done')).toBe(false)
+  })
+})
+
+describe('past days: wording and link (D96)', () => {
+  const steps = buildSteps(q, day())
+
+  it('today keeps its wording', () => {
+    expect(dayWording(null)).toEqual({
+      anyBleeding: 'Did you have any bleeding or spotting today?',
+      listHeading: 'All questions for today',
+      doneHeading: 'Done for today',
+      allAnswered: 'Every question for today has an answer.',
+    })
+  })
+
+  it('a past day never says "today", in the app\'s own words', () => {
+    const past = dayWording('Tuesday 22 December')
+    expect(past).toEqual({
+      anyBleeding: 'Did you have any bleeding or spotting on this day?',
+      listHeading: 'All questions for Tuesday 22 December',
+      doneHeading: 'Done for Tuesday 22 December',
+      allAnswered: 'Every question for this day has an answer.',
+    })
+    const titles = questionList(steps, day(), past).map((e) => e.title)
+    expect(titles[0]).toBe(past.anyBleeding)
+    expect(titles.slice(1)).toEqual(q.items.map((i) => i.text)) // item wording unchanged
+  })
+
+  it('the note for a day with no record, word for word', () => {
+    expect(RECALL_NOTE).toBe("Only fill in what you remember. It's fine to leave this day empty.")
+  })
+
+  it('the "Past days" link is on today\'s first screen and on both "Done" screens only', () => {
+    const shown = (past: boolean) => [...steps.map((s) => s.key), 'done'].filter((k) => showsPastDaysLink(steps, k, past))
+    expect(shown(false)).toEqual(['anyBleeding', 'done'])
+    expect(shown(true)).toEqual(['done'])
   })
 })

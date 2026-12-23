@@ -98,15 +98,16 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
   - Mood/Body (option B, an optional `section` field in the question file) is not planned. Revisit after the 3 Jan review.
 - D88 (built 23 Dec, laptop hand test and phone check passed): the "Get help now" page has no "Get help now" button in its header, and nothing in its place. The space stays empty so the header doesn't jump (`.top-buttons-empty`). The page's own "Back to check-in" stays clearly visible. D70 still applies to the page's content (`scripts/help-button-wiring.test.ts`).
 - D95: the TEST banner's link ignores taps for 0.4 seconds after a screen opens, so a double-tap on "Get help now" can't open Setup (the D52 guard; the only guarded control in `src/app.tsx`). Opening the help page moves focus to its heading, for keyboards and screen readers.
-- D96/D103: editing past days, planned: see "Editing past days".
+- D96/D103/D104: editing past days: see "Editing past days".
 - D64 (trial only): a "tap bar" on one or two items, compared with the current buttons: one bar of 6 tappable segments with the D36 labels, starting empty, neutral shading, with the D52 guard. No drag slider. Stored data doesn't change.
 
-## Editing past days (D96, D103), plan approved 23 Dec, not built
+## Editing past days (D96, D103, D104), built 23 Dec, laptop hand tests passed, phone check still to do
 - Hard rule 4 applies. A past day shows only its own saved answers.
 - Days run from the first recorded day up to yesterday (D28 days). Missed days in that range can be filled in, with no time limit. No earlier days, no future dates. A day whose answers were all cleared still counts when finding the first recorded day.
 - Existing save times are kept, and history keeps the old value. No database change.
 - A day with no record shows, on its first screen: "Only fill in what you remember. It's fine to leave this day empty." It replaces the D63 note there. D103: the note is chosen when the day opens and never swapped or removed after an answer, so the answer buttons don't move.
 - A "Past days" link sits at the bottom of today's first check-in screen (above the backup reminder), on "Done for today", and on a past day's "Done for <date>".
+- D104: a "Past days" link also sits below the last question in the "All questions" list, for today and past days. Never in the header or the pinned bars. It uses the 0.4 second guard, because it opens a screen from a list. Closing the past days list with × returns to where it was opened from, on the same day.
 - The list is newest first. Each day shows its date and one of "All answered", "Partly answered", "Not recorded". No ratings, no colours. All answered = all 14 items and the first bleeding question, and after a Yes both follow-ups. Dates are listed by calendar day, never by adding 24 hours (D103).
 - An unfinished day opens at its first empty question; a fully answered one opens on its "All questions" list.
 - A pinned bar with a solid background reads "Past day: Tuesday 22 December", with "Back to today". On the "All questions" list, this bar and the × bar both stay visible without overlapping or covering a question (D103).
@@ -211,9 +212,9 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D104 onwards. D78 and D80–D82 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D105 onwards. D78 and D80–D82 are project direction, nothing for the code.
 Export and backup (D34, D62, D67, R1): done 20 Dec.
-Build order (D89, changed 23 Dec): D63 and D88 (done), editing past days, offline support, deleting all data, the tap bar trial (D64), the banned-words check (D84), the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
+Build order (D89, changed 23 Dec): D63 and D88 (done), editing past days (built, phone check to do), offline support, deleting all data, the tap bar trial (D64), the banned-words check (D84), the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
 - D91: a design-review skill is planned, not added.
 - D92: test deleting only with made-up answers, in a guest or private window.
 - D93: offline support is its own session, never combined with other work.
@@ -234,7 +235,13 @@ Build order (D89, changed 23 Dec): D63 and D88 (done), editing past days, offlin
 - D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size and dark mode is a candidate for the pre-beta accessibility pass, not scheduled yet.
   - Accessibility pass: at very large text the header buttons, including "Get help now", run off the right edge. Fix this before or together with following the phone's text size.
 
-## Not now / before other users
+## Not now / before wider release
+- Known gaps to fix before wider release:
+  - Opening a past day must move a screen reader to the "Past day" bar.
+  - A very fast second tap on the same answer clears it, while "Saved" still shows.
+  - A tap ignored by the 0.4 second guard (D52) gives no sign.
+- Before any record passes a year: show the year in dates.
+- Parked: a very long list of past days if a phone's clock was once set years back.
 - D56: consider pushing with a fine-grained token limited to this repository instead of the browser sign-in. (Branch protection and two-factor sign-in moved to D60.)
 - D58: the app adds no rule about phone backups. The future privacy page must say that the phone's own backup (e.g. iCloud Backup) may include the app's stored data and the question file, and that the user's phone settings control that. Never claim either way what iOS includes.
 

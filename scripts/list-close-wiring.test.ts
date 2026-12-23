@@ -46,7 +46,8 @@ describe('"All questions" close button (D65)', () => {
   })
 
   it('the close button is never blocked by the double-tap guard (D52)', () => {
-    expect(list).not.toContain('guard')
+    // The list's only guarded control is its "Past days" link (D104).
+    expect(list.match(/guard\.[^\n]*/g)).toEqual(['guard.answer(onPastDays)}>Past days</button>'])
     expect(checkIn.slice(checkIn.indexOf('const closeList'), checkIn.indexOf('if (showList)'))).not.toContain('guard')
   })
 
@@ -54,8 +55,8 @@ describe('"All questions" close button (D65)', () => {
     expect(checkIn).toMatch(/guard\.screenOpened\(\)\s*\}, \[[^\]]*\bshowList\b[^\]]*\]\)/)
   })
 
-  it('the list shows today only, built from this day\'s answers (D16)', () => {
-    expect(list).toContain('questionList(steps, answers)')
+  it('the list shows the open day only, built from that day\'s answers (D16)', () => {
+    expect(list).toContain('questionList(steps, answers, wording)')
     expect(list.match(/questionList\(/g)).toHaveLength(1)
   })
 

@@ -56,9 +56,9 @@ describe('progress on the question screen (D63, D94)', () => {
     expect(screen).toContain('class="progress-bar"')
   })
 
-  it('the note is drawn once, through its rule, above everything else on the screen', () => {
-    expect(checkIn.match(/\{SAVES_NOTE\}/g)).toHaveLength(1)
-    expect(screen).toMatch(/^return \(\n\s*<section class="screen">\n\s*\{showsSavesNote\(steps, currentKey\) && /)
+  it('the note is drawn once, through its rule, above everything but the past-day bar', () => {
+    expect(checkIn.match(/\{openingNote\}/g)).toHaveLength(1)
+    expect(screen).toMatch(/^return \(\n\s*<section class="screen">\n\s*\{pastBar\}\n\s*\{showsSavesNote\(steps, currentKey\) && /)
   })
 
   it('the current section is bold, and names can wrap', () => {

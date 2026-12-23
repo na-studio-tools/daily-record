@@ -109,6 +109,33 @@ a { color: var(--accent); font-weight: 700; }
   font-weight: 700;
 }
 
+/* D96: which past day is open, always in view. The text comes after the
+   button and wraps beside it. */
+.past-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.past-bar p { margin: 0; }
+.past-bar-button { flex-shrink: 0; min-height: 2.75rem; padding: 0.4rem 0.8rem; font-size: 0.95rem; font-weight: 600; }
+
+/* D103: on a past day's list, both bars are pinned together as one block, one
+   under the other, however many lines the date takes. */
+.pinned-bars { position: sticky; top: 0; z-index: 1; margin-bottom: 0.75rem; background: var(--bg); }
+.pinned-bars .past-bar, .pinned-bars .list-head { position: static; }
+.pinned-bars .list-head { margin-bottom: 0; }
+/* Moving through the list with a keyboard: stop below the pinned bars. */
+.pinned-bars + .question-list .list-entry { scroll-margin-top: 12rem; }
+
+.past-days-link { margin: 1rem 0 0; text-align: center; }
+.day-status { flex-shrink: 0; color: var(--muted); font-size: 0.9rem; }
+
 .question-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .list-entry {
   display: flex;

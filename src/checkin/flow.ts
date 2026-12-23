@@ -4,7 +4,7 @@
 import type { Question, Questionnaire } from '../questions/types.ts'
 import type { BleedingAnswers, RatingValue } from '../storage/db.ts'
 
-// Today's answers only. Nothing from any other day is ever put in here (D16).
+// One day's answers only: the day that is open. Nothing from any other day is ever put in here (D16).
 export interface DayAnswers {
   ratings: Record<string, RatingValue | null> // by item id; missing = never answered
   bleeding: BleedingAnswers
@@ -23,6 +23,33 @@ export const BLEEDING_QUESTIONS = {
 }
 export const PERIOD_START_NOTE =
   "Spotting for other reasons (for example around ovulation, or after a smear test) isn't a period start."
+
+// Our own words that name the day (D96). A past day never says "today".
+// The questionnaire's own wording is never changed.
+export interface DayWording {
+  anyBleeding: string
+  listHeading: string
+  doneHeading: string
+  allAnswered: string
+}
+
+// pastDay: the open past day as a heading, e.g. "Tuesday 22 December". null = today.
+export function dayWording(pastDay: string | null): DayWording {
+  if (pastDay === null) {
+    return {
+      anyBleeding: BLEEDING_QUESTIONS.anyBleeding,
+      listHeading: 'All questions for today',
+      doneHeading: 'Done for today',
+      allAnswered: 'Every question for today has an answer.',
+    }
+  }
+  return {
+    anyBleeding: 'Did you have any bleeding or spotting on this day?',
+    listHeading: `All questions for ${pastDay}`,
+    doneHeading: `Done for ${pastDay}`,
+    allAnswered: 'Every question for this day has an answer.',
+  }
+}
 
 export type Step =
   | { kind: 'anyBleeding'; key: 'anyBleeding' }
@@ -67,8 +94,9 @@ export function firstUnansweredKey(steps: Step[], answers: DayAnswers): string {
 
 // D69: the backup reminder shows in two places only: at the bottom of the
 // FIRST screen of the check-in, and on "Done for today". Never on the other
-// question screens, never at the top.
-export function showsBackupReminder(steps: Step[], currentKey: string): boolean {
+// question screens, never at the top, and never on a past day (D96).
+export function showsBackupReminder(steps: Step[], currentKey: string, onPastDay: boolean): boolean {
+  if (onPastDay) return false
   const onDone = !steps.some((step) => step.key === currentKey) // 'done' (or an unknown key) = "Done for today"
   return onDone || currentKey === steps[0]?.key
 }
@@ -109,6 +137,16 @@ export function showsSavesNote(steps: Step[], currentKey: string): boolean {
   return currentKey === steps[0]?.key
 }
 
+// D96: shown instead of that note when a past day with no record is opened.
+export const RECALL_NOTE = "Only fill in what you remember. It's fine to leave this day empty."
+
+// D96: the "Past days" link is on today's first screen, and on "Done for
+// today" and "Done for <date>".
+export function showsPastDaysLink(steps: Step[], currentKey: string, onPastDay: boolean): boolean {
+  const onDone = !steps.some((step) => step.key === currentKey)
+  return onDone || (!onPastDay && currentKey === steps[0]?.key)
+}
+
 // Every screen still empty, in order (for the "Done for today" list).
 export function emptySteps(steps: Step[], answers: DayAnswers): Step[] {
   return steps.filter((step) => !isAnswered(step, answers))
@@ -119,19 +157,20 @@ export function tapAnswer<T>(current: T | null | undefined, tapped: T): T | null
   return current === tapped ? null : tapped
 }
 
-// The "All questions" list (D41): every screen for today, in order, each
-// marked answered or empty. Built only from today's answers (D16).
+// The "All questions" list (D41): every screen for the open day, in order, each
+// marked answered or empty. Built only from that day's answers (D16, D96).
 export interface ListEntry {
   key: string
   title: string
   answered: boolean
 }
 
-export function questionList(steps: Step[], answers: DayAnswers): ListEntry[] {
-  return steps.map((step) => ({ key: step.key, title: stepTitle(step), answered: isAnswered(step, answers) }))
+export function questionList(steps: Step[], answers: DayAnswers, wording: DayWording = dayWording(null)): ListEntry[] {
+  return steps.map((step) => ({ key: step.key, title: stepTitle(step, wording), answered: isAnswered(step, answers) }))
 }
 
 // Short text for a screen, used in the lists of questions.
-export function stepTitle(step: Step): string {
-  return step.kind === 'item' ? step.item.text : BLEEDING_QUESTIONS[step.kind]
+export function stepTitle(step: Step, wording: DayWording = dayWording(null)): string {
+  if (step.kind === 'item') return step.item.text
+  return step.kind === 'anyBleeding' ? wording.anyBleeding : BLEEDING_QUESTIONS[step.kind]
 }
