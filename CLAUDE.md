@@ -21,7 +21,7 @@ TypeScript + Vite + Preact. `idb` for IndexedDB. Vitest for tests. A hand-writte
 1. Health data never leaves the device. See "Privacy rules (D33)".
 2. Never diagnose any condition, never show whether a record "meets criteria", and never advise on medication. Describe patterns as associations, never as causes. See also "Report and public wording (D79)".
 3. Missing data is never zero. Unanswered items stay empty; days not recorded are shown as not recorded.
-4. Never pre-fill answers from another day, and never show other days' ratings during a check-in.
+4. Never pre-fill answers from another day, and never show one day's ratings while another day is being answered (D96). A past day shows only its own saved answers.
 5. The questionnaire item file lives in `private/`, which is git-ignored. Do not open, copy or quote anything in `private/`. Use placeholder items (`item01`, `item02`…) in code and tests. The real questions are never bundled into the build; they are loaded onto the device while the app is running.
 6. Never describe storage as encrypted. It isn't.
 7. Say "people with menstrual cycles", not "women". Don't imply everyone gets worse before a period.
@@ -69,14 +69,15 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - A period start saved as estimated counts as not confirmed.
 - No cycle-length cap, short-cycle rule or threshold (open research task 6). Long and short cycles are just counted.
 - Describe a cycle only with at least 4 rated days in days −7 to −1 and at least 4 in days 4–10.
-- Ratings saved more than 48 hours after the day they describe are flagged as late, never excluded (48 is a setting).
+- Ratings saved more than 48 hours after the day they describe are flagged as late, never excluded (48 is a setting). Not built.
+  - The three bleeding answers share one first-save time, so the late flag must also check history for follow-ups added later (D103).
 - Rule functions are pure (no side effects) and tested with Vitest.
 
 ## Check-in screen
 - One question per screen, Back and Next, section names and a progress bar (D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it.
 - "Get help now" on every screen except the help page itself (D88). Its numbers are tap-to-call links (tel:999, tel:116123).
 - D70 (SAF-01): the help page shows no draft label. Its two lines (999 / A&E, and Samaritans 116 123) and their links stay exactly as they are; add no new wording. The fuller D19 wording is still held back pending clinical review.
-- D41: an "All questions" button on every check-in screen, next to "Get help now". It lists today's questions, each marked answered or empty; tapping one jumps to it. Today only, never other days (D16).
+- D41: an "All questions" button on every check-in screen, next to "Get help now". It lists today's questions, each marked answered or empty; tapping one jumps to it. The open day only, never other days (D16, D96).
 - D65 (settles D59; built 21 Dec, laptop hand test and phone check passed, pushed): no "Back to the question" button at the bottom of the "All questions" list. An X (close) button sits in a bar pinned to the top of the list (`.list-head`), so it never scrolls away, with a large tap target and the accessible label "Close list". It returns to the question the user was on and scrolls to the top. Tapping a list item still jumps to it (D41). D16 and D52 still apply (`scripts/list-close-wiring.test.ts`).
 - D86: "Get help now" stays in the page header (on every screen except the help page itself, D88), not pinned in the list bar; revisit at the clinical review of the help page.
 - D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or Setup, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked. No message (`src/checkin/tapGuard.ts`).
@@ -84,7 +85,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
 
 ## Check-in changes (Christmas session 3: D63 and D88 built, the rest planned)
-- D63 (D87, option C, with the D94 corrections): built 23 Dec, laptop hand test passed, phone check still to do. It replaces the "N of M" counter with section progress and a progress bar with no total count. Item wording and order don't change (D4, D40). No minimum number of questions per day.
+- D63 (D87, option C, with the D94 corrections): built 23 Dec, laptop hand test and phone check passed. It replaces the "N of M" counter with section progress and a progress bar with no total count. Item wording and order don't change (D4, D40). No minimum number of questions per day.
   - Sections: Bleeding · Symptoms · Impact, from the existing groups (bleeding steps, `symptom`, `impact`), following `BLEEDING_FIRST`. This replaces the Mood/Body names. No question file, stored data, backup or spreadsheet change (the spreadsheet's section column stays bleeding / symptom / impact, D72).
   - The bar shows position in today's screens (worked out fresh from the steps), never answers: answering or clearing never moves it. It is full only on the last screen. D94: the bar always leaves room for the two follow-up bleeding questions, whether or not they are asked, so changing a bleeding answer never moves it (after a "No", Next is just a bigger step). It moves only when the question on screen changes. No numbers anywhere in the progress area, no ticks on passed sections, no green or "complete" styling (`--accent` only). "Not answered yet" stays, on its own line that keeps its height when empty, so the answers don't jump.
   - The current section is marked with more than colour (e.g. bold). Section names wrap cleanly at larger text sizes.
@@ -95,9 +96,26 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
   - Tests: the right section for each step, including after a Yes; fill depends on position only; a bleeding answer never moves the bar (D94); full only on the last screen; `BLEEDING_FIRST = false` puts Bleeding last; no bar on "Done for today"; note on the first screen only. Code-reading: no "of {steps.length}", row and bar `aria-hidden`, one "Section: …" line that is not a live region (D94), no numbers or ticks in the progress area, note above the question, D69 tests still pass.
   - Hand test (laptop, TEST mode, iPhone SE size): first screen shows the note, Bleeding current, a short bar, no "1 of 15". Yes adds two screens and the bar doesn't move. Next into the items: Symptoms current, no tick on Bleeding; skipping still moves the bar. Tapping then clearing an answer doesn't move the bar. Last impact question: full bar; "Done for today": no bar. Reload: opens at the first gap with no note. Optional VoiceOver (Cmd+F5): "Section: …" read before the question, no numbers.
   - Mood/Body (option B, an optional `section` field in the question file) is not planned. Revisit after the 3 Jan review.
-- D88 (built 23 Dec, laptop hand test passed, phone check still to do): the "Get help now" page has no "Get help now" button in its header, and nothing in its place. The space stays empty so the header doesn't jump (`.top-buttons-empty`). The page's own "Back to check-in" stays clearly visible. D70 still applies to the page's content (`scripts/help-button-wiring.test.ts`).
+- D88 (built 23 Dec, laptop hand test and phone check passed): the "Get help now" page has no "Get help now" button in its header, and nothing in its place. The space stays empty so the header doesn't jump (`.top-buttons-empty`). The page's own "Back to check-in" stays clearly visible. D70 still applies to the page's content (`scripts/help-button-wiring.test.ts`).
 - D95: the TEST banner's link ignores taps for 0.4 seconds after a screen opens, so a double-tap on "Get help now" can't open Setup (the D52 guard; the only guarded control in `src/app.tsx`). Opening the help page moves focus to its heading, for keyboards and screen readers.
+- D96/D103: editing past days, planned: see "Editing past days".
 - D64 (trial only): a "tap bar" on one or two items, compared with the current buttons: one bar of 6 tappable segments with the D36 labels, starting empty, neutral shading, with the D52 guard. No drag slider. Stored data doesn't change.
+
+## Editing past days (D96, D103), plan approved 23 Dec, not built
+- Hard rule 4 applies. A past day shows only its own saved answers.
+- Days run from the first recorded day up to yesterday (D28 days). Missed days in that range can be filled in, with no time limit. No earlier days, no future dates. A day whose answers were all cleared still counts when finding the first recorded day.
+- Existing save times are kept, and history keeps the old value. No database change.
+- A day with no record shows, on its first screen: "Only fill in what you remember. It's fine to leave this day empty." It replaces the D63 note there. D103: the note is chosen when the day opens and never swapped or removed after an answer, so the answer buttons don't move.
+- A "Past days" link sits at the bottom of today's first check-in screen (above the backup reminder), on "Done for today", and on a past day's "Done for <date>".
+- The list is newest first. Each day shows its date and one of "All answered", "Partly answered", "Not recorded". No ratings, no colours. All answered = all 14 items and the first bleeding question, and after a Yes both follow-ups. Dates are listed by calendar day, never by adding 24 hours (D103).
+- An unfinished day opens at its first empty question; a fully answered one opens on its "All questions" list.
+- A pinned bar with a solid background reads "Past day: Tuesday 22 December", with "Back to today". On the "All questions" list, this bar and the × bar both stay visible without overlapping or covering a question (D103).
+- App wording that says "today" uses the date or "on this day" instead ("Did you have any bleeding or spotting on this day?"). Item wording from the question file never changes. The before-03:00 line shows on today's check-in only.
+- Coming back to the app, or passing 03:00, never moves someone off the open past day. "Back to today" works out today's date again. A full reload opens on today. Loading or unloading a question file, or restoring a backup, returns to today (D103).
+- Opening help, "Back up" or "All questions" from a past day and coming back returns to the same day and question (D103).
+- D103, a named exception to D52: "Back to today" and the days in the list ignore taps for 0.4 seconds after a screen opens. "Get help now" is never blocked, and shows on the past days list and every past-day screen.
+- The backup reminder stays on today's first screen and "Done for today" only (D69).
+- Test and real answers never mix, in the list or on a past day (D6).
 
 ## New and changed screens (D75)
 - Any new or changed screen uses relative text sizes (`rem` or `em`, never `px` for text), so the phone's text-size setting can apply, and only the colour variables in `src/index.css` (never a colour written directly), so dark mode can be added later.
@@ -193,15 +211,15 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D96 onwards. D78 and D80–D82 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D104 onwards. D78 and D80–D82 are project direction, nothing for the code.
 Export and backup (D34, D62, D67, R1): done 20 Dec.
-Build order (D89): D63, D88, editing past days, deleting all data, offline support, the tap bar trial (D64), the banned-words check (D84), the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
+Build order (D89, changed 23 Dec): D63 and D88 (done), editing past days, offline support, deleting all data, the tap bar trial (D64), the banned-words check (D84), the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
 - D91: a design-review skill is planned, not added.
 - D92: test deleting only with made-up answers, in a guest or private window.
 - D93: offline support is its own session, never combined with other work.
 1. D60 GitHub security (no code): done 20 Dec.
 2. Cycle-day counting (D14, D74). First step done (pure functions and tests, D76). Next step: check the supplement's wording on which count applies (D76) and settle the D9 coverage questions, before any screen or report uses cycle days.
-3. Offline support (the service worker), its own, longer session (D93), after deleting all data (D89). D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it. If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
+3. Offline support (the service worker), its own, longer session (D93), after editing past days and before deleting all data (D89). D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it. If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
 4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 and D88 (both built 23 Dec).
 5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
 6. Christmas session 6, done by Sun 3 Jan: the review.
