@@ -13,13 +13,13 @@ import {
 import {
   BLEEDING_QUESTIONS, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, barFill, buildSteps, dayWording, emptySteps,
   firstUnansweredKey, isAnswered, questionList, sectionNames, sectionOf, showsBackupReminder, showsPastDaysLink,
-  showsSavesNote, stepTitle, tapAnswer,
+  showsSavesNote, stepTitle,
   type DayAnswers, type Step,
 } from './flow.ts'
 import { dayHeading } from './day.ts'
 import { loadDayAnswers } from './loadDay.ts'
 import { dayStatus } from './pastDays.ts'
-import { createTapGuard } from './tapGuard.ts'
+import { createRepeatTapRule, createTapGuard } from './tapGuard.ts'
 
 interface Props {
   db: TrackerDatabase
@@ -77,6 +77,10 @@ export function CheckIn({
     guard.screenOpened()
   }, [guard, currentKey, showList, onScreen, loaded])
 
+  // D108: a very fast second tap on the answer just chosen does nothing.
+  // Every answer goes through this rule before it is saved.
+  const [repeatTap] = useState(() => createRepeatTapRule())
+
   if (answers === null) return <p class="loading">Loading…</p>
 
   const steps = buildSteps(questionnaire, answers)
@@ -126,30 +130,34 @@ export function CheckIn({
   }
 
   function tapRating(itemId: string, value: RatingValue) {
-    const next = tapAnswer(answers!.ratings[itemId], value)
-    save({ ...answers!, ratings: { ...answers!.ratings, [itemId]: next } }, () =>
-      saveRating(db, scope, date, itemId, next),
-    )
+    repeatTap.tap(itemId, answers!.ratings[itemId], value, (next) => {
+      save({ ...answers!, ratings: { ...answers!.ratings, [itemId]: next } }, () =>
+        saveRating(db, scope, date, itemId, next),
+      )
+    })
   }
 
   function tapAnyBleeding(value: boolean) {
-    const next = tapAnswer(answers!.bleeding.anyBleeding, value)
-    const bleeding = applyBleedingChange(answers!.bleeding, { question: 'anyBleeding', answer: next })
-    save({ ...answers!, bleeding }, () => answerAnyBleeding(db, scope.dataset, date, next))
+    repeatTap.tap('anyBleeding', answers!.bleeding.anyBleeding, value, (next) => {
+      const bleeding = applyBleedingChange(answers!.bleeding, { question: 'anyBleeding', answer: next })
+      save({ ...answers!, bleeding }, () => answerAnyBleeding(db, scope.dataset, date, next))
+    })
   }
 
   function tapKind(value: 'spotting' | 'bleeding') {
     // This screen only appears after a Yes, so the current answer is never 'none'.
     const current = answers!.bleeding.value === 'none' ? null : answers!.bleeding.value
-    const next = tapAnswer(current, value)
-    const bleeding = applyBleedingChange(answers!.bleeding, { question: 'value', answer: next })
-    save({ ...answers!, bleeding }, () => answerBleedingKind(db, scope.dataset, date, next))
+    repeatTap.tap('bleedingKind', current, value, (next) => {
+      const bleeding = applyBleedingChange(answers!.bleeding, { question: 'value', answer: next })
+      save({ ...answers!, bleeding }, () => answerBleedingKind(db, scope.dataset, date, next))
+    })
   }
 
   function tapPeriodStart(value: boolean) {
-    const next = tapAnswer(answers!.bleeding.periodStart, value)
-    const bleeding = applyBleedingChange(answers!.bleeding, { question: 'periodStart', answer: next })
-    save({ ...answers!, bleeding }, () => answerPeriodStart(db, scope.dataset, date, next))
+    repeatTap.tap('periodStart', answers!.bleeding.periodStart, value, (next) => {
+      const bleeding = applyBleedingChange(answers!.bleeding, { question: 'periodStart', answer: next })
+      save({ ...answers!, bleeding }, () => answerPeriodStart(db, scope.dataset, date, next))
+    })
   }
 
   const goTo = (key: string) => {

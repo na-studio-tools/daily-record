@@ -75,13 +75,14 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - Rule functions are pure (no side effects) and tested with Vitest.
 
 ## Check-in screen
-- One question per screen, Back and Next, section names and a progress bar (D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it (D108, planned, ignores a very fast second tap).
+- One question per screen, Back and Next, section names and a progress bar (D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it, except for a very fast second tap (D108).
 - "Get help now" on every screen except the help page itself (D88). Its numbers are tap-to-call links (tel:999, tel:116123).
 - D70 (SAF-01): the help page shows no draft label. Its two lines (999 / A&E, and Samaritans 116 123) and their links stay exactly as they are; add no new wording. The fuller D19 wording is still held back pending clinical review.
 - D41: an "All questions" button on every check-in screen, next to "Get help now". It lists today's questions, each marked answered or empty; tapping one jumps to it. The open day only, never other days (D16, D96).
 - D65 (settles D59; built 21 Dec, laptop hand test and phone check passed, pushed): no "Back to the question" button at the bottom of the "All questions" list. An X (close) button sits in a bar pinned to the top of the list (`.list-head`), so it never scrolls away, with a large tap target and the accessible label "Close list". It returns to the question the user was on and scrolls to the top. Tapping a list item still jumps to it (D41). D16 and D52 still apply (`scripts/list-close-wiring.test.ts`).
 - D86: "Get help now" stays in the page header (on every screen except the help page itself, D88), not pinned in the list bar; revisit at the clinical review of the help page.
 - D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or Setup, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked. No message (`src/checkin/tapGuard.ts`).
+- D108 (built 24 Dec, laptop hand test passed; push and phone check still to do): a second tap on the answer just chosen does nothing if it comes less than 0.4 seconds after the tap that chose it. It saves nothing, adds no history and leaves the "Saved" message alone. Ignored taps don't restart the time. A fast tap on a different answer still changes it, and a later tap still clears it. If a save failed and the answer went back to empty, a fast tap still saves. Two quick taps on an answer chosen earlier clear it, then choose it again. It applies to every answer button, and later to the D64 tap bar. The D52 guard doesn't change (`createRepeatTapRule` in `src/checkin/tapGuard.ts`). This settles the known gap about "Saved" still showing.
 - D42/D47: the app never hangs on "Loading…". An older open copy gives way to a newer version: no new saves, wait for saves in progress, close, reload. It says "Your answers are saved" only if every save in progress succeeded. Plain messages for blocked, can't open, newer version open and connection lost (`src/storage/connection.ts`).
 - D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
 
@@ -266,9 +267,8 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - Also done in Stage 5: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent storage), D52 (double-tap guard), relative base path, commit author set to the GitHub noreply address in this repo's local git config only.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
-## Planned, not built (D106, D108–D111)
+## Planned, not built (D106, D109–D111)
 - D106: "Done for today" shows the backup reminder from the third day after the last backup, counted by date, and only if real answers have been added or changed since. If there has never been a backup, it shows as it does now. The first check-in screen stays at 7 days. The wording doesn't change. If the update message is due too, only the reminder shows (D105 rule 6).
-- D108: a second tap on the answer just chosen does nothing if it comes less than 0.4 seconds after the tap that chose it. It saves nothing, adds no history and leaves the "Saved" message alone. Ignored taps don't restart the time. A fast tap on a different answer still changes it, and a later tap still clears it. If a save failed and the answer went back to empty, a fast tap still saves. Two quick taps on an answer chosen earlier clear it, then choose it again. It applies to every answer button, and later to the D64 tap bar. The D52 guard doesn't change. This settles the known gap about "Saved" still showing.
 - D109: warm off-white background and muted lavender accent, changed only through the colour variables. The font stays as it is. A chosen answer keeps its thick outline and "✓ chosen". Colour never judges a rating. In its own commit, before the D64 trial starts.
 - D110: deleting all data is built in its own session, after Christmas session 3 (so after the D64 trial starts) and before the banned-words check (D84) and the mock-up.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
@@ -302,8 +302,8 @@ Build order (D89, changed 24 Dec by D110): D63, D88 and editing past days (all d
 ## Not now / before wider release
 - Known gaps to fix before wider release:
   - Opening a past day must move a screen reader to the "Past day" bar.
-  - A very fast second tap on the same answer clears it, while "Saved" still shows. Settled by D108 (planned, not built).
-  - A tap ignored by the 0.4 second guard (D52) gives no sign.
+  - A very fast second tap on the same answer clears it, while "Saved" still shows. Settled by D108 (built 24 Dec, laptop hand test passed; push and phone check still to do).
+  - A tap ignored by the 0.4 second guard (D52) or the fast second tap rule (D108) gives no sign.
 - Before any record passes a year: show the year in dates.
 - Parked: a very long list of past days if a phone's clock was once set years back.
 - D56: consider pushing with a fine-grained token limited to this repository instead of the browser sign-in. (Branch protection and two-factor sign-in moved to D60.)
