@@ -257,9 +257,9 @@ h3 { font-size: 1.1rem; margin: 1.5rem 0 0.25rem; }
 /* DEV ONLY hand-test line (npm run dev with ?handtest in the address). */
 .dev-note { font-size: 0.85rem; padding: 0.3rem 0.6rem; border: 1px dashed var(--border); color: var(--muted); border-radius: 0.3rem; }
 
-/* Back up and restore (R1) */
-.backup-reminder { margin-top: 1.5rem; padding: 0.6rem 0.8rem; border: 1px solid var(--border); border-radius: 0.5rem; }
-.backup-reminder p { margin: 0.3rem 0; }
+/* Back up and restore (R1), and "A new version is ready" (D105) */
+.backup-reminder, .update-message { margin-top: 1.5rem; padding: 0.6rem 0.8rem; border: 1px solid var(--border); border-radius: 0.5rem; }
+.backup-reminder p, .update-message p { margin: 0.3rem 0; }
 .backup-reminder-actions { display: flex; align-items: center; gap: 1rem; }
 .backup-reminder-actions .wide { flex: 1; margin-top: 0; }
 .restore-step { margin-top: 0.75rem; }

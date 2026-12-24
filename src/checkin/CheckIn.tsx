@@ -36,13 +36,15 @@ interface Props {
   onPastDays: () => void
   // The backup reminder (R1). Shown only where showsBackupReminder says (D69).
   backupReminder?: ComponentChildren
+  // "A new version is ready" (D105 rule 6). Same two places, never with the reminder.
+  updateMessage?: ComponentChildren
 }
 
 type SaveStatus = 'idle' | 'saved' | 'failed'
 
 export function CheckIn({
   db, questionnaire, scope, date, isPast, afterMidnightNote, showList, onScreen,
-  onListClosed, onShowList, onBackToToday, onPastDays, backupReminder,
+  onListClosed, onShowList, onBackToToday, onPastDays, backupReminder, updateMessage,
 }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
   const [currentKey, setCurrentKey] = useState<string>('')
@@ -83,6 +85,7 @@ export function CheckIn({
   const wording = dayWording(isPast ? dayHeading(date) : null)
   // D69: only on today's first screen and on "Done for today", below everything else.
   const reminder = showsBackupReminder(steps, currentKey, isPast) ? backupReminder : null
+  const update = showsBackupReminder(steps, currentKey, isPast) ? updateMessage : null
   const pastDaysLink = showsPastDaysLink(steps, currentKey, isPast) && (
     <p class="past-days-link">
       <button type="button" class="link-button" onClick={onPastDays}>Past days</button>
@@ -242,6 +245,7 @@ export function CheckIn({
           <button type="button" onClick={() => goTo(steps[steps.length - 1].key)}>Back</button>
         </nav>
         {pastDaysLink}
+        {update}
         {reminder}
       </section>
     )
@@ -336,6 +340,7 @@ export function CheckIn({
         </nav>
       </div>
       {pastDaysLink}
+      {update}
       {reminder}
     </section>
   )

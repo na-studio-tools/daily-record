@@ -9,6 +9,8 @@
 // D42/D47: the app never hangs on "Loading…". If its database is blocked,
 // taken over by a newer version, can't be opened, or is closed by the
 // browser, it says so in plain words instead of showing the check-in.
+//
+// D105: the app also opens without a connection. src/offline/ does the work.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { CheckIn } from './checkin/CheckIn.tsx'
@@ -19,11 +21,14 @@ import { addMadeUpPastDays, readHandTestOptions } from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
 import { HelpPage } from './HelpPage.tsx'
+import { ThisApp } from './offline/ThisApp.tsx'
+import { UpdateMessage } from './offline/UpdateMessage.tsx'
+import { moveToNewVersion, offline, tidyAddress } from './offline/updates.ts'
 import { placeholderQuestionnaire } from './questions/placeholderItems.ts'
 import type { Questionnaire } from './questions/types.ts'
 import { SetupPage } from './SetupPage.tsx'
 import {
-  appWriteGate, giveWay, offersReload, openProblem, RELOAD_DELAY_MS, statusMessage,
+  appWriteGate, isCalmMessage, offersReload, openProblem, statusMessage,
   type GiveWayOutcome, type StatusKind,
 } from './storage/connection.ts'
 import { DB_NAME, DB_VERSION, openTrackerDB, type TrackerDatabase } from './storage/db.ts'
@@ -35,8 +40,8 @@ type View = 'checkin' | 'list' | 'help' | 'setup' | 'backup' | 'pastdays'
 type DbStatus =
   | { kind: 'opening' }
   | { kind: 'ready'; db: TrackerDatabase; questionnaire: Questionnaire }
-  | { kind: Exclude<StatusKind, 'updating'> }
-  | { kind: 'updating'; outcome: GiveWayOutcome | null }
+  | { kind: Exclude<StatusKind, 'updating' | 'update-now'> }
+  | { kind: 'updating' | 'update-now'; outcome: GiveWayOutcome | null }
 
 // DEV ONLY (npm run dev): hand-test switches in the address. Always null in
 // the published app, where import.meta.env.DEV is false. See devHandTest.ts.
@@ -67,8 +72,27 @@ export function App() {
     bannerGuard.screenOpened()
   }, [bannerGuard, view, pastDay])
 
+  // Every way of leaving for another version goes through here, and ends in one
+  // reload (D105, D118). Once this page has begun to leave, a second reason
+  // to leave is ignored, so it can't cut the first one's message short (D119).
+  const leaving = useRef(false)
+  const leaveFor = (db: TrackerDatabase, kind: 'updating' | 'update-now', takeOver: () => Promise<void>) => {
+    if (leaving.current) return
+    leaving.current = true
+    moveToNewVersion({
+      db,
+      gate: appWriteGate,
+      show: (outcome) => setStatus({ kind, outcome }),
+      takeOver,
+      reload: () => window.location.reload(),
+    })
+  }
+
   useEffect(() => {
     let opened: TrackerDatabase | undefined
+    // D118: is a new version already waiting? Asked while the database opens,
+    // and never waited for longer than a moment.
+    const lookedEarly = offline.lookEarly()
 
     openTrackerDB(HAND_TEST?.dbName ?? DB_NAME, {
       version: HAND_TEST?.newer ? DB_VERSION + 1 : DB_VERSION,
@@ -77,12 +101,9 @@ export function App() {
       // A newer version wants the database: give way, then reload onto it.
       blocking: () => {
         if (!opened || HAND_TEST?.stubborn) return
-        const db = opened
-        setStatus({ kind: 'updating', outcome: null })
-        giveWay(db, appWriteGate).then((outcome) => {
-          setStatus({ kind: 'updating', outcome })
-          window.setTimeout(() => window.location.reload(), RELOAD_DELAY_MS)
-        })
+        // D105 rule 7: the new version is put in charge before the reload.
+        // Otherwise the reload could open this old version again.
+        leaveFor(opened, 'updating', () => offline.takeOver('load'))
       },
       // The browser closed the database. No new saves until the page reloads.
       terminated: () => {
@@ -95,6 +116,7 @@ export function App() {
         if (import.meta.env.DEV && HAND_TEST?.pastDays) await addMadeUpPastDays(db, new Date())
         const stored = await getStoredQuestionnaire(db).catch(() => null)
         const questionnaire = stored ? stored.questionnaire : placeholderQuestionnaire
+        await lookedEarly
         // Only if nothing else (such as giving way) happened in the meantime.
         setStatus((s) => (s.kind === 'opening' || s.kind === 'blocked' ? { kind: 'ready', db, questionnaire } : s))
       },
@@ -102,9 +124,31 @@ export function App() {
     )
   }, [])
 
+  // D105: switch the offline worker on, once the app has opened.
+  useEffect(() => {
+    tidyAddress()
+    offline.start()
+  }, [])
+
+  // D105 rule 9: offline support was taken off this device. Finish saving, then
+  // reload, the same way as "Update now" but with no new version to wait for.
+  // The answer tells the remove worker that this page will reload itself.
+  const openDb = status.kind === 'ready' ? status.db : null
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    const onMessage = (event: MessageEvent) => {
+      if (event.data !== 'offline-support-removed') return
+      if (openDb) leaveFor(openDb, 'update-now', async () => {})
+      if (leaving.current) event.ports[0]?.postMessage('will-reload')
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  }, [openDb])
+
   useEffect(() => {
     const onReturn = () => {
       if (document.visibilityState !== 'visible') return
+      offline.lookAgain()
       const now = new Date()
       if (checkInDate(now) !== checkInDate(openedAt)) setOpenedAt(now)
     }
@@ -133,7 +177,23 @@ export function App() {
 
   const ready = status.kind === 'ready' ? status : null
   const date = pastDay ?? checkInDate(openedAt)
+  const outcome = 'outcome' in status ? status.outcome : null // did the saves in progress succeed?
   const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')
+
+  // "Update now" (D105 rule 6): finish saving, let the new version take over, reload.
+  const updateNow = () => {
+    if (ready) leaveFor(ready.db, 'update-now', () => offline.takeOver('waiting'))
+  }
+
+  // Reload on "A newer version of this app is open": the new version has to be
+  // in charge first, or the reload would open this old one again (D105 rule 7).
+  const reload = async (kind: StatusKind) => {
+    if (kind === 'newer-version') {
+      setStatus({ kind: 'update-now', outcome: null })
+      await offline.takeOver('load')
+    }
+    window.location.reload()
+  }
 
   // "Back to today" works out today's date again (D96).
   const backToToday = () => {
@@ -196,10 +256,10 @@ export function App() {
 
       {/* The database isn't usable: say why, in place of the check-in. */}
       {status.kind !== 'ready' && view !== 'help' && (
-        <div class="message message-problem status-screen" role="status" aria-live="polite">
-          <p>{statusMessage(status.kind, status.kind === 'updating' ? status.outcome : null)}</p>
+        <div class={`message ${isCalmMessage(status.kind, outcome) ? 'message-ok' : 'message-problem'} status-screen`} role="status" aria-live="polite">
+          <p>{statusMessage(status.kind, outcome)}</p>
           {offersReload(status.kind) && (
-            <button type="button" class="wide" onClick={() => window.location.reload()}>
+            <button type="button" class="wide" onClick={() => reload(status.kind as StatusKind)}>
               Reload
             </button>
           )}
@@ -227,6 +287,7 @@ export function App() {
             setRestoreCount((n) => n + 1)
           }}
           onClose={() => setView('checkin')}
+          thisApp={<ThisApp onUpdateNow={updateNow} />}
         />
       )}
 
@@ -269,6 +330,7 @@ export function App() {
             // key={view}: the check-in stays open underneath other screens, so the
             // reminder looks again on coming back (e.g. hidden after a backup).
             backupReminder={<BackupReminder key={view} db={ready.db} onBackUp={() => setView('backup')} />}
+            updateMessage={<UpdateMessage key={view} giveWayToBackupReminder={ready.db} onUpdateNow={updateNow} />}
           />
         </div>
       )}

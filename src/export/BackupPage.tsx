@@ -10,6 +10,7 @@
 // Spreadsheet: real answers only, item ids only (D68, D72). It can't be
 // restored from, so saving it never counts as a backup.
 
+import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { backupFileName, backupText, parseBackup, summarizeBackup, type Backup, type BackupSummary } from './backup.ts'
 import { countRealRecords, hasAnyRealRecord, hasRealAnswers, makeBackup, readSnapshot, restoreBackup } from './restore.ts'
@@ -26,6 +27,7 @@ interface Props {
   current: Questionnaire
   onRestored: () => void
   onClose: () => void
+  thisApp: ComponentChildren // the "This app" section (src/offline/ThisApp.tsx)
 }
 
 // A backup file made ready before the tap (see saveFile.ts).
@@ -57,7 +59,7 @@ interface Message {
 const WHERE_TO_SAVE =
   'Choose where to save it. On My iPhone keeps it on this phone. iCloud Drive or another app sends a copy off this phone, to your own account.'
 
-export function BackupPage({ db, current, onRestored, onClose }: Props) {
+export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props) {
   const [prepared, setPrepared] = useState<Prepared | null>(null)
   const [prepareFailed, setPrepareFailed] = useState(false)
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null)
@@ -343,6 +345,8 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
         </>
       )}
       {sheetMessage && <MessageBox message={sheetMessage} />}
+
+      {thisApp}
 
       <nav class="nav">
         <button type="button" onClick={onClose}>Back to check-in</button>

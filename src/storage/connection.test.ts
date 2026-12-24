@@ -10,7 +10,7 @@ import { loadDayAnswers } from '../checkin/loadDay.ts'
 import { readHandTestOptions } from '../devHandTest.ts'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import {
-  createWriteGate, giveWay, offersReload, openProblem, statusMessage, type GiveWayOutcome,
+  createWriteGate, giveWay, isCalmMessage, offersReload, openProblem, reloadDelay, statusMessage, type GiveWayOutcome,
 } from './connection.ts'
 import { DB_NAME, DB_VERSION, openTrackerDB, TEST_SCOPE, type RatingValue, type TrackerDatabase } from './db.ts'
 import { answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating } from './records.ts'
@@ -157,6 +157,27 @@ describe('status wording (D42/D47)', () => {
     expect(statusMessage('lost')).toBe(
       'The app needs to reload before it can save again. Answers you saved before this are not affected.',
     )
+  })
+
+  it('"Update now" never says a newer version has opened, because it has not yet (D118)', () => {
+    expect(statusMessage('update-now', null)).toBe('Updating…')
+    expect(statusMessage('update-now', 'saved')).toBe('Updating… Your answers are saved.')
+    expect(statusMessage('update-now', 'check')).toBe('Updating… Please check your last answer after the page opens.')
+    expect(offersReload('update-now')).toBe(false)
+  })
+
+  it('only "Updating…" with nothing wrong is in the calm blue box (D119)', () => {
+    expect(isCalmMessage('update-now', null)).toBe(true)
+    expect(isCalmMessage('update-now', 'saved')).toBe(true)
+    expect(isCalmMessage('update-now', 'check')).toBe(false)
+    for (const kind of ['blocked', 'updating', 'newer-version', 'cannot-open', 'lost'] as const) {
+      expect(isCalmMessage(kind, null)).toBe(false)
+    }
+  })
+
+  it('"check your last answer" stays up for 5 seconds, everything else for 1.5 (D119)', () => {
+    expect(reloadDelay('check')).toBe(5000)
+    expect(reloadDelay('saved')).toBe(1500)
   })
 
   it('offers a Reload button only where the person has to reload', () => {

@@ -69,9 +69,11 @@ export function openProblem(error: unknown): OpenProblem {
 }
 
 // The screens shown instead of the check-in while the database isn't usable.
-export type StatusKind = 'blocked' | 'updating' | 'newer-version' | 'cannot-open' | 'lost'
+// 'updating': a newer version has opened, and this copy gives way to it (D42).
+// 'update-now': someone tapped "Update now", or Reload on 'newer-version' (D118).
+export type StatusKind = 'blocked' | 'updating' | 'update-now' | 'newer-version' | 'cannot-open' | 'lost'
 
-// Wording approved in D42/D47. Plain words, no technical terms.
+// Wording approved in D42/D47 and D118. Plain words, no technical terms.
 export function statusMessage(kind: StatusKind, outcome: GiveWayOutcome | null = null): string {
   switch (kind) {
     case 'blocked':
@@ -82,6 +84,10 @@ export function statusMessage(kind: StatusKind, outcome: GiveWayOutcome | null =
         return 'A newer version of this app has opened. Reloading… Please check your last answer after the page opens.'
       }
       return 'A newer version of this app has opened.' // shown for a moment while saves finish
+    case 'update-now':
+      if (outcome === 'saved') return 'Updating… Your answers are saved.'
+      if (outcome === 'check') return 'Updating… Please check your last answer after the page opens.'
+      return 'Updating…' // while saves finish
     case 'newer-version':
       return 'A newer version of this app is open on this device. Reload this page to carry on.'
     case 'cannot-open':
@@ -96,5 +102,14 @@ export function offersReload(kind: StatusKind): boolean {
   return kind === 'newer-version' || kind === 'lost'
 }
 
-// How long the "Reloading…" message stays up before the page reloads.
-export const RELOAD_DELAY_MS = 1500
+// D119: the calm blue box, for "Updating…" while all is well. Every other
+// status message is in the yellow box.
+export function isCalmMessage(kind: StatusKind, outcome: GiveWayOutcome | null): boolean {
+  return kind === 'update-now' && outcome !== 'check'
+}
+
+// How long the last message stays up before the page reloads. Longer when the
+// person has something to remember: "Please check your last answer" (D119).
+export function reloadDelay(outcome: GiveWayOutcome): number {
+  return outcome === 'check' ? 5000 : 1500
+}
