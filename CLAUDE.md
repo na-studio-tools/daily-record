@@ -148,7 +148,7 @@ These rules cover the clinician report and the appointment page.
 - e) Public wording is "record your symptoms and share them with your doctor", never "helps you get diagnosed". A "not a medical device" disclaimer is not relied on. Recheck these rules once the report mock-up exists.
 
 ## Build order (D26, D34)
-1. Basic check-in, working on a phone. No offline support at first: the app needs a connection to open, but data still stays on the device. Offline support follows cycle-day counting (D74).
+1. Basic check-in, working on a phone. No offline support at first: the app needs a connection to open, but data still stays on the device. Offline support came after cycle-day counting (D74) and is published (D121).
    Export and backup follow soon after, because iOS may clear stored data (R1). Done 20 Dec.
    D62: export and backup come before offline support and cycle-day counting. Ship nothing that changes the database, offline support included, until export exists (R1 risk).
 2. Static report and appointment-page mock-up with clearly labelled MOCK data.
@@ -192,8 +192,8 @@ D68 rules:
   - With no ratings at all, there are no item rows.
   - Saving the spreadsheet never counts as a backup.
 
-## Offline support (D105, D117 to D120): built 24 Dec, laptop hand test passed
-Not published yet. The phone check is still to do.
+## Offline support (D105, D117 to D121): published 24 Dec, laptop hand test and first phone check passed
+D121: published 24 Dec (commit a90af9b, version 7df99991). The live network check and the first phone check passed, including opening in airplane mode. Not proven yet: that an update reaches a phone (D122).
 D117 is the later additions, already included in rules 6 to 9. D118, D119 and D120 are the lists after rule 10; where they differ from a rule, the newest wins.
 1. A hand-written service worker, at one fixed address that never changes (`sw.js`, next to `index.html`), saves the app's own files and lets the app open without a connection. It handles only this app's files on its own host. It never reads, changes or deletes IndexedDB, and never saves the question file or any answer.
 2. The list of files and the version code are made during the build, so the worker changes whenever any app file changes.
@@ -235,10 +235,10 @@ D120:
 
 How to test it: `node scripts/offline-hand-test.mjs` (laptop only, placeholder questions, in a Chrome Guest window).
 
-Can only be checked on an iPhone, in the Home Screen app (still to do):
-- Opening in airplane mode, after opening once with a connection and seeing "Ready to open without a connection: Yes".
-- "Update now".
-- Whether fully closing the app (swiping it away) and reopening it brings in a waiting version. If not, "Update now" is the way in.
+Can only be checked on an iPhone, in the Home Screen app (still to do unless marked done):
+- Done (D121): Opening in airplane mode, after opening once with a connection and seeing "Ready to open without a connection: Yes".
+- "Update now". Tested with the push after D108, unless needed sooner as the fallback (D124).
+- Whether fully closing the app (swiping it away) and reopening it brings in a waiting version. If not, "Update now" is the way in. Tested with the D108 push (D124).
 - Whether coming back to the app after a long time looks for a new version.
 - Whether iOS keeps the app's saved files over time, and whether the app opens normally if it has cleared them.
 - The remove worker's reload.
@@ -268,22 +268,24 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 
 ## Planned, not built (D106, D108–D111)
 - D106: "Done for today" shows the backup reminder from the third day after the last backup, counted by date, and only if real answers have been added or changed since. If there has never been a backup, it shows as it does now. The first check-in screen stays at 7 days. The wording doesn't change. If the update message is due too, only the reminder shows (D105 rule 6).
-- D108: a very fast second tap on the answer just chosen does nothing. "Very fast" means within 0.4 seconds of choosing the answer, the same as D52. It applies to every answer button and the D64 tap bar. A later tap still clears it. This settles the known gap about "Saved" still showing.
+- D108: a second tap on the answer just chosen does nothing if it comes less than 0.4 seconds after the tap that chose it. It saves nothing, adds no history and leaves the "Saved" message alone. Ignored taps don't restart the time. A fast tap on a different answer still changes it, and a later tap still clears it. If a save failed and the answer went back to empty, a fast tap still saves. Two quick taps on an answer chosen earlier clear it, then choose it again. It applies to every answer button, and later to the D64 tap bar. The D52 guard doesn't change. This settles the known gap about "Saved" still showing.
 - D109: warm off-white background and muted lavender accent, changed only through the colour variables. The font stays as it is. A chosen answer keeps its thick outline and "✓ chosen". Colour never judges a rating. In its own commit, before the D64 trial starts.
 - D110: deleting all data is built in its own session, after Christmas session 3 (so after the D64 trial starts) and before the banned-words check (D84) and the mock-up.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D121 onwards. D78, D80–D82 and D112–D116 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D126 onwards. D78, D80–D82, D112–D116 and D123 are project direction, nothing for the code.
 Export and backup (D34, D62, D67, R1): done 20 Dec.
-Build order (D89, changed 24 Dec by D110): D63, D88 and editing past days (all done); offline support (built 24 Dec, not published yet, phone check to do); Christmas session 3 (D108, D106, D109, up to three design-review fixes, then the start of the D64 trial, last); deleting all data (D110, D111); the banned-words check (D84); the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
+Build order (D89, changed 24 Dec by D110): D63, D88 and editing past days (all done); offline support (published 24 Dec, D121); Christmas session 3 (D108 (the second push, D122), D106, D109, up to three design-review fixes, then the start of the D64 trial, last); deleting all data (D110, D111); the banned-words check (D84); the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
 - D93: offline support is its own session, never combined with other work.
+- D122, D124, D125: D108 is the second push, and it tests that an update reaches a phone. One push can test only one way in, so this one tests fully closing and reopening the app, with "Update now" as the fallback. No other feature is built until that phone check passes. "Update now" otherwise gets tested with the next push.
+  - D125: the check passes if the new version arrives by either route and every answer is still there. If fully closing and reopening doesn't bring it in after two tries but "Update now" does, that is a pass with a known fault: then correct rule 5 of "Offline support" and decide what to do before D106 is built.
 1. D60 GitHub security (no code): done 20 Dec.
 2. Cycle-day counting (D14, D74). First step done (pure functions and tests, D76). Next step: check the supplement's wording on which count applies (D76) and settle the D9 coverage questions, before any screen or report uses cycle days.
-3. Offline support (the service worker): built 24 Dec, laptop hand test passed. Still to do: publish it, then the phone check. See "Offline support". If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
-4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 and D88 (both built 23 Dec). Still to do, after offline support, in this order: D108, D106, D109, up to three design-review fixes, then the start of the D64 trial, last. Deleting all data comes after this session (D110).
+3. Offline support (the service worker): published 24 Dec, first phone check passed (D121). Still to do: the rest of the iPhone-only list. See "Offline support". If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
+4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 and D88 (both built 23 Dec). Still to do, in this order: D108 (its phone check must pass before D106 starts, D122), D106, D109, up to three design-review fixes, then the start of the D64 trial, last. Deleting all data comes after this session (D110).
 5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
 6. Christmas session 6, done by Sun 3 Jan: the review.
 - D77 open item: done (D85). `Edit(./package.json)`, `Bash(npm install *)`, `Bash(npm i *)` and `Bash(npm uninstall *)` are on the ask list in `.claude/settings.json`. The owner edits that file by hand.
