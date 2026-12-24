@@ -16,7 +16,7 @@ A free, privacy-first, phone-first installable web app (PWA) for people with pos
 - D107 (standing rule): any change to what people see or tap gets two design checks with the `low-burden-design-review` skill: while planning, before the plan is shown; and after building, before the hand test. Report each under a "Design check" heading. If nothing visible changes, say "Design check: not needed" and why. For bigger screens (the report, the appointment page), the second check runs in a new session.
 
 ## Stack (decided)
-TypeScript + Vite + Preact. `idb` for IndexedDB. Vitest for tests. A hand-written service worker for offline use (deferred until after the first phone version, D34). Add no other libraries without asking (no CSS framework, date library, chart library or analytics). See also "Privacy rules (D33)".
+TypeScript + Vite + Preact. `idb` for IndexedDB. Vitest for tests. A hand-written service worker for offline use (see "Offline support"). Add no other libraries without asking (no CSS framework, date library, chart library or analytics). See also "Privacy rules (D33)".
 
 ## Hard rules
 1. Health data never leaves the device. See "Privacy rules (D33)".
@@ -192,8 +192,9 @@ D68 rules:
   - With no ratings at all, there are no item rows.
   - Saving the spreadsheet never counts as a backup.
 
-## Offline support (D105, D117, D118): rules agreed 24 Dec, not built yet
-D117 is the later additions, already included in rules 6 to 9. D118 is the list after rule 10; where it differs from a rule, D118 wins.
+## Offline support (D105, D117 to D120): built 24 Dec, laptop hand test passed
+Not published yet. The phone check is still to do.
+D117 is the later additions, already included in rules 6 to 9. D118, D119 and D120 are the lists after rule 10; where they differ from a rule, the newest wins.
 1. A hand-written service worker, at one fixed address that never changes (`sw.js`, next to `index.html`), saves the app's own files and lets the app open without a connection. It handles only this app's files on its own host. It never reads, changes or deletes IndexedDB, and never saves the question file or any answer.
 2. The list of files and the version code are made during the build, so the worker changes whenever any app file changes.
 3. It saves the whole set of files or nothing. It bypasses the browser's normal cache when saving them, because GitHub Pages lets an old `index.html` be reused for about 10 minutes.
@@ -220,6 +221,30 @@ D118:
 - If saved files are missing, the worker removes itself and lets the browser load the app: one reload at most, never a loop, even if the browser is slow to let go of the worker. It never touches IndexedDB. A missing favicon alone doesn't trigger it.
 - The local server for the hand test serves only the built app's folder, only to this laptop (127.0.0.1), and can never serve `private/` or any other project file (tested).
 - A test checks that `dist/` holds exactly one worker, and that a normal build has the offline one, never the remove one.
+
+D119:
+- An error while reading the saved files counts as a missing file: the worker sends the browser to load the app directly. A worker that fails to remove itself, or is slow to, must not stop that. Still never a loop.
+- Once the app has opened at an address ending in `?direct`, it removes that ending without reloading, so a later reload can be answered by the worker again.
+- "Updating…" and "Updating… Your answers are saved." are in the calm blue box. The yellow box is kept for when a save failed.
+- When a save failed, "Please check your last answer after the page opens." stays on screen for 5 seconds before the reload, in the D47 version too. All other messages keep their 1.5 seconds. No safety timer may cut it short: a page that has begun to leave never starts a second reload, and the remove worker reloads from outside only pages that don't answer it.
+
+D120:
+- The remove worker asks each open page to reload itself, and reloads from outside only the pages that don't answer.
+- Once a page has begun to leave for another version, a second reason to leave is ignored.
+- The D42/D47 route uses the same code as "Update now" (`moveToNewVersion` in `src/offline/updates.ts`), including the 20-second limit on waiting for saves.
+
+How to test it: `node scripts/offline-hand-test.mjs` (laptop only, placeholder questions, in a Chrome Guest window).
+
+Can only be checked on an iPhone, in the Home Screen app (still to do):
+- Opening in airplane mode, after opening once with a connection and seeing "Ready to open without a connection: Yes".
+- "Update now".
+- Whether fully closing the app (swiping it away) and reopening it brings in a waiting version. If not, "Update now" is the way in.
+- Whether coming back to the app after a long time looks for a new version.
+- Whether iOS keeps the app's saved files over time, and whether the app opens normally if it has cleared them.
+- The remove worker's reload.
+- The update message and the "This app" section with the largest text size and with VoiceOver.
+
+Parked: after "Update now" on "Done for today", the app reopens at the first empty question.
 
 ## Hosting (D27)
 GitHub Pages, public repo. The questionnaire item file never goes in the repo.
@@ -249,15 +274,15 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D119 onwards. D78, D80–D82 and D112–D116 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D121 onwards. D78, D80–D82 and D112–D116 are project direction, nothing for the code.
 Export and backup (D34, D62, D67, R1): done 20 Dec.
-Build order (D89, changed 24 Dec by D110): D63, D88 and editing past days (all done); offline support; Christmas session 3 (D108, D106, D109, up to three design-review fixes, then the start of the D64 trial, last); deleting all data (D110, D111); the banned-words check (D84); the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
+Build order (D89, changed 24 Dec by D110): D63, D88 and editing past days (all done); offline support (built 24 Dec, not published yet, phone check to do); Christmas session 3 (D108, D106, D109, up to three design-review fixes, then the start of the D64 trial, last); deleting all data (D110, D111); the banned-words check (D84); the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
 - D93: offline support is its own session, never combined with other work.
 1. D60 GitHub security (no code): done 20 Dec.
 2. Cycle-day counting (D14, D74). First step done (pure functions and tests, D76). Next step: check the supplement's wording on which count applies (D76) and settle the D9 coverage questions, before any screen or report uses cycle days.
-3. Offline support (the service worker), its own, longer session (D93), after editing past days and before Christmas session 3 (D89, D110). Rules: D105, D117 and D118, see "Offline support". D71 allows it. No deadline. If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
+3. Offline support (the service worker): built 24 Dec, laptop hand test passed. Still to do: publish it, then the phone check. See "Offline support". If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
 4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 and D88 (both built 23 Dec). Still to do, after offline support, in this order: D108, D106, D109, up to three design-review fixes, then the start of the D64 trial, last. Deleting all data comes after this session (D110).
 5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
 6. Christmas session 6, done by Sun 3 Jan: the review.
