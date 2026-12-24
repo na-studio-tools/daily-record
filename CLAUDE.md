@@ -192,6 +192,35 @@ D68 rules:
   - With no ratings at all, there are no item rows.
   - Saving the spreadsheet never counts as a backup.
 
+## Offline support (D105, D117, D118): rules agreed 24 Dec, not built yet
+D117 is the later additions, already included in rules 6 to 9. D118 is the list after rule 10; where it differs from a rule, D118 wins.
+1. A hand-written service worker, at one fixed address that never changes (`sw.js`, next to `index.html`), saves the app's own files and lets the app open without a connection. It handles only this app's files on its own host. It never reads, changes or deletes IndexedDB, and never saves the question file or any answer.
+2. The list of files and the version code are made during the build, so the worker changes whenever any app file changes.
+3. It saves the whole set of files or nothing. It bypasses the browser's normal cache when saving them, because GitHub Pages lets an old `index.html` be reused for about 10 minutes.
+4. It answers only from saved files. For anything not saved, it doesn't respond, so the browser handles it. No "fetch(" call and no scanner exception.
+5. A new version never takes over by itself while the app is open. It applies after the app has been fully closed and reopened, or when someone taps "Update now". The only exceptions are rule 7 (a newer copy needs the database) and rule 9 (the remove worker).
+6. When a new version is waiting, show "A new version is ready. Your saved answers won't change." with an "Update now" button.
+   - Only on today's first check-in screen and "Done for today", at the bottom, never blocking answers and never moving the answer buttons.
+   - If the backup reminder is due too, show only the backup reminder. This stays true when D106 changes when that reminder is due.
+   - Whether to show it is decided when the screen opens. It never appears or disappears while someone is on the screen.
+   - "Update now" ignores taps for 0.4 seconds after a screen opens (a named exception to D52, like D103).
+   - "Update now" stops new saves, waits for any save in progress, lets the new version take over, then reloads once. Wording while it updates: D118.
+   - If the new version hasn't taken over within a few seconds, it reloads anyway, so the app is never left open but unable to save.
+7. The D42/D47 reload never loops. If a newer version needs a database upgrade, the new worker is in charge before the old copy reloads. The same goes for the "Reload" button on the "A newer version of this app is open" screen. If the new worker can't be fetched (no connection), there is one reload at most, which ends on that screen with its button.
+8. The "Back up and export" page shows "Ready to open without a connection: Yes" or "Not yet", and a short version code, in a last section headed "This app". The code that works these out lives outside `src/export/`. Nothing pops up about being offline.
+9. A separate, tested "remove offline support" worker is kept ready but not published. Published at the same address, it takes over, deletes only this app's saved files, unregisters itself and reloads open pages. It reloads a page only if it found saved files to delete. Otherwise the app would register it again after each reload and loop forever.
+   - To use it: change the one marked word in `vite.config.ts` from `normal` to `remove`, run `npm run check`, commit, and the owner pushes. Each phone cleans itself up the next time the app is opened with a connection. To bring offline support back, change the word back and publish again.
+   - WARNING: never fix a stuck phone by deleting the Home Screen app or clearing website data. That can erase the answers.
+10. No web app manifest. The service worker doesn't run under `npm run dev`.
+
+D118:
+- "Update now" also appears in the "This app" section of "Back up and export", with the same sentence, whenever a new version is waiting, even when the backup reminder is due. Reason: an ignored backup reminder hides the message on the other two screens, and on an iPhone "Update now" may be the only way to get the new version. It waits for a restore in progress, the same as for any save.
+- On a fresh opening, the app looks for a version that is already waiting before the first screen is shown, so the message can appear there too. This never holds up opening the app: if the answer doesn't come almost at once, it carries on without it.
+- After "Update now" is tapped: "Updating…" while saves finish, then "Updating… Your answers are saved." only if every save succeeded, or "Updating… Please check your last answer after the page opens." if one failed. Never "A newer version of this app has opened", because it hasn't yet. The D47 wording stays as it is for the case it was written for.
+- If saved files are missing, the worker removes itself and lets the browser load the app: one reload at most, never a loop, even if the browser is slow to let go of the worker. It never touches IndexedDB. A missing favicon alone doesn't trigger it.
+- The local server for the hand test serves only the built app's folder, only to this laptop (127.0.0.1), and can never serve `private/` or any other project file (tested).
+- A test checks that `dist/` holds exactly one worker, and that a normal build has the offline one, never the remove one.
+
 ## Hosting (D27)
 GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D54 (replaces D50): the repo lives in a free GitHub organisation, `na-studio-tools`, owned by the owner's existing account. The organisation hosts only this app. The app's address is `https://na-studio-tools.github.io/daily-record/`; its browser storage is separate from the personal `github.io` address. (Every repo in one organisation shares `<org>.github.io` and with it one browser storage area, so no other site may live there.) The organisation and repo names are permanent. Nothing in the code depends on them.
@@ -212,16 +241,15 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - Also done in Stage 5: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent storage), D52 (double-tap guard), relative base path, commit author set to the GitHub noreply address in this repo's local git config only.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
-## Planned, not built (D105, D106, D108–D111)
-- D105: the offline support rules. They get added here in full at the start of the offline support session. Not built.
-- D106: "Done for today" shows the backup reminder from the third day after the last backup, counted by date, and only if real answers have been added or changed since. If there has never been a backup, it shows as it does now. The first check-in screen stays at 7 days. The wording doesn't change.
+## Planned, not built (D106, D108–D111)
+- D106: "Done for today" shows the backup reminder from the third day after the last backup, counted by date, and only if real answers have been added or changed since. If there has never been a backup, it shows as it does now. The first check-in screen stays at 7 days. The wording doesn't change. If the update message is due too, only the reminder shows (D105 rule 6).
 - D108: a very fast second tap on the answer just chosen does nothing. "Very fast" means within 0.4 seconds of choosing the answer, the same as D52. It applies to every answer button and the D64 tap bar. A later tap still clears it. This settles the known gap about "Saved" still showing.
 - D109: warm off-white background and muted lavender accent, changed only through the colour variables. The font stays as it is. A chosen answer keeps its thick outline and "✓ chosen". Colour never judges a rating. In its own commit, before the D64 trial starts.
 - D110: deleting all data is built in its own session, after Christmas session 3 (so after the D64 trial starts) and before the banned-words check (D84) and the mock-up.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D117 onwards. D78, D80–D82 and D112–D116 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D119 onwards. D78, D80–D82 and D112–D116 are project direction, nothing for the code.
 Export and backup (D34, D62, D67, R1): done 20 Dec.
 Build order (D89, changed 24 Dec by D110): D63, D88 and editing past days (all done); offline support; Christmas session 3 (D108, D106, D109, up to three design-review fixes, then the start of the D64 trial, last); deleting all data (D110, D111); the banned-words check (D84); the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
@@ -229,7 +257,7 @@ Build order (D89, changed 24 Dec by D110): D63, D88 and editing past days (all d
 - D93: offline support is its own session, never combined with other work.
 1. D60 GitHub security (no code): done 20 Dec.
 2. Cycle-day counting (D14, D74). First step done (pure functions and tests, D76). Next step: check the supplement's wording on which count applies (D76) and settle the D9 coverage questions, before any screen or report uses cycle days.
-3. Offline support (the service worker), its own, longer session (D93), after editing past days and before Christmas session 3 (D89, D110). Rules: D105. D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it. If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
+3. Offline support (the service worker), its own, longer session (D93), after editing past days and before Christmas session 3 (D89, D110). Rules: D105, D117 and D118, see "Offline support". D71 allows it. No deadline. If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
 4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 and D88 (both built 23 Dec). Still to do, after offline support, in this order: D108, D106, D109, up to three design-review fixes, then the start of the D64 trial, last. Deleting all data comes after this session (D110).
 5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
 6. Christmas session 6, done by Sun 3 Jan: the review.
