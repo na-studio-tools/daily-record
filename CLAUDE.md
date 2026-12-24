@@ -13,6 +13,7 @@ A free, privacy-first, phone-first installable web app (PWA) for people with pos
 - Suggest a Git commit after each working step, and ask before committing.
 - If something needs clinical or expert input, or a product decision not covered here, stop and ask. Don't guess.
 - Any change to .github/workflows/ or to the network scanner (source or built-app scan) must be listed separately in the summary, under its own heading, and approved by the owner before it is committed (D77). Claude Code never runs git push; the owner pushes (D77).
+- D107 (standing rule): any change to what people see or tap gets two design checks with the `low-burden-design-review` skill: while planning, before the plan is shown; and after building, before the hand test. Report each under a "Design check" heading. If nothing visible changes, say "Design check: not needed" and why. For bigger screens (the report, the appointment page), the second check runs in a new session.
 
 ## Stack (decided)
 TypeScript + Vite + Preact. `idb` for IndexedDB. Vitest for tests. A hand-written service worker for offline use (deferred until after the first phone version, D34). Add no other libraries without asking (no CSS framework, date library, chart library or analytics). See also "Privacy rules (D33)".
@@ -74,7 +75,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - Rule functions are pure (no side effects) and tested with Vitest.
 
 ## Check-in screen
-- One question per screen, Back and Next, section names and a progress bar (D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it.
+- One question per screen, Back and Next, section names and a progress bar (D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it (D108, planned, ignores a very fast second tap).
 - "Get help now" on every screen except the help page itself (D88). Its numbers are tap-to-call links (tel:999, tel:116123).
 - D70 (SAF-01): the help page shows no draft label. Its two lines (999 / A&E, and Samaritans 116 123) and their links stay exactly as they are; add no new wording. The fuller D19 wording is still held back pending clinical review.
 - D41: an "All questions" button on every check-in screen, next to "Get help now". It lists today's questions, each marked answered or empty; tapping one jumps to it. The open day only, never other days (D16, D96).
@@ -101,7 +102,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - D96/D103/D104: editing past days: see "Editing past days".
 - D64 (trial only): a "tap bar" on one or two items, compared with the current buttons: one bar of 6 tappable segments with the D36 labels, starting empty, neutral shading, with the D52 guard. No drag slider. Stored data doesn't change.
 
-## Editing past days (D96, D103, D104), built 23 Dec, laptop hand tests passed, phone check still to do
+## Editing past days (D96, D103, D104), built 23 Dec, laptop hand tests and phone check passed
 - Hard rule 4 applies. A past day shows only its own saved answers.
 - Days run from the first recorded day up to yesterday (D28 days). Missed days in that range can be filled in, with no time limit. No earlier days, no future dates. A day whose answers were all cleared still counts when finding the first recorded day.
 - Existing save times are kept, and history keeps the old value. No database change.
@@ -166,7 +167,7 @@ D68 rules:
 5. Spreadsheet: real answers under every instrumentId, with an instrumentId column.
 6. Spreadsheet: no late flag for now; `first_saved_at` and `last_edited_at` are enough. The late flag belongs to the grid and report later (D10).
 7. Saving uses the phone's share sheet. Laptop browsers fall back to a download. Wording on the page: "Choose where to save it. On My iPhone keeps it on this phone. iCloud Drive or another app sends a copy off this phone, to your own account."
-8. Backup reminder: shown when real answers exist and there has never been a backup or the last one was 7 or more days ago. Wording: "Your answers are stored only on this phone. Back up to keep a safe copy." with a "Why?" link that opens a short explanation that iOS can clear data stored by web apps. It never blocks answering. Where it shows: D69.
+8. Backup reminder: shown when real answers exist and there has never been a backup or the last one was 7 or more days ago. Wording: "Your answers are stored only on this phone. Back up to keep a safe copy." with a "Why?" link that opens a short explanation that iOS can clear data stored by web apps. It never blocks answering. Where it shows: D69. D106 (planned) changes when it shows on "Done for today".
 9. Build order: backup and restore first, then a phone hand test, then the spreadsheet.
 - D69: the backup reminder shows in two places only: at the bottom of the first check-in screen (below Back and Next) and on "Done for today". Never on the other question screens, never at the top (`showsBackupReminder` in `src/checkin/flow.ts`).
 - How it works: the backup is a JSON file named `daily-record-backup-YYYY-MM-DD.json` (`…-before-restore.json` for the safety backup), made on the device. Every file is checked in full before a restore, and messages never quote it. A restore is one all-or-nothing step and doesn't change the database version (D62). History entries get new ids but keep their order and times. A restore never changes the loaded question file or the D46 storage answer.
@@ -211,17 +212,25 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - Also done in Stage 5: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent storage), D52 (double-tap guard), relative base path, commit author set to the GitHub noreply address in this repo's local git config only.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
+## Planned, not built (D105, D106, D108–D111)
+- D105: the offline support rules. They get added here in full at the start of the offline support session. Not built.
+- D106: "Done for today" shows the backup reminder from the third day after the last backup, counted by date, and only if real answers have been added or changed since. If there has never been a backup, it shows as it does now. The first check-in screen stays at 7 days. The wording doesn't change.
+- D108: a very fast second tap on the answer just chosen does nothing. "Very fast" means within 0.4 seconds of choosing the answer, the same as D52. It applies to every answer button and the D64 tap bar. A later tap still clears it. This settles the known gap about "Saved" still showing.
+- D109: warm off-white background and muted lavender accent, changed only through the colour variables. The font stays as it is. A chosen answer keeps its thick outline and "✓ chosen". Colour never judges a rating. In its own commit, before the D64 trial starts.
+- D110: deleting all data is built in its own session, after Christmas session 3 (so after the D64 trial starts) and before the banned-words check (D84) and the mock-up.
+- D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
+
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D105 onwards. D78 and D80–D82 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D117 onwards. D78, D80–D82 and D112–D116 are project direction, nothing for the code.
 Export and backup (D34, D62, D67, R1): done 20 Dec.
-Build order (D89, changed 23 Dec): D63 and D88 (done), editing past days (built, phone check to do), offline support, deleting all data, the tap bar trial (D64), the banned-words check (D84), the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
-- D91: a design-review skill is planned, not added.
+Build order (D89, changed 24 Dec by D110): D63, D88 and editing past days (all done); offline support; Christmas session 3 (D108, D106, D109, up to three design-review fixes, then the start of the D64 trial, last); deleting all data (D110, D111); the banned-words check (D84); the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
+- D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
 - D93: offline support is its own session, never combined with other work.
 1. D60 GitHub security (no code): done 20 Dec.
 2. Cycle-day counting (D14, D74). First step done (pure functions and tests, D76). Next step: check the supplement's wording on which count applies (D76) and settle the D9 coverage questions, before any screen or report uses cycle days.
-3. Offline support (the service worker), its own, longer session (D93), after editing past days and before deleting all data (D89). D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it. If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
-4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 and D88 (both built 23 Dec).
+3. Offline support (the service worker), its own, longer session (D93), after editing past days and before Christmas session 3 (D89, D110). Rules: D105. D71 allows it. No deadline. D42/D47: once a service worker caches the app, a reload could reopen the old cached version and loop. Make sure the new version takes over before an old copy reloads, and add a test for it. If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
+4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 and D88 (both built 23 Dec). Still to do, after offline support, in this order: D108, D106, D109, up to three design-review fixes, then the start of the D64 trial, last. Deleting all data comes after this session (D110).
 5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
 6. Christmas session 6, done by Sun 3 Jan: the review.
 - D77 open item: done (D85). `Edit(./package.json)`, `Bash(npm install *)`, `Bash(npm i *)` and `Bash(npm uninstall *)` are on the ask list in `.claude/settings.json`. The owner edits that file by hand.
@@ -238,7 +247,7 @@ Build order (D89, changed 23 Dec): D63 and D88 (done), editing past days (built,
 ## Not now / before wider release
 - Known gaps to fix before wider release:
   - Opening a past day must move a screen reader to the "Past day" bar.
-  - A very fast second tap on the same answer clears it, while "Saved" still shows.
+  - A very fast second tap on the same answer clears it, while "Saved" still shows. Settled by D108 (planned, not built).
   - A tap ignored by the 0.4 second guard (D52) gives no sign.
 - Before any record passes a year: show the year in dates.
 - Parked: a very long list of past days if a phone's clock was once set years back.
