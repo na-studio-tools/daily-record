@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { EARLIER_NOT_SAVED, NOT_SAVED } from '../src/checkin/flow.ts'
+import { EARLIER_NOT_SAVED, EARLIER_NOT_SAVED_NAME, NOT_SAVED } from '../src/checkin/flow.ts'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const checkIn = read('../src/checkin/CheckIn.tsx')
@@ -110,8 +110,10 @@ describe('the bottom bar (D186, D187)', () => {
     expect(frame.match(/\{NOT_SAVED\}/g)).toHaveLength(1)
     expect(checkIn).toContain('if (saves.isNewest(mine) && shownKey.current === key) tell(NOT_SAVED)')
     expect(checkIn).toContain('saves.failedLine(currentKey, buildSteps(questionnaire, answers).map((s) => s.key))')
-    expect(NOT_SAVED).toBe('Not saved. Please tap your answer again.')
-    expect(EARLIER_NOT_SAVED.join(' ')).toBe("An earlier answer wasn't saved. Check it.")
+    expect(NOT_SAVED).toBe('Not saved. Tap your answer again.')
+    expect(EARLIER_NOT_SAVED).toBe("An earlier answer wasn't saved")
+    expect(EARLIER_NOT_SAVED_NAME).toBe("An earlier answer wasn't saved. Check it.")
+    expect(frame).toMatch(/aria-label=\{EARLIER_NOT_SAVED_NAME\} onClick=\{onCheckEarlier\}>\s*\{EARLIER_NOT_SAVED\}\s*<\/button>/)
   })
 
   it('the page leaves room for it, measured, and never scrolls by itself after a save', () => {
@@ -128,7 +130,7 @@ describe('the bottom bar (D186, D187)', () => {
   it('screen readers are told once after a tap, and nothing when only the question changes', () => {
     expect(frame).toContain('<p class="visually-hidden" role="status"><span key={heard.count}>{heard.text}</span></p>')
     expect((checkIn + frame).match(/role="status"/g)).toHaveLength(1)
-    expect([...checkIn.matchAll(/(?<!function )\btell\(([^)]*)\)/g)].map((m) => m[1]).sort()).toEqual(["''", "''", "''", "'Saved'", "EARLIER_NOT_SAVED.join(' '", 'NOT_SAVED'])
+    expect([...checkIn.matchAll(/(?<!function )\btell\(([^)]*)\)/g)].map((m) => m[1]).sort()).toEqual(["''", "''", "''", "'Saved'", 'EARLIER_NOT_SAVED_NAME', 'NOT_SAVED'])
     // The line about an earlier answer: once for each failed answer, only while a question shows.
     expect(checkIn).toContain('if (earlier === null || showList || !onScreen) return')
     expect(checkIn).toContain('if (others.every((key) => toldEarlier.current.includes(key))) return')

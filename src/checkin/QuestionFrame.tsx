@@ -5,7 +5,7 @@
 
 import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
-import { EARLIER_NOT_SAVED, NOT_SAVED, type SectionBar } from './flow.ts'
+import { EARLIER_NOT_SAVED, EARLIER_NOT_SAVED_NAME, NOT_SAVED, type SectionBar } from './flow.ts'
 import type { FailedLine } from './saveState.ts'
 
 // Today: a tab joined to the panel below it.
@@ -63,8 +63,8 @@ export function BottomBar({ screenKey, failed, onCheckEarlier, heard, children }
       <p class="visually-hidden" role="status"><span key={heard.count}>{heard.text}</span></p>
       {failed?.kind === 'here' && <p class="not-saved" aria-hidden="true">{NOT_SAVED}</p>}
       {failed?.kind === 'earlier' && (
-        <button type="button" class="not-saved not-saved-earlier" onClick={onCheckEarlier}>
-          {EARLIER_NOT_SAVED[0]} <span class="underlined">{EARLIER_NOT_SAVED[1]}</span>
+        <button type="button" class="not-saved not-saved-earlier" aria-label={EARLIER_NOT_SAVED_NAME} onClick={onCheckEarlier}>
+          {EARLIER_NOT_SAVED}
         </button>
       )}
       <nav class="bottom-buttons">{children}</nav>

@@ -13,7 +13,7 @@ import {
 } from '../storage/records.ts'
 import type { Watch } from '../storage/stuck.ts'
 import {
-  BLEEDING_QUESTIONS, EARLIER_NOT_SAVED, NOT_SAVED, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, buildSteps, dayWording, doneScreen,
+  BLEEDING_QUESTIONS, EARLIER_NOT_SAVED_NAME, NOT_SAVED, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, buildSteps, dayWording, doneScreen,
   firstUnansweredKey, isAnswered, questionList, reminderPlace, sectionBars, showsPastDaysLink,
   showsSavesNote, stepTitle,
   type DayAnswers, type ReminderPlace, type Step,
@@ -121,7 +121,7 @@ export function CheckIn({
     const others = stillFailed.filter((key) => key !== currentKey)
     if (others.every((key) => toldEarlier.current.includes(key))) return
     toldEarlier.current = others
-    tell(EARLIER_NOT_SAVED.join(' '))
+    tell(EARLIER_NOT_SAVED_NAME)
   })
 
   // The button that opened the list is gone, so keyboards and screen readers

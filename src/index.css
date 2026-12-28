@@ -224,7 +224,7 @@ a { color: var(--accent); font-weight: 700; }
 .bottom-buttons .bottom-middle { border-color: transparent; background: var(--panel); }
 .not-saved {
   margin: 0 0 0.45rem;
-  padding: 0.3rem 0.75rem;
+  padding: 0.3rem 0.4rem;
   border: 2px solid var(--warn-border);
   border-radius: 1.2rem;
   background: var(--warn-bg);
@@ -234,8 +234,7 @@ a { color: var(--accent); font-weight: 700; }
 }
 
 /* The same line about another question: a button, 44px high or more. */
-.not-saved-earlier { width: 100%; min-height: 2.5rem; padding: 0.3rem 0.1rem; font-weight: 400; }
-.underlined { font-weight: 600; text-decoration: underline; }
+.not-saved-earlier { width: 100%; min-height: 2.5rem; text-decoration: underline; }
 
 /* ----- The question itself, on the ruled lines ----- */
 .sheet { margin-top: 0.35rem; }
