@@ -105,6 +105,63 @@ describe('saving an answer', () => {
   })
 })
 
+describe('what was really saved (D148)', () => {
+  it('is shown, before "Saved"', async () => {
+    const { day, screen } = set()
+    const told: string[] = []
+    screen.saved.mockImplementation(() => told.push('saved'))
+    await day.saveAnswer(async () => 'all three answers', screen, (saved) => told.push(saved))
+    expect(told).toEqual(['all three answers', 'saved'])
+  })
+
+  it('an older result never replaces a newer tap: Yes, then a quick No', async () => {
+    const yes = later<string>()
+    const no = later<string>()
+    const { day, screen } = set()
+    const kept = vi.fn()
+    const first = day.saveAnswer(() => yes.promise, screen, kept)
+    const second = day.saveAnswer(() => no.promise, screen, kept)
+    yes.finish('Yes, with follow-ups')
+    await first
+    expect(kept).not.toHaveBeenCalled()
+    no.finish('No')
+    await second
+    expect(kept).toHaveBeenCalledExactlyOnceWith('No')
+  })
+
+  it('a rating saved since does not count as newer: it says nothing about bleeding', async () => {
+    const yes = later<string>()
+    const { day, screen } = set()
+    const kept = vi.fn()
+    const first = day.saveAnswer(() => yes.promise, screen, kept)
+    await day.saveAnswer(async () => 'a rating', screen)
+    yes.finish('Yes, with follow-ups')
+    await first
+    expect(kept).toHaveBeenCalledExactlyOnceWith('Yes, with follow-ups')
+  })
+
+  it('a failed save keeps nothing: "Not saved", and the stored day', async () => {
+    const { day, screen } = set()
+    const kept = vi.fn()
+    await day.saveAnswer(() => Promise.reject(new Error('made-up failure')), screen, kept)
+    await settle()
+    expect(kept).not.toHaveBeenCalled()
+    expect(screen.failed).toHaveBeenCalledTimes(1)
+    expect(screen.stored).toHaveBeenCalledExactlyOnceWith(stored)
+  })
+
+  it('nor does one that ends after the check-in was replaced', async () => {
+    const yes = later<string>()
+    const { day, screen } = set()
+    const kept = vi.fn()
+    const saving = day.saveAnswer(() => yes.promise, screen, kept)
+    day.close()
+    yes.finish('Yes, with follow-ups')
+    await saving
+    expect(kept).not.toHaveBeenCalled()
+  })
+})
+
 describe('once the check-in has been replaced', () => {
   it('a day that finishes loading late does nothing', async () => {
     const reading = later<DayAnswers>()

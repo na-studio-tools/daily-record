@@ -269,6 +269,16 @@ describe('counting real records', () => {
   })
 })
 
+it('after a restore, "Yes" chosen again still brings the follow-up answers back (D148)', async () => {
+  await fillReal(phone)
+  await answerAnyBleeding(phone, 'real', '2026-12-18', false, t(20))
+  const checked = parseBackup(backupText(await makeBackup(phone, t(21))))
+  if (!checked.ok) throw new Error('made-up backup refused')
+  expect(await restoreBackup(other, checked.backup, { replace: false })).toBe('restored')
+  const saved = await answerAnyBleeding(other, 'real', '2026-12-18', true, t(30))
+  expect(saved).toMatchObject({ anyBleeding: true, value: 'bleeding', periodStart: true })
+})
+
 describe('last backup time', () => {
   it('is null until a backup is made, then the time it was made', async () => {
     expect(await getLastBackupAt(phone)).toBeNull()

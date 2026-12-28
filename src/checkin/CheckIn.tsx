@@ -6,9 +6,9 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Questionnaire } from '../questions/types.ts'
 import { appWriteGate } from '../storage/connection.ts'
-import type { RatingValue, Scope, TrackerDatabase } from '../storage/db.ts'
+import type { BleedingRecord, RatingValue, Scope, TrackerDatabase } from '../storage/db.ts'
 import {
-  applyBleedingChange, answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating,
+  answersOf, applyBleedingChange, answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating,
 } from '../storage/records.ts'
 import type { Watch } from '../storage/stuck.ts'
 import {
@@ -127,13 +127,19 @@ export function CheckIn({
 
   // Show the new answer straight away, then save it. If saving fails,
   // say so and show what is really saved.
-  function save(update: DayAnswers, write: () => Promise<unknown>) {
+  function save<T>(update: DayAnswers, write: () => Promise<T>, kept?: (saved: T) => void) {
     setAnswers(update)
     openDay.saveAnswer(write, {
       saved: () => showStatus('saved'),
       failed: () => showStatus('failed'),
       stored: setAnswers,
-    })
+    }, kept)
+  }
+
+  // Choosing "Yes" again brings the follow-up answers back (D148), so after a
+  // bleeding answer the screen takes over all three as they were saved.
+  function keepBleeding(saved: BleedingRecord | undefined) {
+    setAnswers((shown) => shown && { ...shown, bleeding: answersOf(saved) })
   }
 
   function tapRating(itemId: string, value: RatingValue) {
@@ -147,7 +153,7 @@ export function CheckIn({
   function tapAnyBleeding(value: boolean) {
     repeatTap.tap('anyBleeding', answers!.bleeding.anyBleeding, value, (next) => {
       const bleeding = applyBleedingChange(answers!.bleeding, { question: 'anyBleeding', answer: next })
-      save({ ...answers!, bleeding }, () => answerAnyBleeding(db, scope.dataset, date, next))
+      save({ ...answers!, bleeding }, () => answerAnyBleeding(db, scope.dataset, date, next), keepBleeding)
     })
   }
 
@@ -156,14 +162,14 @@ export function CheckIn({
     const current = answers!.bleeding.value === 'none' ? null : answers!.bleeding.value
     repeatTap.tap('bleedingKind', current, value, (next) => {
       const bleeding = applyBleedingChange(answers!.bleeding, { question: 'value', answer: next })
-      save({ ...answers!, bleeding }, () => answerBleedingKind(db, scope.dataset, date, next))
+      save({ ...answers!, bleeding }, () => answerBleedingKind(db, scope.dataset, date, next), keepBleeding)
     })
   }
 
   function tapPeriodStart(value: boolean) {
     repeatTap.tap('periodStart', answers!.bleeding.periodStart, value, (next) => {
       const bleeding = applyBleedingChange(answers!.bleeding, { question: 'periodStart', answer: next })
-      save({ ...answers!, bleeding }, () => answerPeriodStart(db, scope.dataset, date, next))
+      save({ ...answers!, bleeding }, () => answerPeriodStart(db, scope.dataset, date, next), keepBleeding)
     })
   }
 

@@ -20,7 +20,10 @@ export interface OpenDay {
   // Reads the day. If it can't be read, the app is told straight away.
   // Returns a function that drops the result.
   load(show: (stored: DayAnswers) => void): () => void
-  saveAnswer(write: () => Promise<unknown>, screen: SaveScreen): Promise<void>
+  // kept: gets what was really saved, for a save that can change more than the
+  // one answer (D148). Left out if a newer save of that kind has begun since,
+  // so an older result never replaces a newer tap.
+  saveAnswer<T>(write: () => Promise<T>, screen: SaveScreen, kept?: (saved: T) => void): Promise<void>
   close(): void // the check-in has been replaced
 }
 
@@ -33,6 +36,7 @@ export function createOpenDay(parts: {
   const { read, gate, watch, cannotRead } = parts
   let isOpen = true
   const reads = new Set<() => void>()
+  let newest = 0 // counts the saves that have a `kept`
 
   function load(show: (stored: DayAnswers) => void): () => void {
     if (!isOpen) return () => {}
@@ -56,12 +60,16 @@ export function createOpenDay(parts: {
     load,
     // Every save goes through the app's write gate, so that if a newer version
     // of the app takes over, this copy waits for the save to finish (D42).
-    async saveAnswer(write, screen) {
+    async saveAnswer(write, screen, kept) {
       const saving = gate.run(write)
       watch(saving)
-      const isSaved = await saving.then(() => true, () => false)
+      const mine = kept ? ++newest : 0
+      const result = await saving.then((saved) => ({ saved }), () => null)
       if (!isOpen) return
-      if (isSaved) return screen.saved()
+      if (result) {
+        if (kept && mine === newest) kept(result.saved)
+        return screen.saved()
+      }
       screen.failed()
       load(screen.stored)
     },

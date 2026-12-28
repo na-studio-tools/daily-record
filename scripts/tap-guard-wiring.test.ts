@@ -38,7 +38,7 @@ describe('navigation buttons are never blocked (D52)', () => {
 describe('every answer goes through the D108 rule', () => {
   const checkIn = readFileSync(fileURLToPath(new URL('../src/checkin/CheckIn.tsx', import.meta.url)), 'utf8')
   // The body of one function inside CheckIn, up to its closing brace.
-  const body = (name: string) => checkIn.match(new RegExp(`\\n  (?:async )?function ${name}\\([\\s\\S]*?\\n  \\}\\n`))?.[0] ?? ''
+  const body = (name: string) => checkIn.match(new RegExp(`\\n  (?:async )?function ${name}(?:<T>)?\\([\\s\\S]*?\\n  \\}\\n`))?.[0] ?? ''
 
   it('all four kinds of answer save only from inside the rule', () => {
     const rules = {

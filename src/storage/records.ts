@@ -120,7 +120,9 @@ export async function getRatingsForDate(
 //
 // Rules that keep the answers consistent:
 // - Question 1 = No: question 2 becomes 'none', question 3 is cleared.
-// - Question 1 = Yes after a No: question 2 goes back to empty.
+// - Question 1 = Yes again: questions 2 and 3 come back as they were when Yes
+//   was last left on that day (D148), or stay empty if there is nothing to
+//   bring back.
 // - Question 1 cleared: all three are cleared.
 // - Questions 2 and 3 can only be answered after a Yes to question 1.
 // - Question 3 = Yes adds a confirmed period start for that date. Anything
@@ -153,6 +155,21 @@ export function applyBleedingChange(old: BleedingAnswers, change: BleedingChange
   }
 }
 
+// Pure (D148): the follow-up answers as they were the last time "Yes" was left
+// (changed to No, or cleared). Given one day's bleeding history from one set of
+// answers, oldest first. Only that last time counts: a follow-up that was empty
+// then stays empty, even if an older one had an answer.
+export function followUpsWhenYesWasLeft(history: readonly HistoryRecord[]): Pick<BleedingAnswers, 'value' | 'periodStart'> {
+  for (const { oldValue, newValue } of [...history].reverse()) {
+    const before = oldValue as BleedingAnswers | null
+    const after = newValue as BleedingAnswers | null
+    if (before?.anyBleeding === true && after?.anyBleeding !== true) {
+      return { value: before.value, periodStart: before.periodStart }
+    }
+  }
+  return { value: null, periodStart: null }
+}
+
 function sameAnswers(a: BleedingAnswers, b: BleedingAnswers): boolean {
   return a.anyBleeding === b.anyBleeding && a.value === b.value && a.periodStart === b.periodStart
 }
@@ -183,6 +200,12 @@ async function saveBleedingChange(
     tx.abort()
     await tx.done.catch(() => {})
     throw error
+  }
+  // "Yes" chosen again: bring that day's follow-up answers back (D148). A
+  // period start comes back below, confirmed now.
+  if (next.anyBleeding === true && oldAnswers.anyBleeding !== true) {
+    const history = tx.objectStore('history').index('by-dataset-store-key')
+    next = { ...next, ...followUpsWhenYesWasLeft(await history.getAll([dataset, 'bleeding', date])) }
   }
 
   // Unchanged, or clearing a day that was never recorded: nothing to save.

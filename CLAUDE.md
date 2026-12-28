@@ -61,6 +61,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 
 ## Cycle rules
 - Daily bleeding questions (D39), in this order: "Did you have any bleeding or spotting today?" then, only after Yes, "Spotting or bleeding?" and "Is this the start of your monthly period?" (asked after either answer, with a note that spotting for other reasons isn't a period start). In the check-in they come before the 14 items (`BLEEDING_FIRST` in `src/checkin/flow.ts`).
+- D148: choosing "Yes" again on the same day brings back the follow-up answers as they were when "Yes" was last left, taken from history (`followUpsWhenYesWasLeft` in `src/storage/records.ts`). A follow-up that was empty then stays empty. A period start comes back with its `cycleStarts` record, confirmed at the moment "Yes" was chosen again. Never from another day or the other set of answers. "No" still clears the follow-ups. No message.
 - D40: the 14 items always appear in the question file's order, after the bleeding questions. No random or user-chosen order.
 - Before 03:00, the first bleeding question keeps its wording ("…today?") and shows the line "(This check-in is for <day>.)" underneath.
 - A check-in before 03:00 counts as the previous day (D28). 03:00 is fixed for the MVP, not a setting.
@@ -286,7 +287,7 @@ Every session still starts with the sync check. Decisions to expect at the next 
 Build order (D89, D181; this order wins over any other in this file): D147, D148, D106, the Home build, the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D147 (D180): three data-safety fixes: the app remembers the check-in day, a past day left open, and answers that look saved but aren't.
   - All three built 28 Dec; laptop hand test, push and phone check still to do.
-- D148: choosing Yes again on the same day brings back the follow-up answers.
+- D148: built 28 Dec; laptop hand test, push and phone check still to do.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
 - D93: offline support is its own session, never combined with other work.

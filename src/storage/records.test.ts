@@ -19,6 +19,7 @@ import {
   getHistory,
   getRating,
   getRatingsForDate,
+  followUpsWhenYesWasLeft,
   removeCycleStart,
   saveCycleStart,
   saveRating,
@@ -224,6 +225,142 @@ describe('bleeding', () => {
     const record = await getBleeding(db, 'real', DAY)
     expect(record?.firstSavedAt).toBe(T1.toISOString())
     expect(record?.lastEditedAt).toBe(T2.toISOString())
+  })
+})
+
+describe('"Yes" chosen again brings the follow-up answers back (D148)', () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 18, 20, minute))
+  const answers = async (dataset: 'test' | 'real' = 'real', date = DAY) => {
+    const r = await getBleeding(db, dataset, date)
+    return r && { anyBleeding: r.anyBleeding, value: r.value, periodStart: r.periodStart }
+  }
+  async function yesWith(kind: 'spotting' | 'bleeding' | null, start: boolean | null, minute = 0) {
+    await answerAnyBleeding(db, 'real', DAY, true, at(minute))
+    await answerBleedingKind(db, 'real', DAY, kind, at(minute + 1))
+    await answerPeriodStart(db, 'real', DAY, start, at(minute + 2))
+  }
+
+  it.each([['No', false], ['cleared', null]] as const)('after %s: both follow-ups are back', async (_, left) => {
+    await yesWith('spotting', false)
+    await answerAnyBleeding(db, 'real', DAY, left, at(10))
+    expect((await answers())?.periodStart).toBeNull() // leaving Yes still clears them
+    const saved = await answerAnyBleeding(db, 'real', DAY, true, at(11))
+    expect(await answers()).toEqual({ anyBleeding: true, value: 'spotting', periodStart: false }) // No comes back as No
+    expect(saved).toEqual(await getBleeding(db, 'real', DAY)) // what the screen is told
+    expect(await getCycleStart(db, 'real', DAY)).toBeUndefined()
+  })
+
+  it('also when it was No first, then cleared', async () => {
+    await yesWith('bleeding', false)
+    await answerAnyBleeding(db, 'real', DAY, false, at(10))
+    await answerAnyBleeding(db, 'real', DAY, null, at(11))
+    await answerAnyBleeding(db, 'real', DAY, true, at(12))
+    expect(await answers()).toEqual({ anyBleeding: true, value: 'bleeding', periodStart: false })
+  })
+
+  it('a period start comes back with its record, confirmed now; history keeps the first time', async () => {
+    await yesWith('bleeding', true)
+    await answerAnyBleeding(db, 'real', DAY, false, at(10))
+    expect(await getCycleStart(db, 'real', DAY)).toBeUndefined()
+    await answerAnyBleeding(db, 'real', DAY, true, at(11))
+    expect(await getCycleStart(db, 'real', DAY)).toEqual({ dataset: 'real', date: DAY, confirmedAt: at(11).toISOString(), estimated: false })
+    expect((await getHistory(db, 'real', 'cycleStarts', DAY)).map((h) => [h.newValue, h.at])).toEqual([
+      [{ estimated: false }, at(2).toISOString()], [null, at(10).toISOString()], [{ estimated: false }, at(11).toISOString()],
+    ])
+  })
+
+  it('brings back the last time Yes was left, never an older one', async () => {
+    await yesWith('spotting', false)
+    await answerAnyBleeding(db, 'real', DAY, false, at(10))
+    await answerAnyBleeding(db, 'real', DAY, true, at(11))
+    await answerBleedingKind(db, 'real', DAY, 'bleeding', at(12)) // different follow-ups this time
+    await answerPeriodStart(db, 'real', DAY, true, at(13))
+    await answerAnyBleeding(db, 'real', DAY, false, at(14))
+    await answerAnyBleeding(db, 'real', DAY, true, at(15))
+    expect(await answers()).toEqual({ anyBleeding: true, value: 'bleeding', periodStart: true })
+  })
+
+  it('a follow-up cleared before Yes was left stays empty, also if an older time had one', async () => {
+    await yesWith('spotting', true)
+    await answerAnyBleeding(db, 'real', DAY, false, at(10))
+    await answerAnyBleeding(db, 'real', DAY, true, at(11))
+    await answerPeriodStart(db, 'real', DAY, null, at(12))
+    await answerAnyBleeding(db, 'real', DAY, null, at(13))
+    await answerAnyBleeding(db, 'real', DAY, true, at(14))
+    expect(await answers()).toEqual({ anyBleeding: true, value: 'spotting', periodStart: null })
+    expect(await getCycleStart(db, 'real', DAY)).toBeUndefined()
+  })
+
+  it('takes nothing from another day, or from the other set of answers (D6, hard rule 4)', async () => {
+    await yesWith('bleeding', true)
+    await answerAnyBleeding(db, 'real', DAY, false, at(10))
+    for (const [dataset, date] of [['real', '2026-12-17'], ['real', '2026-12-19'], ['test', DAY]] as const) {
+      await answerAnyBleeding(db, dataset, date, false, at(11))
+      await answerAnyBleeding(db, dataset, date, true, at(12))
+      expect(await answers(dataset, date)).toEqual({ anyBleeding: true, value: null, periodStart: null })
+      expect(await getCycleStart(db, dataset, date)).toBeUndefined()
+    }
+  })
+
+  it('keeps the first save time, and adds one history entry with all three answers', async () => {
+    await yesWith('spotting', false)
+    await answerAnyBleeding(db, 'real', DAY, false, at(10))
+    const before = await getHistory(db, 'real', 'bleeding', DAY)
+    await answerAnyBleeding(db, 'real', DAY, true, at(11))
+    const after = await getHistory(db, 'real', 'bleeding', DAY)
+    expect(after.slice(0, -1)).toEqual(before)
+    expect(after.at(-1)).toMatchObject({
+      oldValue: { anyBleeding: false, value: 'none', periodStart: null },
+      newValue: { anyBleeding: true, value: 'spotting', periodStart: false },
+      at: at(11).toISOString(),
+    })
+    expect((await getBleeding(db, 'real', DAY))?.firstSavedAt).toBe(at(0).toISOString())
+  })
+
+  it('is one step: if any part fails, nothing changes', async () => {
+    await yesWith('bleeding', true)
+    await answerAnyBleeding(db, 'real', DAY, false, at(10))
+    const everything = async () => [
+      await answers(), await getCycleStart(db, 'real', DAY), await db.getAll('history'),
+    ]
+    const before = await everything()
+    // The period start's own history entry, the very last write, is refused.
+    const failing = new Proxy(db, {
+      get(target, name) {
+        const value = Reflect.get(target, name, target)
+        if (name !== 'transaction') return typeof value === 'function' ? value.bind(target) : value
+        return (...given: Parameters<TrackerDatabase['transaction']>) => {
+          const tx = target.transaction(...given)
+          return new Proxy(tx, {
+            get(step, part) {
+              if (part !== 'objectStore') {
+                const own = Reflect.get(step, part, step)
+                return typeof own === 'function' ? own.bind(step) : own
+              }
+              return (store: string) => {
+                const real = step.objectStore(store as never) as never as Record<string, unknown>
+                if (store !== 'history') return real
+                return {
+                  index: (key: string) => (real.index as (k: string) => unknown).call(real, key),
+                  add: (entry: { store: string }) => {
+                    if (entry.store !== 'cycleStarts') return (real.add as (e: unknown) => unknown).call(real, entry)
+                    step.abort()
+                    step.done.catch(() => {})
+                    return Promise.reject(new Error('made-up failure'))
+                  },
+                }
+              }
+            },
+          })
+        }
+      },
+    }) as TrackerDatabase
+    await expect(answerAnyBleeding(failing, 'real', DAY, true, at(11))).rejects.toThrow('made-up failure')
+    expect(await everything()).toEqual(before)
+  })
+
+  it('a first Yes has nothing to bring back', () => {
+    expect(followUpsWhenYesWasLeft([])).toEqual({ value: null, periodStart: null })
   })
 })
 

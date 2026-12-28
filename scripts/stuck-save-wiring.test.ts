@@ -26,6 +26,14 @@ describe('the check-in', () => {
   })
 })
 
+it('after every bleeding answer, the screen takes over what was really saved (D148)', () => {
+  for (const save of ['answerAnyBleeding', 'answerBleedingKind', 'answerPeriodStart']) {
+    expect(checkIn).toContain(`() => ${save}(db, scope.dataset, date, next), keepBleeding)`)
+  }
+  expect(checkIn).toContain('setAnswers((shown) => shown && { ...shown, bleeding: answersOf(saved) })')
+  expect(checkIn).toMatch(/stored: setAnswers,\s*\}, kept\)/)
+})
+
 describe('"Done"', () => {
   const done = checkIn.slice(checkIn.indexOf('if (!step) {'), checkIn.indexOf('// ----- One question'))
   const again = checkIn.slice(checkIn.indexOf('function ReadAgain'))
