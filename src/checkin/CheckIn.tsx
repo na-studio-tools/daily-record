@@ -13,9 +13,9 @@ import {
 import type { Watch } from '../storage/stuck.ts'
 import {
   BLEEDING_QUESTIONS, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, barFill, buildSteps, dayWording, emptySteps,
-  firstUnansweredKey, isAnswered, questionList, sectionNames, sectionOf, showsBackupReminder, showsPastDaysLink,
+  firstUnansweredKey, isAnswered, questionList, sectionNames, sectionOf, reminderPlace, showsPastDaysLink,
   showsSavesNote, stepTitle,
-  type DayAnswers, type Step,
+  type DayAnswers, type ReminderPlace, type Step,
 } from './flow.ts'
 import { dayHeading } from './day.ts'
 import { loadDayAnswers } from './loadDay.ts'
@@ -38,10 +38,10 @@ interface Props {
   onShowList: () => void // a fully answered past day opens on its list (D96)
   onBackToToday: () => void
   onPastDays: () => void
-  // The backup reminder (R1). Shown only where showsBackupReminder says (D69).
-  backupReminder?: ComponentChildren
+  // The backup reminder (R1). Shown only where reminderPlace says (D69, D106).
+  backupReminder?: (place: ReminderPlace) => ComponentChildren
   // "A new version is ready" (D105 rule 6). Same two places, never with the reminder.
-  updateMessage?: ComponentChildren
+  updateMessage?: (place: ReminderPlace) => ComponentChildren
 }
 
 type SaveStatus = 'idle' | 'saved' | 'failed'
@@ -101,8 +101,9 @@ export function CheckIn({
   const step: Step | undefined = steps[index]
   const wording = dayWording(isPast ? dayHeading(date) : null)
   // D69: only on today's first screen and on "Done for today", below everything else.
-  const reminder = showsBackupReminder(steps, currentKey, isPast) ? backupReminder : null
-  const update = showsBackupReminder(steps, currentKey, isPast) ? updateMessage : null
+  const place = reminderPlace(steps, currentKey, isPast)
+  const reminder = place && backupReminder?.(place)
+  const update = place && updateMessage?.(place)
   const pastDaysLink = showsPastDaysLink(steps, currentKey, isPast) && (
     <p class="past-days-link">
       <button type="button" class="link-button" onClick={onPastDays}>Past days</button>

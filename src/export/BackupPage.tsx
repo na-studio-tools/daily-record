@@ -20,7 +20,7 @@ import { checkInDate, dayHeading } from '../checkin/day.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { appWriteGate } from '../storage/connection.ts'
 import type { TrackerDatabase } from '../storage/db.ts'
-import { getLastBackupAt, recordBackupMade } from '../storage/settings.ts'
+import { getLastBackup, recordBackupMade } from '../storage/settings.ts'
 
 interface Props {
   db: TrackerDatabase
@@ -57,7 +57,7 @@ interface Message {
 }
 
 const WHERE_TO_SAVE =
-  'Choose where to save it. On My iPhone keeps it on this phone. iCloud Drive or another app sends a copy off this phone, to your own account.'
+  "Choose where to save it. On My iPhone keeps it on this phone, so it's lost if the phone is lost. For a safer copy, use AirDrop to send it to your own computer. iCloud Drive or another app sends a copy to your own account."
 
 export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props) {
   const [prepared, setPrepared] = useState<Prepared | null>(null)
@@ -84,7 +84,7 @@ export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props)
     prepareSheet(db)
       .then((p) => live && setSheet(p))
       .catch(() => live && setSheetFailed(true))
-    getLastBackupAt(db).then((at) => live && setLastBackupAt(at)).catch(() => {})
+    getLastBackup(db).then((last) => live && setLastBackupAt(last?.savedAt ?? null)).catch(() => {})
     return () => {
       live = false
     }
@@ -94,18 +94,19 @@ export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props)
   async function saveBackup(p: Prepared) {
     setBackupMessage(null)
     const outcome = await saveFile(p.file)
-    if (await counted(outcome)) {
+    if (await counted(outcome, p)) {
       setBackupMessage({ kind: 'ok', lines: ['Backup saved.'] })
     } else {
       setBackupMessage(notSavedMessage(outcome))
     }
   }
 
-  // A backup counts only if the share sheet wasn't cancelled.
-  async function counted(outcome: SaveOutcome): Promise<boolean> {
+  // A backup counts only if the share sheet wasn't cancelled. Keeps when it was
+  // saved, and when its file was made (D106).
+  async function counted(outcome: SaveOutcome, saved: Prepared): Promise<boolean> {
     if (outcome !== 'shared' && outcome !== 'downloaded') return false
     const now = new Date()
-    await appWriteGate.run(() => recordBackupMade(db, now)).catch(() => {})
+    await appWriteGate.run(() => recordBackupMade(db, saved.summary.exportedAt, now)).catch(() => {})
     setLastBackupAt(now.toISOString())
     return true
   }
@@ -197,7 +198,7 @@ export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props)
   // Called straight from the tap (iPhone).
   async function saveSafety(backup: Backup, summary: BackupSummary, safety: Prepared) {
     const outcome = await saveFile(safety.file)
-    if (await counted(outcome)) {
+    if (await counted(outcome, safety)) {
       setRestore({ step: 'confirm-replace', backup, summary })
     } else {
       setRestore({ step: 'idle' })

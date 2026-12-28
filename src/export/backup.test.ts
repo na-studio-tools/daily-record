@@ -12,6 +12,7 @@ import {
   isIsoTime,
   parseBackup,
   shouldPromptBackup,
+  type ReminderFacts,
   summarizeBackup,
   type Snapshot,
 } from './backup.ts'
@@ -236,23 +237,60 @@ describe('summarizeBackup', () => {
   })
 })
 
-describe('shouldPromptBackup (R1)', () => {
-  const daysAgo = (n: number) => new Date(NOW.getTime() - n * 24 * 60 * 60 * 1000).toISOString()
+describe('shouldPromptBackup (R1, D106)', () => {
+  // The phone's own clock: Monday 21 December, 21:00, and so on.
+  const on = (day: number, hour = 21, minute = 0) => new Date(2026, 11, day, hour, minute)
+  const backup = (saved: Date, made = saved) => ({ savedAt: saved.toISOString(), fileMadeAt: made.toISOString() })
+  const MONDAY = backup(on(21))
+  const facts = (changes: Partial<ReminderFacts> = {}): ReminderFacts => ({
+    hasRealAnswers: true, lastBackup: MONDAY, lastChangeAt: on(22).toISOString(), ...changes,
+  })
+  const both = ['first', 'done'] as const
 
-  it('never shows without real answers', () => {
-    expect(shouldPromptBackup(false, null, NOW)).toBe(false)
+  it.each(both)('%s: never without real answers, always if there has never been a backup', (place) => {
+    expect(shouldPromptBackup(place, facts({ hasRealAnswers: false, lastBackup: null }), on(30))).toBe(false)
+    expect(shouldPromptBackup(place, facts({ lastBackup: null }), on(30))).toBe(true)
   })
-  it('shows if there has never been a backup', () => {
-    expect(shouldPromptBackup(true, null, NOW)).toBe(true)
+
+  it('first screen: stays hidden for 7 days after a backup, changes or not, then shows', () => {
+    for (const lastChangeAt of [null, on(20).toISOString(), on(27).toISOString()]) {
+      expect(shouldPromptBackup('first', facts({ lastChangeAt }), on(21, 22))).toBe(false)
+      expect(shouldPromptBackup('first', facts({ lastChangeAt }), on(28, 20, 59))).toBe(false)
+      expect(shouldPromptBackup('first', facts({ lastChangeAt }), on(28, 21))).toBe(true)
+    }
   })
-  it('stays hidden for 7 days after a backup, then shows again', () => {
-    expect(shouldPromptBackup(true, daysAgo(0), NOW)).toBe(false)
-    expect(shouldPromptBackup(true, daysAgo(6.9), NOW)).toBe(false)
-    expect(shouldPromptBackup(true, daysAgo(7), NOW)).toBe(true)
-    expect(shouldPromptBackup(true, daysAgo(30), NOW)).toBe(true)
+
+  it('"Done": backed up on Monday, it shows on Thursday, by date and not by hours', () => {
+    expect(shouldPromptBackup('done', facts(), on(23, 23, 59))).toBe(false) // Wednesday night
+    expect(shouldPromptBackup('done', facts(), on(24, 2, 59))).toBe(false) // still Wednesday's check-in (D28)
+    expect(shouldPromptBackup('done', facts(), on(24, 3))).toBe(true) // Thursday, only 54 hours later
+    expect(shouldPromptBackup('done', facts(), on(30))).toBe(true)
   })
-  it('shows if the saved time is unreadable', () => {
-    expect(shouldPromptBackup(true, 'not a time', NOW)).toBe(true)
+
+  it('"Done": a backup at 01:00 on Tuesday belongs to Monday\'s check-in', () => {
+    expect(shouldPromptBackup('done', facts({ lastBackup: backup(on(22, 1)) }), on(24, 9))).toBe(true)
+  })
+
+  it('"Done": only if something changed since the file was made', () => {
+    expect(shouldPromptBackup('done', facts({ lastChangeAt: on(21, 20).toISOString() }), on(30))).toBe(false)
+    expect(shouldPromptBackup('done', facts({ lastChangeAt: null }), on(30))).toBe(false)
+  })
+
+  it('"Done": an answer given after the file was made, but before Save was tapped, is a change', () => {
+    const lastBackup = backup(on(21, 21), on(21, 20))
+    expect(shouldPromptBackup('done', facts({ lastBackup, lastChangeAt: on(21, 20, 30).toISOString() }), on(24))).toBe(true)
+  })
+
+  it.each(both)('%s: a backup dated in the future counts as due, changes or not', (place) => {
+    const nothingNew = { lastChangeAt: on(1).toISOString() }
+    expect(shouldPromptBackup(place, facts({ ...nothingNew, lastBackup: backup(new Date(2027, 5, 1)) }), on(22))).toBe(true)
+    expect(shouldPromptBackup(place, facts({ ...nothingNew, lastBackup: backup(on(21), new Date(2027, 5, 1)) }), on(22))).toBe(true)
+  })
+
+  it.each(both)('%s: so does a time that cannot be read', (place) => {
+    const nothingNew = { lastChangeAt: on(1).toISOString() }
+    expect(shouldPromptBackup(place, facts({ ...nothingNew, lastBackup: { ...MONDAY, savedAt: 'not a time' } }), on(22))).toBe(true)
+    expect(shouldPromptBackup(place, facts({ ...nothingNew, lastBackup: { ...MONDAY, fileMadeAt: 'not a time' } }), on(22))).toBe(true)
   })
 })
 

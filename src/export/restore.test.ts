@@ -14,7 +14,7 @@ import {
   answerAnyBleeding, answerBleedingKind, answerPeriodStart, removeCycleStart, saveCycleStart, saveRating,
 } from '../storage/records.ts'
 import {
-  getLastBackupAt, getPersistenceRecord, getStoredQuestionnaire, recordBackupMade, requestPersistenceOnce,
+  getLastBackup, getPersistenceRecord, getStoredQuestionnaire, recordBackupMade, requestPersistenceOnce,
   storeQuestionnaire,
 } from '../storage/settings.ts'
 
@@ -134,8 +134,8 @@ describe('a full round trip', () => {
 
   it("never puts this phone's last-backup time in the backup", async () => {
     await fillReal(phone)
-    await recordBackupMade(phone, t(30))
-    expect(backupText(await makeBackup(phone))).not.toContain('lastBackup')
+    await recordBackupMade(phone, t(29).toISOString(), t(30))
+    expect(backupText(await makeBackup(phone))).not.toMatch(/lastBackup|fileMadeAt/)
   })
 })
 
@@ -280,10 +280,15 @@ it('after a restore, "Yes" chosen again still brings the follow-up answers back 
 })
 
 describe('last backup time', () => {
-  it('is null until a backup is made, then the time it was made', async () => {
-    expect(await getLastBackupAt(phone)).toBeNull()
-    await recordBackupMade(phone, t(30))
-    expect(await getLastBackupAt(phone)).toBe(t(30).toISOString())
+  it('is null until a backup is saved, then when it was saved and when its file was made (D106)', async () => {
+    expect(await getLastBackup(phone)).toBeNull()
+    await recordBackupMade(phone, t(25).toISOString(), t(30))
+    expect(await getLastBackup(phone)).toEqual({ savedAt: t(30).toISOString(), fileMadeAt: t(25).toISOString() })
+  })
+
+  it('from before D106 only the time of saving is known, so it stands in for both', async () => {
+    await phone.put('settings', { key: 'lastBackup', value: { at: t(30).toISOString() } })
+    expect(await getLastBackup(phone)).toEqual({ savedAt: t(30).toISOString(), fileMadeAt: t(30).toISOString() })
   })
 })
 

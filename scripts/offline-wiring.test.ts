@@ -20,17 +20,20 @@ describe('the update message (D105 rule 6, D118)', () => {
   })
 
   it('on the check-in, shows only where the backup reminder may, just above it at the bottom', () => {
-    expect(checkIn).toMatch(/const update = showsBackupReminder\(steps, currentKey, isPast\) \? updateMessage : null/)
+    expect(checkIn).toContain('const update = place && updateMessage?.(place)')
     expect(checkIn).not.toMatch(/\{updateMessage\}/)
     expect(checkIn.match(/\{update\}\s*\n\s*\{reminder\}\s*\n\s*<\/section>/g)).toHaveLength(2)
     expect(checkIn.match(/\{update\}/g)).toHaveLength(2)
   })
 
-  it('there, gives way to the backup reminder, using the same rule', () => {
-    expect(app).toMatch(/updateMessage=\{<UpdateMessage key=\{view\} giveWayToBackupReminder=\{ready\.db\}/)
-    expect(message).toContain('setMayShow(!due)')
-    expect(message).toContain('shouldPromptBackup(hasRealAnswers(counts), lastAt)')
-    expect(read('../src/export/BackupReminder.tsx')).toContain('shouldPromptBackup(hasRealAnswers(counts), lastAt)')
+  it('there, gives way to the backup reminder, using the same rule for the same screen (D106)', () => {
+    expect(app).toMatch(/updateMessage=\{\(place\) => <UpdateMessage key=\{view\} giveWayToBackupReminder=\{ready\.db\} place=\{place\}/)
+    expect(message).toMatch(/isBackupReminderDue\(db, place\)\s*\.then\(\(due\) => current && setMayShow\(!due\)\)/)
+    expect(read('../src/export/BackupReminder.tsx')).toMatch(/isBackupReminderDue\(db, place\)\s*\.then\(\(isDue\) => current && setDue\(isDue\)\)/)
+    for (const file of [message, read('../src/export/BackupReminder.tsx')]) {
+      expect(file).toContain("import { isBackupReminderDue } from '")
+      expect(file).not.toContain('shouldPromptBackup')
+    }
   })
 
   it('in "This app" it shows even when the backup reminder is due', () => {

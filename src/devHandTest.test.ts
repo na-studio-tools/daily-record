@@ -4,9 +4,11 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadDayAnswers } from './checkin/loadDay.ts'
-import { clockNote, readHandTestOptions, startPretendClock, withTrouble, type HandTestOptions } from './devHandTest.ts'
+import { isBackupReminderDue } from './export/reminderDue.ts'
+import { addMadeUpBackup, clockNote, readHandTestOptions, startPretendClock, withTrouble, type HandTestOptions } from './devHandTest.ts'
 import { DB_NAME, openTrackerDB, TEST_SCOPE, type TrackerDatabase } from './storage/db.ts'
 import { saveRating } from './storage/records.ts'
+import { getStoredQuestionnaire } from './storage/settings.ts'
 
 const RealDate = globalThis.Date
 
@@ -89,5 +91,33 @@ describe('pretend trouble: two good saves, then', () => {
     const db = {} as TrackerDatabase
     expect(() => withTrouble(db, { ...options('?handtest=c1&stuck'), dbName: DB_NAME })).toThrow('Only for a hand test database.')
     expect(withTrouble(db, options('?handtest=c1'))).toBe(db)
+  })
+})
+
+describe('the made-up backup (D106)', () => {
+  const NOW = new RealDate(2026, 11, 18, 20)
+  const REAL = { dataset: 'real', instrumentId: 'handtest-made-up' } as const
+
+  it.each([[2, false], [3, true]])('%i days ago: after a new answer, due on "Done" is %s', async (days, due) => {
+    globalThis.indexedDB = new IDBFactory()
+    const chosen = options(`?handtest=d1&backedup=${days}`)
+    const db = await openTrackerDB(chosen.dbName)
+    await addMadeUpBackup(db, chosen, NOW)
+    expect((await getStoredQuestionnaire(db))?.questionnaire.items[0].text).toBe('Hand test question 1')
+    expect(await isBackupReminderDue(db, 'done', NOW)).toBe(false) // nothing changed since
+    await saveRating(db, REAL, '2026-12-18', 'item14', 2, NOW)
+    expect(await isBackupReminderDue(db, 'done', NOW)).toBe(due)
+    expect(await isBackupReminderDue(db, 'first', NOW)).toBe(false)
+    const before = await db.count('history')
+    await addMadeUpBackup(db, chosen, NOW) // a reload adds nothing
+    expect(await db.count('history')).toBe(before)
+    db.close()
+  })
+
+  it('refuses any database that is not for hand tests', async () => {
+    globalThis.indexedDB = new IDBFactory()
+    const db = await openTrackerDB()
+    await expect(addMadeUpBackup(db, options('?handtest=d1&backedup=3'), NOW)).rejects.toThrow('Only for a hand test database.')
+    db.close()
   })
 })

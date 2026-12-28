@@ -27,7 +27,10 @@ import {
   type RatingRecord,
   type SettingRecord,
 } from '../storage/db.ts'
-import type { PersistenceRecord, PersistenceResult } from '../storage/settings.ts'
+import { checkInDate } from '../checkin/day.ts'
+import type { ReminderPlace } from '../checkin/flow.ts'
+import { daysBetween } from '../cycle/cycleDay.ts'
+import type { LastBackup, PersistenceRecord, PersistenceResult } from '../storage/settings.ts'
 import { isBleedingValue, isRatingValue, isValidDate, isValidItemId } from '../storage/validate.ts'
 
 export const BACKUP_FORMAT = 'daily-record-backup'
@@ -37,8 +40,10 @@ export const BACKUP_FORMAT_VERSION = 1
 // bigger is not a backup from this app.
 export const MAX_BACKUP_BYTES = 50_000_000
 
-// The reminder to back up comes back this many days after the last backup.
+// The reminder to back up comes back this many days after the last backup: on
+// the first check-in screen, and on "Done for today" (D106).
 export const BACKUP_REMINDER_DAYS = 7
+export const DONE_REMINDER_DAYS = 3
 
 // Everything in the database, as read in one step (see readSnapshot).
 export interface Snapshot {
@@ -199,15 +204,36 @@ export function summarizeBackup(backup: Backup): BackupSummary {
   }
 }
 
-// True if the reminder to back up should show: there are real answers, and
-// there has never been a backup or the last one was BACKUP_REMINDER_DAYS or
-// more ago.
-export function shouldPromptBackup(hasRealAnswers: boolean, lastBackupAt: string | null, now: Date = new Date()): boolean {
+// What the rule below needs to know. Never what the answers are, only whether
+// there are any and when one last changed (D106).
+export interface ReminderFacts {
+  hasRealAnswers: boolean
+  lastBackup: LastBackup | null
+  lastChangeAt: string | null // when a real answer was last added, changed or cleared
+}
+
+// True if the reminder to back up should show on this screen:
+// - never without real answers; always if there has never been a backup;
+// - first check-in screen: 7 or more days after the last backup;
+// - "Done for today" (D106): from the third check-in day after it, and only if
+//   a real answer has changed since the backup FILE WAS MADE.
+// A backup dated in the future, or a time that can't be read, counts as due:
+// the phone's clock was wrong, so nobody knows how old the backup is.
+export function shouldPromptBackup(
+  place: ReminderPlace,
+  { hasRealAnswers, lastBackup, lastChangeAt }: ReminderFacts,
+  now: Date = new Date(),
+): boolean {
   if (!hasRealAnswers) return false
-  if (lastBackupAt === null) return true
-  const last = Date.parse(lastBackupAt)
-  if (Number.isNaN(last)) return true
-  return now.getTime() - last >= BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000
+  if (lastBackup === null) return true
+  const saved = Date.parse(lastBackup.savedAt)
+  const made = Date.parse(lastBackup.fileMadeAt)
+  if (Number.isNaN(saved) || Number.isNaN(made)) return true
+  const daysSince = (time: number) => daysBetween(checkInDate(new Date(time)), checkInDate(now))
+  if (daysSince(saved) < 0 || daysSince(made) < 0) return true
+
+  if (place === 'first') return now.getTime() - saved >= BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000
+  return daysSince(saved) >= DONE_REMINDER_DAYS && lastChangeAt !== null && Date.parse(lastChangeAt) >= made
 }
 
 // ---------- Checking a backup file ----------

@@ -94,11 +94,14 @@ export function firstUnansweredKey(steps: Step[], answers: DayAnswers): string {
 
 // D69: the backup reminder shows in two places only: at the bottom of the
 // FIRST screen of the check-in, and on "Done for today". Never on the other
-// question screens, never at the top, and never on a past day (D96).
-export function showsBackupReminder(steps: Step[], currentKey: string, onPastDay: boolean): boolean {
-  if (onPastDay) return false
-  const onDone = !steps.some((step) => step.key === currentKey) // 'done' (or an unknown key) = "Done for today"
-  return onDone || currentKey === steps[0]?.key
+// question screens, never at the top, and never on a past day (D96). Each
+// place has its own rule for when it is due (D106). null = not on this screen.
+export type ReminderPlace = 'first' | 'done'
+
+export function reminderPlace(steps: Step[], currentKey: string, onPastDay: boolean): ReminderPlace | null {
+  if (onPastDay) return null
+  if (!steps.some((step) => step.key === currentKey)) return 'done' // 'done' (or an unknown key) = "Done for today"
+  return currentKey === steps[0]?.key ? 'first' : null
 }
 
 // D63: the three sections shown above the question. Our own names, from the

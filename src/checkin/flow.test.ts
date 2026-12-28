@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import {
   barFill, buildSteps, dayWording, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, SAVES_NOTE, sectionNames, sectionOf,
-  questionList, RECALL_NOTE, showsBackupReminder, showsPastDaysLink, showsSavesNote, tapAnswer,
+  questionList, RECALL_NOTE, reminderPlace, showsPastDaysLink, showsSavesNote, tapAnswer,
   type DayAnswers,
 } from './flow.ts'
 
@@ -88,32 +88,32 @@ describe('firstUnansweredKey and emptySteps', () => {
   })
 })
 
-describe('showsBackupReminder: where the backup reminder may appear (D69)', () => {
+describe('reminderPlace: where the backup reminder may appear (D69, D106)', () => {
   const steps = buildSteps(q, day())
 
   it('shows on the first screen of the check-in', () => {
     expect(steps[0].key).toBe('anyBleeding')
-    expect(showsBackupReminder(steps, steps[0].key, false)).toBe(true)
+    expect(reminderPlace(steps, steps[0].key, false)).toBe('first')
   })
 
   it('shows on "Done for today"', () => {
-    expect(showsBackupReminder(steps, 'done', false)).toBe(true)
+    expect(reminderPlace(steps, 'done', false)).toBe('done')
   })
 
   it('never shows on any other question screen', () => {
     const others = steps.slice(1)
     expect(others.length).toBeGreaterThan(10)
-    for (const step of others) expect(showsBackupReminder(steps, step.key, false)).toBe(false)
+    for (const step of others) expect(reminderPlace(steps, step.key, false)).toBeNull()
   })
 
   it('never shows on a past day, not even at its end (D96)', () => {
-    for (const key of [...steps.map((s) => s.key), 'done']) expect(showsBackupReminder(steps, key, true)).toBe(false)
+    for (const key of [...steps.map((s) => s.key), 'done']) expect(reminderPlace(steps, key, true)).toBeNull()
   })
 
   it('the first screen is the same after a Yes adds the extra bleeding questions', () => {
     const withYes = buildSteps(q, day({ bleeding: { anyBleeding: true, value: null, periodStart: null } }))
-    expect(showsBackupReminder(withYes, 'anyBleeding', false)).toBe(true)
-    expect(showsBackupReminder(withYes, withYes[1].key, false)).toBe(false)
+    expect(reminderPlace(withYes, 'anyBleeding', false)).toBe('first')
+    expect(reminderPlace(withYes, withYes[1].key, false)).toBeNull()
   })
 })
 

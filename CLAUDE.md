@@ -55,7 +55,7 @@ Privacy by architecture is a core pillar: we never receive your data. No account
 - `history`: every edit, with old and new value, written in the same step as the change.
 - `notes`: per date or cycle. Planned, not built: the database has no `notes` store yet.
 - `settings`: questionnaire mode, persistent-storage result, schema version.
-  - `lastBackup`: when a backup was last saved on this device (share sheet not cancelled, or a laptop download). Kept on the device only: never in a backup, never restored.
+  - `lastBackup`: when a backup was last saved on this device (share sheet not cancelled, or a laptop download), and when that backup file was made (D106; an older record has only the first). Kept on the device only: never in a backup, never restored.
   - D46: `persistentStorage` = the browser's answer to `navigator.storage.persist()` (`granted`, `not granted` or `unavailable`) and when it was asked. Asked once, the first time the app runs with the real question file loaded; never in TEST mode; nothing shown to the person.
 Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed, never stored.
 
@@ -90,7 +90,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - D42/D47: the app never hangs on "Loading…". An older open copy gives way to a newer version: no new saves, wait for saves in progress, close, reload. It says "Your answers are saved" only if every save in progress succeeded. Plain messages for blocked, can't open, newer version open and connection lost (`src/storage/connection.ts`).
 - D147: an answer never just looks saved. If a save, or reading the day, hasn't finished after 5 seconds, or the day can't be read, no new saves start and the reload screen shows (`src/storage/stuck.ts`, `src/checkin/openDay.ts`). The 5 seconds count only on screen, and from zero again after leaving the app. A restore has no limit, and work that waits for one starts its 5 seconds when it ends. A page already leaving for another version is never interrupted. If the save finishes after all, the reload screen stays. A save that fails while the day can be read still says "Not saved. Please tap your answer again."
   - "Done for today" and "Done for <date>" read the day again each time they appear, showing only "Loading…" meanwhile. Once a check-in has been replaced, its late results do nothing; only a save still in progress stays watched.
-- D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`, `&pastdays`, a pretend clock: `&clock=2200`, `&away=3`, and saves in trouble: `&stuck`, `&failing`, `&broken`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
+- D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`, `&pastdays`, a pretend clock: `&clock=2200`, `&away=3`, and saves in trouble: `&stuck`, `&failing`, `&broken`, and a made-up last backup: `&backedup=3`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
 
 ## Check-in changes (D63 and D88 built, D64 planned)
 - D63 (D87, option C, with the D94 corrections): built 23 Dec, laptop hand test and phone check passed. It replaces the "N of M" counter with section progress and a progress bar with no total count. Item wording and order don't change (D4, D40). No minimum number of questions per day.
@@ -98,7 +98,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
   - The bar shows position in today's screens (worked out fresh from the steps), never answers: answering or clearing never moves it. It is full only on the last screen. D94: the bar always leaves room for the two follow-up bleeding questions, whether or not they are asked, so changing a bleeding answer never moves it (after a "No", Next is just a bigger step). It moves only when the question on screen changes. No numbers anywhere in the progress area, no ticks on passed sections, no green or "complete" styling (`--accent` only). "Not answered yet" stays, on its own line that keeps its height when empty, so the answers don't jump.
   - The current section is marked with more than colour (e.g. bold). Section names wrap cleanly at larger text sizes.
   - No bar on "Done for today" (it keeps its neutral list of empty questions and "Partial days still count").
-  - Note at the top of the first check-in screen only, above the first question: "Every answer saves as soon as you tap it. You can stop at any time." A pure rule `showsSavesNote(steps, currentKey)`, like `showsBackupReminder`. The backup reminder stays last on that screen (D69). Reopening mid-day lands on the first gap, so no note then.
+  - Note at the top of the first check-in screen only, above the first question: "Every answer saves as soon as you tap it. You can stop at any time." A pure rule `showsSavesNote(steps, currentKey)`, like `reminderPlace`. The backup reminder stays last on that screen (D69). Reopening mid-day lands on the first gap, so no note then.
   - Screen reader: D94: the visible section row and the bar are both `aria-hidden`. A screen reader gets one hidden line instead, "Section: Symptoms" (the current section), read in its normal place before the question. It is not a live region, so it never interrupts or announces itself after a tap. No numbers, count or percentage.
   - Files: `src/checkin/flow.ts` (section of each step, bar fill, `showsSavesNote`), `src/checkin/flow.test.ts`, `src/checkin/CheckIn.tsx`, `src/index.css` (rem and colour variables only, D75), new `scripts/progress-wiring.test.ts`, CLAUDE.md.
   - Tests: the right section for each step, including after a Yes; fill depends on position only; a bleeding answer never moves the bar (D94); full only on the last screen; `BLEEDING_FIRST = false` puts Bleeding last; no bar on "Done for today"; note on the first screen only. Code-reading: no "of {steps.length}", row and bar `aria-hidden`, one "Section: …" line that is not a live region (D94), no numbers or ticks in the progress area, note above the question, D69 tests still pass.
@@ -174,10 +174,11 @@ D68 rules:
 4. Spreadsheet: item ids only (item01…) plus a section column. No item wording.
 5. Spreadsheet: real answers under every instrumentId, with an instrumentId column.
 6. Spreadsheet: no late flag for now; `first_saved_at` and `last_edited_at` are enough. The late flag belongs to the grid and report later (D10).
-7. Saving uses the phone's share sheet. Laptop browsers fall back to a download. Wording on the page: "Choose where to save it. On My iPhone keeps it on this phone. iCloud Drive or another app sends a copy off this phone, to your own account."
-8. Backup reminder: shown when real answers exist and there has never been a backup or the last one was 7 or more days ago. Wording: "Your answers are stored only on this phone. Back up to keep a safe copy." with a "Why?" link that opens a short explanation that iOS can clear data stored by web apps. It never blocks answering. Where it shows: D69. D106 (planned) changes when it shows on "Done for today".
+7. Saving uses the phone's share sheet. Laptop browsers fall back to a download. Wording on the page: "Choose where to save it. On My iPhone keeps it on this phone, so it's lost if the phone is lost. For a safer copy, use AirDrop to send it to your own computer. iCloud Drive or another app sends a copy to your own account." (D152; the same under the backup, the safety backup and the spreadsheet)
+8. Backup reminder: shown when real answers exist and it is due on that screen (D106, below). Wording: "Your answers are stored only on this phone. Back up to keep a safe copy." with a "Why?" link that opens: "Your answers can be lost if this app is deleted, if the phone is lost or broken, or if iOS clears its data. A backup saved off this phone covers all three." (D152). It never blocks answering. Where it shows: D69.
 9. Build order: backup and restore first, then a phone hand test, then the spreadsheet.
-- D69: the backup reminder shows in two places only: at the bottom of the first check-in screen (below Back and Next) and on "Done for today". Never on the other question screens, never at the top (`showsBackupReminder` in `src/checkin/flow.ts`).
+- D69: the backup reminder shows in two places only: at the bottom of the first check-in screen (below Back and Next) and on "Done for today". Never on the other question screens, never at the top (`reminderPlace` in `src/checkin/flow.ts`).
+- D106: when the reminder is due (`src/export/reminderDue.ts`). Never been a backup: due on both screens. First check-in screen: 7 or more days after the last one. "Done for today": from the third check-in day after it (Monday, then Thursday), and only if a real answer was added, changed or cleared since the backup FILE WAS MADE, not since Save was tapped. A backup dated in the future counts as due on both. It never depends on what the answers are. Only a backup that was really saved changes either time.
 - How it works: the backup is a JSON file named `daily-record-backup-YYYY-MM-DD.json` (`…-before-restore.json` for the safety backup), made on the device. Every file is checked in full before a restore, and messages never quote it. A restore is one all-or-nothing step and doesn't change the database version (D62). History entries get new ids but keep their order and times. A restore never changes the loaded question file or the D46 storage answer.
 - A backup counts only if the share sheet wasn't cancelled (checked on the phone, including Cancel inside Files).
 - No network code: the file is made in memory and handed to the share sheet, or downloaded from a local `blob:` link.
@@ -210,7 +211,7 @@ D117 is the later additions, already included in rules 6 to 9. D118, D119 and D1
 5. A new version never takes over by itself while the app is open. It applies after the app has been fully closed and reopened, or when someone taps "Update now". The only exceptions are rule 7 (a newer copy needs the database) and rule 9 (the remove worker).
 6. When a new version is waiting, show "A new version is ready. Your saved answers won't change." with an "Update now" button.
    - Only on today's first check-in screen and "Done for today", at the bottom, never blocking answers and never moving the answer buttons.
-   - If the backup reminder is due on that screen, show only the reminder. After D106, the message follows the reminder rule of the screen it is on.
+   - If the backup reminder is due on that screen, show only the reminder. The message follows the reminder rule of the screen it is on (D106), so it may show where the reminder is hidden because nothing has changed.
    - Whether to show it is decided when the screen opens. It never appears or disappears while someone is on the screen.
    - "Update now" ignores taps for 0.4 seconds after a screen opens (a named exception to D52, like D103).
    - "Update now" stops new saves, waits for any save in progress, lets the new version take over, then reloads once. Wording while it updates: D118.
@@ -274,9 +275,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - Also done in Stage 5: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent storage), D52 (double-tap guard), relative base path, commit author set to the GitHub noreply address in this repo's local git config only.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
-## Planned, not built (D8, D106, D110, D111, Home build)
-- D106: "Done for today" shows the backup reminder from the third day after the last backup, counted by date, and only if real answers have been added or changed since. If there has never been a backup, it shows as it does now. The first check-in screen stays at 7 days. The wording doesn't change. If the update message is due too, only the reminder shows (D105 rule 6).
-  - "Changed since" compares with the time the backup file was made, not the time Save was tapped. D152 (new "Why?" text and a change to D68 rule 7) is built with it; its wording comes then.
+## Planned, not built (D8, D110, D111, Home build)
 - Home build (D128, D129, D160, D162, D178; replaces D109), its own session: cream background, lavender accent, two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "your record is looked after", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses.
 - D110: deleting all data comes after the Home build, in its own session.
@@ -287,7 +286,7 @@ Every session still starts with the sync check. Decisions to expect at the next 
 Build order (D89, D181; this order wins over any other in this file): D147, D148, D106, the Home build, the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D147 (D180): three data-safety fixes: the app remembers the check-in day, a past day left open, and answers that look saved but aren't.
   - All three built 28 Dec; laptop hand test, push and phone check still to do.
-- D148: built 28 Dec; laptop hand test, push and phone check still to do.
+- D148 and D106 (with the D152 wording): built 28 Dec; laptop hand test, push and phone check still to do.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
 - D93: offline support is its own session, never combined with other work.
@@ -315,6 +314,7 @@ Build order (D89, D181; this order wins over any other in this file): D147, D148
   - Can still hang on "Loading…" or with no message: opening the database or reading the question file; the "Past days" list; the three "Getting … ready" lines on "Back up and export"; a stuck restore; a stuck load or unload of a question file.
   - The "Loading…" screen while the database opens has no "Get help now", against D88.
   - D151: a question file that can't be read must show a message, not the TEST items.
+- The D152 wording names AirDrop and On My iPhone, so it needs other wording for Android and Windows.
 - D149: a Content Security Policy in index.html. D154: check `navigator.storage.persisted()` on each opening.
 - Accepted for now (D151): switching apps across 03:00 moves an unfinished check-in to the new day; a screen left on overnight stays on yesterday; two open copies can undo each other.
 - Before any record passes a year: show the year in dates.

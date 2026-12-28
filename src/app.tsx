@@ -18,7 +18,7 @@ import { comeBack, type View } from './checkin/comingBack.ts'
 import { checkInDay, dayHeading } from './checkin/day.ts'
 import { PastDaysPage } from './checkin/PastDaysPage.tsx'
 import { createTapGuard } from './checkin/tapGuard.ts'
-import { addMadeUpPastDays, clockNote, readHandTestOptions, startPretendClock, withTrouble } from './devHandTest.ts'
+import { addMadeUpBackup, addMadeUpPastDays, clockNote, readHandTestOptions, startPretendClock, withTrouble } from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
 import { HelpPage } from './HelpPage.tsx'
@@ -125,6 +125,7 @@ export function App() {
       async (openedDb) => {
         opened = openedDb
         if (import.meta.env.DEV && HAND_TEST?.pastDays) await addMadeUpPastDays(openedDb, new Date())
+        if (import.meta.env.DEV && HAND_TEST) await addMadeUpBackup(openedDb, HAND_TEST, new Date())
         const db = import.meta.env.DEV && HAND_TEST ? withTrouble(openedDb, HAND_TEST) : openedDb
         const stored = await getStoredQuestionnaire(db).catch(() => null)
         const questionnaire = stored ? stored.questionnaire : placeholderQuestionnaire
@@ -354,8 +355,8 @@ export function App() {
             }}
             // key={view}: the check-in stays open underneath other screens, so the
             // reminder looks again on coming back (e.g. hidden after a backup).
-            backupReminder={<BackupReminder key={view} db={ready.db} onBackUp={() => setView('backup')} />}
-            updateMessage={<UpdateMessage key={view} giveWayToBackupReminder={ready.db} onUpdateNow={updateNow} />}
+            backupReminder={(place) => <BackupReminder key={view} db={ready.db} place={place} onBackUp={() => setView('backup')} />}
+            updateMessage={(place) => <UpdateMessage key={view} giveWayToBackupReminder={ready.db} place={place} onUpdateNow={updateNow} />}
           />
         </div>
       )}

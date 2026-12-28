@@ -13,14 +13,19 @@
 //   &clock=2200    a pretend clock that starts at 22:00 today, on each load.
 //   &away=3        each time you come back to this tab, the pretend clock has
 //                  moved on 3 hours (1 to 99).
+//   &backedup=3    a made-up question file, made-up answers and a made-up last
+//                  backup 3 check-in days ago (1 to 99), added once (D106).
 // The next three work normally for two saves after each load, then:
 //   &stuck         no save or read ever finishes.
 //   &failing       every save fails, but the day can still be read.
 //   &broken        every save and every read fails.
 
 import { EXPECTED_ITEMS } from './questions/loadQuestions.ts'
-import { DB_NAME, TEST_SCOPE, type RatingValue, type TrackerDatabase } from './storage/db.ts'
+import { placeholderQuestionnaire } from './questions/placeholderItems.ts'
+import type { Questionnaire } from './questions/types.ts'
+import { DB_NAME, TEST_SCOPE, type RatingValue, type Scope, type TrackerDatabase } from './storage/db.ts'
 import { answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating } from './storage/records.ts'
+import { recordBackupMade, storeQuestionnaire } from './storage/settings.ts'
 
 export interface HandTestOptions {
   dbName: string
@@ -30,6 +35,7 @@ export interface HandTestOptions {
   clock: string | null // "2200", or null for the real time
   awayHours: number // 0 = the clock doesn't jump
   trouble: 'stuck' | 'failing' | 'broken' | null
+  backedUpDaysAgo: number // 0 = no made-up backup
 }
 
 export function readHandTestOptions(search: string): HandTestOptions | null {
@@ -39,6 +45,7 @@ export function readHandTestOptions(search: string): HandTestOptions | null {
   if (!/^[a-z0-9]{1,10}$/i.test(id)) return null
   const clock = params.get('clock') ?? ''
   const away = params.get('away') ?? ''
+  const backedUp = params.get('backedup') ?? ''
   return {
     dbName: `${DB_NAME}-handtest-${id}`,
     newer: params.has('newer'),
@@ -47,6 +54,7 @@ export function readHandTestOptions(search: string): HandTestOptions | null {
     clock: /^([01]\d|2[0-3])[0-5]\d$/.test(clock) ? clock : null,
     awayHours: /^[1-9]\d?$/.test(away) ? Number(away) : 0,
     trouble: (['stuck', 'failing', 'broken'] as const).find((name) => params.has(name)) ?? null,
+    backedUpDaysAgo: /^[1-9]\d?$/.test(backedUp) ? Number(backedUp) : 0,
   }
 }
 
@@ -120,6 +128,32 @@ export async function addMadeUpPastDays(db: TrackerDatabase, now: Date): Promise
       await saveRating(db, TEST_SCOPE, date, item.id, 2 as RatingValue, at)
     }
   }
+}
+
+// The backup reminder never looks at TEST answers, so this loads a made-up
+// question file. Its answers count as "real", in the hand test database only.
+const madeUpFile = (): Questionnaire => ({
+  ...placeholderQuestionnaire,
+  instrumentId: 'handtest-made-up',
+  mode: 'licensed',
+  items: placeholderQuestionnaire.items.map((item, i) => ({ ...item, text: `Hand test question ${i + 1}` })),
+})
+
+export async function addMadeUpBackup(db: TrackerDatabase, { backedUpDaysAgo }: HandTestOptions, now: Date): Promise<void> {
+  if (backedUpDaysAgo === 0) return
+  if (!db.name.startsWith(`${DB_NAME}-handtest-`)) throw new Error('Only for a hand test database.')
+  if ((await db.count('settings')) > 0) return
+
+  // On the day of the backup: an answer at 20:00, the file made at 21:00 and saved at 21:05.
+  const today = now.getDate() - (now.getHours() < 3 ? 1 : 0)
+  const at = (hour: number, minute = 0) => new Date(now.getFullYear(), now.getMonth(), today - backedUpDaysAgo, hour, minute)
+  const date = [at(20).getFullYear(), at(20).getMonth() + 1, at(20).getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+  const file = madeUpFile()
+  const scope: Scope = { dataset: 'real', instrumentId: file.instrumentId }
+  await storeQuestionnaire(db, file, at(19))
+  await answerAnyBleeding(db, 'real', date, false, at(20))
+  await saveRating(db, scope, date, 'item01', 2, at(20))
+  await recordBackupMade(db, at(21).toISOString(), at(21, 5))
 }
 
 const GOOD_SAVES = 2

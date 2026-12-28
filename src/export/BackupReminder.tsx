@@ -1,39 +1,36 @@
 // The reminder to back up (R1). D69: shown in two places only, at the bottom
 // of the first check-in screen and on "Done for today" (the check-in decides
-// where, see showsBackupReminder in src/checkin/flow.ts). Never at the top,
+// where, see reminderPlace in src/checkin/flow.ts). Never at the top,
 // never on the other question screens, and it never blocks answering.
 //
-// Shown only when there are real answers and there has never been a backup,
-// or the last one was 7 or more days ago. Test answers don't count.
+// Whether it is due on that screen: see reminderDue.ts (D106).
 
 import { useEffect, useState } from 'preact/hooks'
-import { shouldPromptBackup } from './backup.ts'
-import { countRealRecords, hasRealAnswers } from './restore.ts'
+import type { ReminderPlace } from '../checkin/flow.ts'
 import type { TrackerDatabase } from '../storage/db.ts'
-import { getLastBackupAt } from '../storage/settings.ts'
+import { isBackupReminderDue } from './reminderDue.ts'
 
 interface Props {
   db: TrackerDatabase
+  place: ReminderPlace
   onBackUp: () => void
 }
 
 // It looks again every time it appears, so it shows on "Done for today" even
 // when the first real answers were only just saved.
-export function BackupReminder({ db, onBackUp }: Props) {
+export function BackupReminder({ db, place, onBackUp }: Props) {
   const [due, setDue] = useState(false)
   const [showWhy, setShowWhy] = useState(false)
 
   useEffect(() => {
     let current = true
-    Promise.all([countRealRecords(db), getLastBackupAt(db)])
-      .then(([counts, lastAt]) => {
-        if (current) setDue(shouldPromptBackup(hasRealAnswers(counts), lastAt))
-      })
+    isBackupReminderDue(db, place)
+      .then((isDue) => current && setDue(isDue))
       .catch(() => {}) // the database may be closing (D42); the reminder just stays hidden
     return () => {
       current = false
     }
-  }, [db])
+  }, [db, place])
 
   if (!due) return null
 
@@ -48,8 +45,8 @@ export function BackupReminder({ db, onBackUp }: Props) {
       </p>
       {showWhy && (
         <p class="note">
-          iOS can clear data that web apps keep on the phone, for example when the phone needs space.
-          If that happens, your answers can't be brought back unless you have a backup.
+          Your answers can be lost if this app is deleted, if the phone is lost or broken, or if iOS clears its data.
+          A backup saved off this phone covers all three.
         </p>
       )}
     </div>

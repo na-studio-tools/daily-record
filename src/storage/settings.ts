@@ -103,18 +103,27 @@ export async function getPersistenceRecord(db: TrackerDatabase): Promise<Persist
 
 // ----- Last backup (R1) -----
 // When a backup file was last handed to the phone's share sheet (and not
-// cancelled), or downloaded on a laptop. Kept on this phone only: it is never
-// put in a backup and never restored.
+// cancelled), or downloaded on a laptop, and when that file was made (D106).
+// The file is made ready when "Back up and export" opens, so answers given
+// between the two times are not in it. Kept on this phone only: never put in a
+// backup and never restored.
 
 const LAST_BACKUP_KEY = 'lastBackup'
 
-export async function recordBackupMade(db: TrackerDatabase, now: Date = new Date()): Promise<void> {
-  await db.put('settings', { key: LAST_BACKUP_KEY, value: { at: now.toISOString() } })
+export interface LastBackup {
+  savedAt: string
+  fileMadeAt: string
 }
 
-// The time of the last backup, or null if there has never been one.
-export async function getLastBackupAt(db: TrackerDatabase): Promise<string | null> {
+export async function recordBackupMade(db: TrackerDatabase, fileMadeAt: string, now: Date = new Date()): Promise<void> {
+  await db.put('settings', { key: LAST_BACKUP_KEY, value: { at: now.toISOString(), fileMadeAt } })
+}
+
+// The last backup, or null if there has never been one. Before D106 only the
+// time of saving was kept, so then that stands in for the other one.
+export async function getLastBackup(db: TrackerDatabase): Promise<LastBackup | null> {
   const record = await db.get('settings', LAST_BACKUP_KEY)
-  const at = (record?.value as { at?: unknown } | undefined)?.at
-  return typeof at === 'string' ? at : null
+  const { at, fileMadeAt } = (record?.value ?? {}) as { at?: unknown; fileMadeAt?: unknown }
+  if (typeof at !== 'string') return null
+  return { savedAt: at, fileMadeAt: typeof fileMadeAt === 'string' ? fileMadeAt : at }
 }
