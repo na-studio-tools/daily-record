@@ -22,7 +22,7 @@ import { dayHeading, dayLabel } from './day.ts'
 import { loadDayAnswers } from './loadDay.ts'
 import { createOpenDay, type OpenDay } from './openDay.ts'
 import { dayStatus } from './pastDays.ts'
-import { BottomBar, DayTab, PastBar, SectionPanel } from './QuestionFrame.tsx'
+import { BottomBar, DayTab, PastBar, QuestionSheet, SectionPanel } from './QuestionFrame.tsx'
 import { createSaveState, takeStored } from './saveState.ts'
 import { createRepeatTapRule, createTapGuard } from './tapGuard.ts'
 
@@ -325,11 +325,11 @@ export function CheckIn({
               <button type="button" onClick={openList}>All questions</button>
             </nav>
           </div>
-          <div class="sheet lined">
+          <div class="sheet done-sheet">
             {done.emptyHeading && (
               <>
                 <h3>{done.emptyHeading}</h3>
-                <p>Tap one to go back to it, or leave it empty.</p>
+                <p class="empty-hint">Tap one to go back to it, or leave it empty.</p>
                 {questionButtons(done.empty)}
               </>
             )}
@@ -389,12 +389,16 @@ export function CheckIn({
     <section class="screen">
       {dayTop}
       <SectionPanel bars={sectionBars(questionnaire, currentKey) ?? []} />
-      <div class="sheet lined">
-        {showsSavesNote(steps, currentKey) && <p class="saves-note">{openingNote}</p>}
-        <p class={statusLine === 'saved' ? 'answer-state answer-saved' : 'answer-state'}>
-          {statusLine === 'not-answered' && 'Not answered yet'}
-          {statusLine === 'saved' && '✓ Saved'}
-        </p>
+      <QuestionSheet screenKey={currentKey} isShown={onScreen} answers={choices.length}>
+        <div class="above-question">
+          {showsSavesNote(steps, currentKey) && <p class="saves-note"><span class="words">{openingNote}</span></p>}
+          <p class={statusLine === 'saved' ? 'answer-state answer-saved' : 'answer-state'}>
+            <span class="words">
+              {statusLine === 'not-answered' && 'Not answered yet'}
+              {statusLine === 'saved' && '✓ Saved'}
+            </span>
+          </p>
+        </div>
         <h2 class="question">{question}</h2>
         {dayNote && <p class="day-note">{dayNote}</p>}
         <div class="choices">
@@ -426,7 +430,7 @@ export function CheckIn({
         {pastDaysLink}
         {update}
         {reminder}
-      </div>
+      </QuestionSheet>
     </section>
   )
 }

@@ -1,5 +1,6 @@
 // The frame around a question: the tab with the day, the panel with the three
-// section bars, and the bar of buttons at the bottom. How it looks can be
+// section bars, the spacing around the question, and the bar of buttons at the
+// bottom. How it looks can be
 // changed here and in the "Question frame" part of index.css, without touching
 // what the check-in does (CheckIn.tsx).
 
@@ -7,6 +8,7 @@ import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
 import { EARLIER_NOT_SAVED, EARLIER_NOT_SAVED_NAME, NOT_SAVED, type SectionBar } from './flow.ts'
 import type { FailedLine } from './saveState.ts'
+import { closeUp } from './spacing.ts'
 
 // Today: a tab joined to the panel below it.
 export function DayTab({ label, day }: { label: string; day: string }) {
@@ -44,6 +46,45 @@ export function SectionPanel({ bars }: { bars: SectionBar[] }) {
       <p class="visually-hidden">Section: {bars.find((bar) => bar.isCurrent)?.name}</p>
     </div>
   )
+}
+
+// D188: everything below the panel, with room around the question. If six answers
+// don't fit above the bottom bar, that room closes up by just what is missing.
+// Worked out when a question opens, on coming back from another screen, and when
+// the window changes size, always before the screen is drawn. Never after a tap
+// or a save, so the answers can't move under a finger.
+export function QuestionSheet({ screenKey, isShown, answers, children }: {
+  screenKey: string
+  isShown: boolean // false while help or another screen covers the check-in
+  answers: number // how many answer buttons: six, or two
+  children: ComponentChildren
+}) {
+  const sheet = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const fit = () => fitAnswers(sheet.current!, answers === 6)
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [screenKey, isShown, answers])
+  return <div ref={sheet} class={answers === 6 ? 'sheet six-answers' : 'sheet two-answers'}>{children}</div>
+}
+
+function fitAnswers(sheet: HTMLElement, isSix: boolean) {
+  const set = (above: number, below: number) => {
+    sheet.style.setProperty('--closed-above', `${above / 18}rem`)
+    sheet.style.setProperty('--closed-below', `${below / 18}rem`)
+  }
+  set(0, 0) // measure with the full spacing
+  const answers = sheet.querySelector('.choices')
+  const buttons = sheet.querySelector('.bottom-buttons')
+  if (!isSix || !answers || !buttons || sheet.offsetHeight === 0) return
+  // The bar is measured from its buttons, so a "not saved" line isn't counted.
+  const bar = getComputedStyle(buttons.parentElement!)
+  const barStart = buttons.getBoundingClientRect().top - parseFloat(bar.paddingTop) - parseFloat(bar.borderTopWidth)
+  const answersEnd = answers.getBoundingClientRect().bottom + window.scrollY
+  const pixel = parseFloat(getComputedStyle(document.documentElement).fontSize) / 18
+  const { above, below } = closeUp(answersEnd / pixel, barStart / pixel)
+  set(above, below)
 }
 
 // Fixed to the bottom of the screen. failed: a save failed, on this question or on

@@ -21,6 +21,7 @@
   --font-title: Georgia, serif;
   --font-greeting: cursive;
   --row: 1.7778rem; /* 32px: the space between the ruled lines */
+  --ruled: linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) calc(100% - 1px));
   font: 18px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -43,14 +44,15 @@ main {
   padding: 0.5rem 1rem calc(var(--bar-room, 0px) + 1.5rem);
 }
 
-/* Ruled lines, on the question and "Done" screens only. They run on to the end
-   of the page, behind everything, and are cut off there. "clip" (unlike
-   "hidden") doesn't stop the pinned bars from sticking. A browser without it
-   shows plain cream. */
+/* Ruled lines, on the question and "Done" screens only. They start so that the
+   question, or the heading on "Done", sits on them, and run on to the end of the
+   page, behind everything, where they are cut off. "clip" (unlike "hidden")
+   doesn't stop the pinned bars from sticking. A browser without it shows plain
+   cream. */
 @supports (overflow: clip) {
   main { position: relative; isolation: isolate; overflow: clip; }
-  .lined { position: relative; }
-  .lined::before {
+  .question, .done-sheet { position: relative; }
+  .question::before, .done-sheet::before {
     content: '';
     position: absolute;
     z-index: -1;
@@ -58,8 +60,11 @@ main {
     left: -1rem;
     right: -1rem;
     height: 400rem;
-    background: linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) calc(100% - 1px)) 0 0 / 100% var(--row);
+    background: var(--ruled) 0 0 / 100% var(--row);
   }
+  .done-sheet::before { background-position: 0 1.1111rem; }
+  /* Between the panel and the question: the same lines, counted from the question up. */
+  .above-question { background: var(--ruled) 0 100% / 100% var(--row); }
 }
 
 h2, h3 { font-family: var(--font-title); font-weight: 600; }
@@ -210,7 +215,8 @@ a { color: var(--accent); font-weight: 700; }
   right: 0;
   max-width: 32rem;
   margin: 0 auto;
-  padding: 0.45rem 1rem calc(0.45rem + env(safe-area-inset-bottom));
+  /* 12px above the buttons, and 30px or the home indicator's space below them. */
+  padding: 0.6667rem 1rem max(1.6667rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--edge);
   background: var(--bg);
 }
@@ -223,7 +229,7 @@ a { color: var(--accent); font-weight: 700; }
 .bottom-buttons .main-button { margin-left: auto; }
 .bottom-buttons .bottom-middle { border-color: transparent; background: var(--panel); }
 .not-saved {
-  margin: 0 0 0.45rem;
+  margin: -0.3333rem 0 0.3333rem; /* close to its neighbours, so it hides less of the last answer */
   padding: 0.3rem 0.4rem;
   border: 2px solid var(--warn-border);
   border-radius: 1.2rem;
@@ -236,15 +242,30 @@ a { color: var(--accent); font-weight: 700; }
 /* The same line about another question: a button, 44px high or more. */
 .not-saved-earlier { width: 100%; min-height: 2.5rem; text-decoration: underline; }
 
-/* ----- The question itself, on the ruled lines ----- */
-.sheet { margin-top: 0.35rem; }
-.saves-note { margin: 0; font-size: 0.95rem; line-height: var(--row); }
-/* Keeps its height when empty, so the answers don't jump when one is tapped. */
-.answer-state { height: var(--row); margin: 0; color: var(--muted); font-size: 0.9rem; line-height: var(--row); }
+/* ----- The question and the space around it, on the ruled lines (D188) -----
+   --closed-above and --closed-below: how much is closed up when six answers
+   don't fit (see QuestionFrame.tsx). */
+.above-question { margin: 0 -1rem; padding: 0 1rem; }
+.words { padding: 0.1rem 0.3rem; margin-left: -0.3rem; background: var(--bg); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.words:empty { display: none; }
+.saves-note { margin: 0; padding-top: 0.7778rem; font-size: 0.95rem; line-height: 1.3333rem; }
+/* From the panel to the question: 67px, with the words in the middle. It keeps its
+   height when empty, so the answers don't move. */
+.answer-state {
+  display: flex;
+  align-items: center;
+  height: calc(3.7222rem - var(--closed-above, 0rem));
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
 .answer-saved { color: var(--good-text); font-weight: 600; }
 .question { margin: 0; font-size: 1.2778rem; line-height: var(--row); } /* 23px */
+.two-answers .question { font-size: 1.4444rem; } /* 26px */
 
-.choices { display: flex; flex-direction: column; gap: 0.3889rem; margin-top: 0.5rem; } /* 7px apart */
+.choices { display: flex; flex-direction: column; gap: 0.3889rem; margin-top: calc(0.8889rem - var(--closed-below, 0rem)); } /* 7px apart, 16px below the question */
+.two-answers .choices { gap: 0.5556rem; margin-top: 1.2222rem; } /* 10px and 22px */
 
 .choice {
   display: flex;
@@ -256,6 +277,8 @@ a { color: var(--accent); font-weight: 700; }
   text-align: left;
 }
 
+.two-answers .choice { min-height: 3.7778rem; border-radius: 1.8889rem; } /* 68px */
+
 .choice-label { font-size: 1.25rem; font-weight: 700; min-width: 1.5rem; }
 .choice-detail { color: var(--muted); }
 
@@ -265,7 +288,9 @@ a { color: var(--accent); font-weight: 700; }
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 .choice[aria-pressed='true'] .choice-detail { color: var(--text); }
-.choice[aria-pressed='true']::after { content: '✓ chosen'; flex-shrink: 0; margin-left: auto; font-size: 0.9rem; color: var(--accent); }
+/* Its room is always kept, so a long label can't wrap, and move the answers, when it is chosen. */
+.choice::after { content: '✓ chosen'; visibility: hidden; flex-shrink: 0; margin-left: auto; font-size: 0.9rem; color: var(--accent); }
+.choice[aria-pressed='true']::after { visibility: visible; }
 
 .note { color: var(--muted); font-size: 0.95rem; margin-top: 1rem; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 1rem 0 0; }
@@ -285,7 +310,7 @@ a { color: var(--accent); font-weight: 700; }
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  margin: 0.5rem 0;
+  margin: 0;
   font-family: var(--font-greeting);
   font-size: 2.1rem; /* about 38px: "That's it for this day" fits on one line */
   font-weight: 400;
@@ -300,10 +325,16 @@ a { color: var(--accent); font-weight: 700; }
 .book-pencil { fill: var(--card); }
 
 /* "Done" */
-.done-panel { text-align: center; }
-.done-panel p { margin: 0.5rem 0 0; }
+.panel.done-panel { padding: 0.8889rem 1.1111rem 1.2222rem; text-align: center; } /* 16, 20, 22px */
+.done-panel p { margin: 0.4444rem 0 0; } /* 8px */
+.done-panel .question-list { margin-top: 0.5556rem; }
+.done-panel .nav { margin-top: 1rem; padding-bottom: 0; } /* 18px */
 .done-panel .nav button { padding: 0.6rem 0.4rem; }
-.done-panel .message { margin: 0.75rem 0; }
+.done-panel .question-list, .done-sheet .question-list { gap: 0.5556rem; } /* 10px */
+.done-sheet { padding-top: 1.1111rem; } /* 20px */
+.done-sheet h3 { margin: 0; font-size: 1.1111rem; line-height: var(--row); } /* 20px on a 32px line */
+.done-sheet .past-days-link:first-child { margin-top: 0; }
+.empty-hint { margin: 0 0 0.6667rem; line-height: var(--row); } /* 12px below */
 
 .link-button {
   min-height: 2.75rem;
@@ -334,9 +365,10 @@ h3 { font-size: 1.1rem; margin: 1.5rem 0 0.25rem; }
 .dev-note { font-size: 0.85rem; padding: 0.3rem 0.6rem; border: 1px dashed var(--border); color: var(--muted); border-radius: 0.3rem; }
 
 /* Back up and restore (R1), and "A new version is ready" (D105) */
-.backup-reminder, .update-message { margin-top: 1.5rem; padding: 0.75rem 1rem; border: 1px solid var(--edge); border-radius: 1.2rem; background: var(--card); }
+.backup-reminder, .update-message { margin-top: 0.8889rem; padding: 1rem; border: 1px solid var(--edge); border-radius: 1.2rem; background: var(--card); }
 .backup-reminder { border-color: transparent; background: var(--good); }
-.backup-reminder p, .update-message p { margin: 0.3rem 0; }
+.backup-reminder p, .update-message p { margin: 0.6rem 0 0; }
+.backup-reminder p:first-child, .update-message p:first-child { margin-top: 0; }
 .backup-reminder-actions { display: flex; align-items: center; gap: 1rem; }
 .backup-reminder-actions .wide { flex: 1; margin-top: 0; }
 .restore-step { margin-top: 0.75rem; }

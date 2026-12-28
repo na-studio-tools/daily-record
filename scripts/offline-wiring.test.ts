@@ -22,7 +22,7 @@ describe('the update message (D105 rule 6, D118)', () => {
   it('on the check-in, shows only where the backup reminder may, just above it at the bottom', () => {
     expect(checkIn).toContain('const update = place && updateMessage?.(place)')
     expect(checkIn).not.toMatch(/\{updateMessage\}/)
-    expect(checkIn.match(/\{update\}\s*\n\s*\{reminder\}\s*\n\s*<\/div>\s*\n\s*<\/section>/g)).toHaveLength(2)
+    expect(checkIn.match(/\{update\}\s*\n\s*\{reminder\}\s*\n\s*<\/(?:div|QuestionSheet)>\s*\n\s*<\/section>/g)).toHaveLength(2)
     expect(checkIn.match(/\{update\}/g)).toHaveLength(2)
   })
 

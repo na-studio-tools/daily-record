@@ -18,7 +18,7 @@ const css = read('../src/index.css')
 // The question screen: the last thing CheckIn draws.
 const screen = checkIn.slice(checkIn.lastIndexOf('return (\n    <section class="screen">'))
 // The panel, and the part of it that screen readers skip.
-const panel = frame.slice(frame.indexOf('export function SectionPanel'), frame.indexOf('// Fixed to the bottom of the screen.'))
+const panel = frame.slice(frame.indexOf('export function SectionPanel'), frame.indexOf('// D188: everything below the panel'))
 const hiddenPart = panel.slice(panel.indexOf('<div class="sections"'), panel.indexOf('<p class="visually-hidden">'))
 
 describe('progress on the question screen (D63, D94, D186)', () => {
@@ -62,7 +62,7 @@ describe('progress on the question screen (D63, D94, D186)', () => {
 
   it('the note is drawn once, through its rule, first below the panel', () => {
     expect(checkIn.match(/\{openingNote\}/g)).toHaveLength(1)
-    expect(screen).toMatch(/^return \(\n\s*<section class="screen">\n\s*\{dayTop\}\n\s*<SectionPanel [^\n]*\n\s*<div class="sheet lined">\n\s*\{showsSavesNote\(steps, currentKey\) && /)
+    expect(screen).toMatch(/^return \(\n\s*<section class="screen">\n\s*\{dayTop\}\n\s*<SectionPanel [^\n]*\n\s*<QuestionSheet [^\n]*\n\s*<div class="above-question">\n\s*\{showsSavesNote\(steps, currentKey\) && /)
   })
 
   it('the current section is bold, not colour alone', () => {
@@ -79,7 +79,31 @@ describe('the line above the question (D186)', () => {
   })
 
   it('has a fixed height, so the answers never move', () => {
-    expect(css).toMatch(/\n\.answer-state \{ height: var\(--row\); margin: 0;/)
+    const rule = css.match(/\n\.answer-state \{([^}]*)\}/)![1]
+    expect(rule).toMatch(/[^-]height: calc\(3\.7222rem - var\(--closed-above, 0rem\)\);\s*margin: 0;/) // 67px, less what is closed up
+  })
+})
+
+describe('the spacing around the question (D188)', () => {
+  const sheet = frame.slice(frame.indexOf('export function QuestionSheet'), frame.indexOf('// Fixed to the bottom of the screen.'))
+
+  it('is worked out when a question opens, on coming back to it and when the window changes size, never after a tap or a save', () => {
+    expect(sheet).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]*\}, \[screenKey, isShown, answers\]\)/) // before the screen is drawn
+    expect(sheet).toContain("window.addEventListener('resize', fit)")
+    expect(sheet).not.toMatch(/ResizeObserver|failed|heard/)
+    expect(checkIn).toContain('<QuestionSheet screenKey={currentKey} isShown={onScreen} answers={choices.length}>')
+    expect(checkIn).not.toMatch(/closeUp|--closed/)
+  })
+
+  it('uses the tested sum, for six answers only, and does not count a "not saved" line', () => {
+    expect(sheet.match(/closeUp\(/g)).toHaveLength(1)
+    expect(sheet).toMatch(/if \(!isSix \|\|/)
+    expect(sheet).toContain("sheet.querySelector('.bottom-buttons')")
+  })
+
+  it('a long answer label has the same room before and after it is chosen, so nothing moves', () => {
+    expect(css).toMatch(/\n\.choice::after \{ content: '✓ chosen'; visibility: hidden; flex-shrink: 0;/)
+    expect(css).toContain(".choice[aria-pressed='true']::after { visibility: visible; }")
   })
 })
 
@@ -139,7 +163,7 @@ describe('the bottom bar (D186, D187)', () => {
 })
 
 it('new styles use relative text sizes and colour variables only (D75)', () => {
-  const names = ['saves-note', 'panel', 'sections', 'section', 'section-bar', 'section-fill', 'section-name', 'section-current',
+  const names = ['saves-note', 'above-question', 'words', 'panel', 'sections', 'section', 'section-bar', 'section-fill', 'section-name', 'section-current',
     'answer-state', 'answer-saved', 'question', 'bottom-bar', 'bottom-buttons', 'bottom-side', 'not-saved', 'not-saved-earlier', 'greeting', 'greeting-large']
   for (const name of names) {
     const body = css.match(new RegExp(`\\n\\.${name} \\{([^}]*)\\}`))?.[1]

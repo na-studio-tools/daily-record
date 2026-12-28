@@ -24,7 +24,8 @@ describe('colours', () => {
 
   it('every name that is used exists', () => {
     const names = new Set([...(theme + css).matchAll(/(--[\w-]+):/g)].map((m) => m[1]))
-    names.add(read('checkin/QuestionFrame.tsx').match(/setProperty\('(--[\w-]+)'/)![1]) // the bar's measured height
+    // Measured on the screen: the bar's height, and how far the spacing is closed up.
+    for (const [, name] of read('checkin/QuestionFrame.tsx').matchAll(/setProperty\('(--[\w-]+)'/g)) names.add(name)
     const used = [theme, css, ...screens.map(read)].flatMap((text) => [...text.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))
     expect(used.filter((name) => !names.has(name))).toEqual([])
   })

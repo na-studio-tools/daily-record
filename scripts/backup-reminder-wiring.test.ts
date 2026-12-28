@@ -26,7 +26,7 @@ describe('backup reminder placement (D69)', () => {
   })
 
   it('it is drawn twice (the question screen and "Done"), each time last on the screen', () => {
-    const uses = [...checkIn.matchAll(/\{reminder\}\s*\n\s*<\/div>\s*\n\s*<\/section>/g)]
+    const uses = [...checkIn.matchAll(/\{reminder\}\s*\n\s*<\/(?:div|QuestionSheet)>\s*\n\s*<\/section>/g)]
     expect(uses).toHaveLength(2)
     expect(checkIn.match(/\{reminder\}/g)).toHaveLength(2)
   })
