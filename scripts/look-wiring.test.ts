@@ -1,0 +1,64 @@
+// D186: the colours, the fonts and the ruled lines. There is no screen-testing
+// set-up (it would need a new package), so this checks the code itself.
+
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const src = fileURLToPath(new URL('../src', import.meta.url))
+const read = (path: string) => readFileSync(join(src, path), 'utf8')
+const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '')
+const css = withoutComments(read('index.css'))
+const theme = withoutComments(read('theme.css'))
+const app = read('app.tsx')
+const screens = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.tsx'))
+
+describe('colours', () => {
+  it('are written once, by name, in theme.css', () => {
+    const colour = /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i
+    expect(theme).toMatch(colour)
+    expect(css).not.toMatch(colour)
+    for (const path of screens) expect(read(path), path).not.toMatch(colour)
+  })
+
+  it('every name that is used exists', () => {
+    const names = new Set([...(theme + css).matchAll(/(--[\w-]+):/g)].map((m) => m[1]))
+    const used = [theme, css, ...screens.map(read)].flatMap((text) => [...text.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))
+    expect(used.filter((name) => !names.has(name))).toEqual([])
+  })
+
+  it('one switch changes the pair for a past day, and nothing else is pale blue', () => {
+    expect(theme).toMatch(/\.past-day \{\s*--panel: var\(--past-panel\);\s*--accent: var\(--past-accent\);\s*\}/)
+    expect(app.match(/past-day'/g)).toHaveLength(1)
+    expect(app).toContain("<main class={onCheckIn && pastDay !== null ? 'past-day' : undefined}>")
+    expect(css + screens.map(read).join('')).not.toMatch(/--(past|today)-/)
+  })
+
+  it('something going wrong always has a border, not colour alone', () => {
+    for (const block of css.split('}').filter((rule) => rule.includes('background: var(--warn-bg)'))) {
+      expect(block).toMatch(/border(-color)?: [^;]*var\(--warn-border\)/)
+    }
+  })
+})
+
+describe('fonts', () => {
+  it('come from the app itself, and are used only when they were ready in time', () => {
+    const urls = [...css.matchAll(/url\('([^']*)'\)/g)].map((m) => m[1])
+    expect(urls).toEqual(['./fonts/literata-latin-600-normal.woff2', './fonts/nanum-pen-script-latin-400-normal.woff2'])
+    expect(css.match(/'Literata'/g)).toHaveLength(2) // the font itself, and under its mark
+    expect(css).toContain(".has-literata { --font-title: 'Literata', Georgia, serif; }")
+    expect(css).toContain(".has-nanum-pen { --font-greeting: 'Nanum Pen Script', cursive; }")
+  })
+
+  it('are chosen before the first screen shows', () => {
+    expect(app).toMatch(/const fontsChosen = chooseFonts\([\s\S]*await fontsChosen\n[\s\S]*kind: 'ready', db, questionnaire/)
+  })
+})
+
+describe('"Get help now"', () => {
+  it('is plain: the device\'s own font, no lines, no greeting, no drawing', () => {
+    expect(css).toContain('.help h2 { font-family: inherit; font-weight: 700; }')
+    expect(read('HelpPage.tsx')).not.toMatch(/lined|sheet|greeting|svg/i)
+  })
+})

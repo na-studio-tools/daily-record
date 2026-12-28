@@ -241,7 +241,7 @@ export function CheckIn({
     const empty = emptySteps(steps, answers)
     return (
       <ReadAgain key={String(onScreen)} openDay={openDay} onRead={setAnswers}>
-        <section class="screen">
+        <section class="screen lined">
           {pastBar}
           <h2>{wording.doneHeading}</h2>
           {empty.length === 0 ? (
@@ -325,7 +325,7 @@ export function CheckIn({
   const fill = barFill(questionnaire, currentKey) ?? 0
 
   return (
-    <section class="screen">
+    <section class="screen lined">
       {pastBar}
       {showsSavesNote(steps, currentKey) && <p class="saves-note">{openingNote}</p>}
       <div class="progress" aria-hidden="true">
@@ -362,7 +362,7 @@ export function CheckIn({
         {statusLine}
         <nav class="nav">
           <button type="button" onClick={back} disabled={index === 0}>Back</button>
-          <button type="button" onClick={next}>Next</button>
+          <button type="button" class="main-button" onClick={next}>Next</button>
         </nav>
       </div>
       {pastDaysLink}

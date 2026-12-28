@@ -113,8 +113,8 @@ export function offersReload(kind: StatusKind): boolean {
   return kind === 'newer-version' || kind === 'lost'
 }
 
-// D119: the calm blue box, for "Updating…" while all is well. Every other
-// status message is in the yellow box.
+// D119, D186: the calm green box, for "Updating…" while all is well. Every other
+// status message is in the amber box.
 export function isCalmMessage(kind: StatusKind, outcome: GiveWayOutcome | null): boolean {
   return kind === 'update-now' && outcome !== 'check'
 }

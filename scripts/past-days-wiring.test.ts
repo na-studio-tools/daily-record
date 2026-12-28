@@ -107,7 +107,7 @@ describe('the pinned bars (D96, D103)', () => {
   it('the bar sticks to the top with a solid background', () => {
     const bar = css.match(/\n\.past-bar \{([^}]*)\}/)?.[1]
     expect(bar).toMatch(/position: sticky;\s*top: 0;/)
-    expect(bar).toMatch(/background: var\(--bg\)/)
+    expect(bar).toMatch(/background: var\(--panel\)/) // pale blue, solid (D186)
   })
 
   it('new styles use relative text sizes and colour variables only (D75)', () => {

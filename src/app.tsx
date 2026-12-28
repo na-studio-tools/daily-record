@@ -21,6 +21,7 @@ import { createTapGuard } from './checkin/tapGuard.ts'
 import { addMadeUpBackup, addMadeUpPastDays, clockNote, readHandTestOptions, startPretendClock, withTrouble } from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
+import { chooseFonts } from './fonts.ts'
 import { HelpPage } from './HelpPage.tsx'
 import { ThisApp } from './offline/ThisApp.tsx'
 import { UpdateMessage } from './offline/UpdateMessage.tsx'
@@ -104,6 +105,8 @@ export function App() {
     // D118: is a new version already waiting? Asked while the database opens,
     // and never waited for longer than a moment.
     const lookedEarly = offline.lookEarly()
+    // The fonts load meanwhile, and are fixed before the first screen shows.
+    const fontsChosen = chooseFonts(document.fonts, document.documentElement.classList)
 
     openTrackerDB(HAND_TEST?.dbName ?? DB_NAME, {
       version: HAND_TEST?.newer ? DB_VERSION + 1 : DB_VERSION,
@@ -130,6 +133,7 @@ export function App() {
         const stored = await getStoredQuestionnaire(db).catch(() => null)
         const questionnaire = stored ? stored.questionnaire : placeholderQuestionnaire
         await lookedEarly
+        await fontsChosen
         // Only if nothing else (such as giving way) happened in the meantime.
         setStatus((s) => (s.kind === 'opening' || s.kind === 'blocked' ? { kind: 'ready', db, questionnaire } : s))
       },
@@ -232,7 +236,7 @@ export function App() {
   }
 
   return (
-    <main>
+    <main class={onCheckIn && pastDay !== null ? 'past-day' : undefined}>
       {HAND_TEST && (
         <p class="dev-note">
           HAND TEST (dev only): made-up database "{HAND_TEST.dbName}"
@@ -281,7 +285,7 @@ export function App() {
         <div class={`message ${isCalmMessage(status.kind, outcome) ? 'message-ok' : 'message-problem'} status-screen`} role="status" aria-live="polite">
           <p>{statusMessage(status.kind, outcome)}</p>
           {offersReload(status.kind) && (
-            <button type="button" class="wide" onClick={() => reload(status.kind as StatusKind)}>
+            <button type="button" class="wide main-button" onClick={() => reload(status.kind as StatusKind)}>
               Reload
             </button>
           )}

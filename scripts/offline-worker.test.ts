@@ -328,7 +328,7 @@ describe('when saved files are missing (D118)', () => {
     }
   })
 
-  it('a missing favicon alone changes nothing: the app opens as usual', async () => {
+  it('a missing file that is not needed (the icon, a font) changes nothing: the app opens as usual', async () => {
     const worker = await installed('v1')
     lose('favicon.svg')
     expect(await worker.open()).toMatchObject({ body: 'page v1' })

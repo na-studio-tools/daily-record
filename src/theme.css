@@ -1,0 +1,49 @@
+/* Every colour in the app, by name. This is the only file with colours in it:
+   index.css and the screens use the names.
+
+   Each colour has one meaning, and none of them ever judges a rating:
+   lavender = today, pale blue = a past day (and nothing else), green = your
+   record is looked after, amber with a border = something went wrong. */
+
+:root {
+  /* The page */
+  --bg: #fbf5e9;
+  --line: #ebdfca; /* the ruled lines on the question and "Done" screens */
+  --card: #fffdf7; /* cards, and buttons that aren't chosen */
+  --edge: #dccdb3; /* the edges of cards and pinned bars */
+  --text: #1d1b20;
+  --muted: #5a5660;
+  --border: #8a8393; /* button outlines */
+
+  /* Today, and a past day: the panel and chosen answer, and the accent */
+  --today-panel: #e6dff2;
+  --today-accent: #5d4a8c;
+  --past-panel: #dbe8f6;
+  --past-accent: #3f5f86;
+  --panel: var(--today-panel);
+  --accent: var(--today-accent);
+
+  /* The record is looked after: saved, loaded, updating, backed up */
+  --good: #dce9dd;
+  --good-text: #2f5f4f;
+
+  /* Something went wrong. Always with its border, so it isn't colour alone. */
+  --warn-bg: #fbdf9b;
+  --warn-text: #1d1b20;
+  --warn-border: #8a6100;
+
+  /* The main button. Each screen has at most one. */
+  --main-bg: #1d1b20;
+  --main-text: #ffffff;
+
+  /* The small book on "All done" */
+  --book-cover: #b9a6dc;
+  --book-label: #ffffff;
+  --book-ribbon: #a9c9b2;
+}
+
+/* The one switch for a past day (its question, list and "Done" screens). */
+.past-day {
+  --panel: var(--past-panel);
+  --accent: var(--past-accent);
+}

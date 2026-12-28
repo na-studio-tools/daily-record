@@ -21,7 +21,9 @@ const SOURCES: Record<WhichWorker, URL> = {
   normal: new URL('../src/offline/sw.js', import.meta.url),
   remove: new URL('../src/offline/remove-sw.js', import.meta.url),
 }
-const NOT_NEEDED_TO_OPEN = ['favicon.svg']
+// Saved with the rest, but the app opens without them: the icon, the fonts (it
+// falls back to the device's own, D186) and their licences.
+const notNeededToOpen = (path: string) => path === 'favicon.svg' || path.endsWith('.woff2') || path.startsWith('licences/')
 const VERSION_TAG = /\s*<meta name="app-version" content="[^"]*" \/>/
 
 export interface AppFile {
@@ -66,7 +68,7 @@ export function finishBuild(folder: string, which: WhichWorker): { version: stri
   const files = listAppFiles(folder).map((path) => ({
     path,
     integrity: `sha256-${createHash('sha256').update(readFileSync(join(folder, path))).digest('base64')}`,
-    needed: !NOT_NEEDED_TO_OPEN.includes(path),
+    needed: !notNeededToOpen(path),
   }))
   const worker = which === 'remove'
     ? source

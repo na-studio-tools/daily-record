@@ -53,6 +53,22 @@ describe('a normal build', () => {
     expect(workerIn(built)).not.toMatch(/%VERSION%|%FILES%/)
   })
 
+  it('holds both fonts and their licences, saved for offline use but not needed to open (D186)', () => {
+    const files: { path: string; needed: boolean }[] = JSON.parse(workerIn(built).match(/const FILES = (\[[\s\S]*?\n\])/)![1])
+    const optional = files.filter((file) => !file.needed).map((file) => file.path)
+    expect(optional).toEqual([
+      expect.stringMatching(/^assets\/literata-latin-600-normal-[\w-]+\.woff2$/),
+      expect.stringMatching(/^assets\/nanum-pen-script-latin-400-normal-[\w-]+\.woff2$/),
+      'favicon.svg',
+      'licences/OFL-Literata.txt',
+      'licences/OFL-NanumPenScript.txt',
+    ])
+    // Everything else is needed: the page, its code and its styles.
+    expect(files.filter((file) => file.needed).map((file) => file.path.replace(/-[\w-]+\./, '.'))).toEqual([
+      'assets/index.css', 'assets/index.js', 'index.html',
+    ])
+  })
+
   it('shows the same version code in index.html and the worker', () => {
     const inPage = readFileSync(join(built, 'index.html'), 'utf8').match(/name="app-version" content="([0-9a-f]{8})"/)?.[1]
     expect(inPage).toBeDefined()

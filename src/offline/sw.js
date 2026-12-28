@@ -12,7 +12,7 @@
 const VERSION = '%VERSION%'
 
 // Each file: its path, a fingerprint of its contents, and whether the app
-// needs it to open (the favicon isn't needed).
+// needs it to open (the icon, the fonts and their licences aren't needed).
 const FILES = [/* %FILES% */]
 
 const SAVED_FILES_PREFIX = 'daily-record-files-'

@@ -84,11 +84,15 @@ describe('"All questions" close button (D65)', () => {
     }
   })
 
-  it('no parent of the list sets overflow, which would stop the bar sticking', () => {
-    // The only overflow rule in the app is on .visually-hidden.
+  it('no parent of the list sets an overflow that would stop the bar sticking', () => {
+    // On .visually-hidden, and "clip" on <main> for the ruled lines (D186): the
+    // one kind of overflow that leaves sticky bars alone.
     const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
-    const overflowRules = withoutComments.split('\n').filter((line) => /overflow/.test(line))
-    expect(overflowRules).toHaveLength(1)
-    expect(overflowRules[0]).toMatch(/^\.visually-hidden/)
+    const overflowRules = withoutComments.split('\n').map((line) => line.trim()).filter((line) => /overflow/.test(line))
+    expect(overflowRules).toEqual([
+      '@supports (overflow: clip) {',
+      'main { position: relative; isolation: isolate; overflow: clip; }',
+      expect.stringMatching(/^\.visually-hidden/),
+    ])
   })
 })

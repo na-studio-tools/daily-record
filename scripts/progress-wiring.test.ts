@@ -13,7 +13,7 @@ const checkIn = read('../src/checkin/CheckIn.tsx')
 const css = read('../src/index.css')
 
 // The question screen: the last thing CheckIn draws.
-const screen = checkIn.slice(checkIn.lastIndexOf('return (\n    <section class="screen">'))
+const screen = checkIn.slice(checkIn.lastIndexOf('return (\n    <section class="screen lined">'))
 // The part screen readers skip: from the progress block to the "Section" line.
 const hiddenPart = screen.slice(screen.indexOf('<div class="progress"'), screen.indexOf('<p class="visually-hidden">'))
 
@@ -58,7 +58,7 @@ describe('progress on the question screen (D63, D94)', () => {
 
   it('the note is drawn once, through its rule, above everything but the past-day bar', () => {
     expect(checkIn.match(/\{openingNote\}/g)).toHaveLength(1)
-    expect(screen).toMatch(/^return \(\n\s*<section class="screen">\n\s*\{pastBar\}\n\s*\{showsSavesNote\(steps, currentKey\) && /)
+    expect(screen).toMatch(/^return \(\n\s*<section class="screen lined">\n\s*\{pastBar\}\n\s*\{showsSavesNote\(steps, currentKey\) && /)
   })
 
   it('the current section is bold, and names can wrap', () => {
