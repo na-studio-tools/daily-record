@@ -25,15 +25,25 @@ describe('backup reminder placement (D69)', () => {
     expect(checkIn).not.toMatch(/\{backupReminder\}/) // never drawn without the rule
   })
 
-  it('it is drawn twice (the question screen and "Done for today"), each time last on the screen', () => {
-    const uses = [...checkIn.matchAll(/\{reminder\}\s*\n\s*<\/section>/g)]
+  it('it is drawn twice (the question screen and "Done"), each time last on the screen', () => {
+    const uses = [...checkIn.matchAll(/\{reminder\}\s*\n\s*<\/div>\s*\n\s*<\/section>/g)]
     expect(uses).toHaveLength(2)
     expect(checkIn.match(/\{reminder\}/g)).toHaveLength(2)
   })
 
   it('it is not drawn on the "All questions" list', () => {
-    const list = checkIn.slice(checkIn.indexOf('if (showList)'), checkIn.indexOf('const statusLine'))
+    const list = checkIn.slice(checkIn.indexOf('if (showList)'), checkIn.indexOf('// ----- "Done"'))
     expect(list).not.toContain('reminder')
+  })
+})
+
+describe('"Back up now" (D187)', () => {
+  it('ignores a double-tap on "Done", where it can appear under Next, and only there', () => {
+    const reminder = read('../src/export/BackupReminder.tsx')
+    expect(reminder).toContain('onClick={() => guard.answer(onBackUp)}>Back up now')
+    expect(reminder.match(/onBackUp\)/g)).toHaveLength(1)
+    // The time starts when it appears, and only on "Done".
+    expect(reminder).toMatch(/if \(place === 'done'\) guard\.screenOpened\(\)\s*\}, \[guard, place, due\]\)/)
   })
 })
 

@@ -111,7 +111,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - D64 (trial only): a "tap bar" on one or two items, compared with the current buttons: one bar of 6 tappable segments with the D36 labels, starting empty, neutral shading, with the D52 guard. No drag slider. Stored data doesn't change. Starts a few days after the Home build.
 
 ## Home build, part 1 (D186, D187): the look and the check-in layout
-Being built 28 Dec. Not in this part: Home, calendar, menu, notes, feedback, customise, dark mode, tap bar.
+Built 28 Dec, laptop checks passed; phone check still to do. Not in this part: Home, calendar, menu, notes, feedback, customise, dark mode, tap bar.
 - Three separate pieces, so a designer can change one without the others: every named colour (`src/theme.css`); the greeting on "Done", reused later on Home (`src/Greeting.tsx`); the frame around a question: the tab, the panel with the section bars, the bottom bar (`src/checkin/QuestionFrame.tsx`).
 - Colours: only named variables, written once in `src/theme.css`. Lavender = today. Pale blue = a past day, and nothing else; one switch (`.past-day`) changes the pair on the question, list and "Done" screens. Green = the record is looked after. Amber with a border = something went wrong, and the TEST banner. Black = the one main button (Next, or Reload); a screen has at most one. "Get help now" keeps a neutral outline.
 - Lines (1px every 32px) on the question and "Done" screens only, starting below the panel. Pinned bars are solid. "Get help now" is plain cream in the device's own font: no lines, handwriting or drawings.
@@ -298,7 +298,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 
 ## Next tasks (D66), by "done by" date
 Every session still starts with the sync check. Decisions to expect at the next sync check: D188 onwards (D183 is covered; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
-Build order (D89, D181; this order wins over any other in this file): the Home build (part 1 being built: D186, D187; part 2 is Home, the menu and the calendar), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
+Build order (D89, D181; this order wins over any other in this file): the Home build (part 1 built, phone check to do: D186, D187; part 2 is Home, the menu and the calendar), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.

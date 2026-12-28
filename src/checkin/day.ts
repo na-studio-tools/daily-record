@@ -36,6 +36,14 @@ export function checkInDay(now: Date): CheckInDay {
   return { date: checkInDate(now), afterMidnightNote: afterMidnightNote(now) }
 }
 
+// D186: the words in front of the date in the tab. "Today" only if the phone's
+// calendar says so. Before 03:00 the check-in is still for the day before (D28), so it
+// is "Check-in for", and the same if a screen was left open into another day.
+export function dayLabel(date: string, now: Date): 'Today' | 'Check-in for' {
+  const calendarDate = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+  return date === calendarDate ? 'Today' : 'Check-in for'
+}
+
 // "2026-12-18" -> "Friday 18 December"
 export function dayHeading(date: string): string {
   const [y, m, d] = date.split('-').map(Number)

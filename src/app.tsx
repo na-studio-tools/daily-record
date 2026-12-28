@@ -1,5 +1,5 @@
-// The app: today's check-in, with "All questions" and "Get help now" on
-// every check-in screen (help is on every screen but its own, D88), a Setup screen to load the real question file,
+// The app: today's check-in, "Get help now" at the top of every screen but its
+// own (D88), a Setup screen to load the real question file,
 // and a banner whenever the TEST items are in use.
 // Back up and restore (R1) has its own screen. A reminder to back up shows,
 // when one is due, at the bottom of the first check-in screen and on
@@ -15,7 +15,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { CheckIn } from './checkin/CheckIn.tsx'
 import { comeBack, type View } from './checkin/comingBack.ts'
-import { checkInDay, dayHeading } from './checkin/day.ts'
+import { checkInDay } from './checkin/day.ts'
 import { PastDaysPage } from './checkin/PastDaysPage.tsx'
 import { createTapGuard } from './checkin/tapGuard.ts'
 import { addMadeUpBackup, addMadeUpPastDays, clockNote, readHandTestOptions, startPretendClock, withTrouble } from './devHandTest.ts'
@@ -258,24 +258,14 @@ export function App() {
           )}
         </p>
       )}
+      {/* D88: empty on the help page. The row keeps its height, so nothing jumps
+          and a double-tap on "Get help now" lands on nothing. */}
       <header class="top">
-        <p class="day">
-          Check-in for <strong>{dayHeading(date)}</strong>
-        </p>
-        {/* D88: no buttons on the help page. Their space stays empty, so the header
-            doesn't jump and a double-tap on "Get help now" lands on nothing. */}
-        <div class={view === 'help' ? 'top-buttons top-buttons-empty' : 'top-buttons'}>
-          {onCheckIn && (
-            <button type="button" class="top-button" aria-pressed={view === 'list'} onClick={() => setView(view === 'list' ? 'checkin' : 'list')}>
-              All questions
-            </button>
-          )}
-          {view !== 'help' && (
-            <button type="button" class="top-button help-button" onClick={() => setView('help')}>
-              Get help now
-            </button>
-          )}
-        </div>
+        {view !== 'help' && (
+          <button type="button" class="top-button help-button" onClick={() => setView('help')}>
+            Get help now
+          </button>
+        )}
       </header>
 
       {view === 'help' && <HelpPage onClose={() => setView('checkin')} />}
@@ -344,6 +334,7 @@ export function App() {
             onCannotRead={cannotGoOn}
             date={date}
             isPast={pastDay !== null}
+            visit={today}
             afterMidnightNote={pastDay === null ? today.afterMidnightNote : null}
             showList={view === 'list'}
             onScreen={onCheckIn}

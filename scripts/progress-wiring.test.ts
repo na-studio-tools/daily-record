@@ -1,5 +1,6 @@
-// D63, D94: the section names and progress bar on the question screen. The
-// rules themselves are tested in src/checkin/flow.test.ts.
+// D63, D94, D186: the three section bars, the line above the question and the
+// bottom bar. The rules themselves are tested in src/checkin/flow.test.ts and
+// saveState.test.ts.
 //
 // There is no screen-testing set-up (it would need a new package), so this
 // checks the code itself, like the other wiring tests.
@@ -10,69 +11,123 @@ import { fileURLToPath } from 'node:url'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const checkIn = read('../src/checkin/CheckIn.tsx')
+const frame = read('../src/checkin/QuestionFrame.tsx')
 const css = read('../src/index.css')
 
 // The question screen: the last thing CheckIn draws.
-const screen = checkIn.slice(checkIn.lastIndexOf('return (\n    <section class="screen lined">'))
-// The part screen readers skip: from the progress block to the "Section" line.
-const hiddenPart = screen.slice(screen.indexOf('<div class="progress"'), screen.indexOf('<p class="visually-hidden">'))
+const screen = checkIn.slice(checkIn.lastIndexOf('return (\n    <section class="screen">'))
+// The panel, and the part of it that screen readers skip.
+const panel = frame.slice(frame.indexOf('export function SectionPanel'), frame.indexOf('// Fixed to the bottom of the screen.'))
+const hiddenPart = panel.slice(panel.indexOf('<div class="sections"'), panel.indexOf('<p class="visually-hidden">'))
 
-describe('progress on the question screen (D63, D94)', () => {
-  it('the "N of M" counter is gone', () => {
-    expect(checkIn).not.toMatch(/index \+ 1\}/)
-    expect(checkIn).not.toMatch(/of \{steps\.length\}/)
+describe('progress on the question screen (D63, D94, D186)', () => {
+  it('there is no "N of M" counter', () => {
+    expect(checkIn + frame).not.toMatch(/index \+ 1\}/)
+    expect(checkIn + frame).not.toMatch(/of \{steps\.length\}/)
   })
 
-  it('the bar is worked out from the question on screen, never from the answers', () => {
-    expect(checkIn.match(/barFill\(/g)).toHaveLength(1)
-    expect(checkIn).toContain('barFill(questionnaire, currentKey)')
-    expect(hiddenPart).not.toContain('answers')
+  it('the bars are worked out from the question on screen, never from the answers', () => {
+    expect(checkIn.match(/sectionBars\(/g)).toHaveLength(1)
+    expect(checkIn).toContain('<SectionPanel bars={sectionBars(questionnaire, currentKey) ?? []} />')
+    expect(panel).not.toMatch(/answer(s|ed)\b(?!\.)/i)
   })
 
-  it('screen readers skip the section row and the bar', () => {
-    expect(hiddenPart).toMatch(/^<div class="progress" aria-hidden="true">/)
-    expect(hiddenPart).toContain('class="section-row"')
-    expect(hiddenPart).toContain('class="progress-bar"')
+  it('screen readers skip the bars and their names', () => {
+    expect(hiddenPart).toMatch(/^<div class="sections" aria-hidden="true">/)
+    expect(hiddenPart).toContain('class="section-bar"')
+    expect(hiddenPart).toContain("'section-name'")
   })
 
   it('screen readers get one plain "Section" line, before the question', () => {
-    const line = '<p class="visually-hidden">Section: {section}</p>'
-    expect(screen.split(line)).toHaveLength(2)
-    expect(screen.indexOf(line)).toBeLessThan(screen.indexOf('<h2 class="question">'))
+    expect(panel.match(/<p class="visually-hidden">Section: \{bars\.find\(\(bar\) => bar\.isCurrent\)\?\.name\}<\/p>/g)).toHaveLength(1)
+    expect(screen.indexOf('<SectionPanel ')).toBeGreaterThan(-1)
+    expect(screen.indexOf('<SectionPanel ')).toBeLessThan(screen.indexOf('<h2 class="question">'))
   })
 
   it('nothing above the question announces itself after a tap', () => {
     const above = screen.slice(0, screen.indexOf('<h2 class="question">'))
-    expect(above).not.toMatch(/aria-live|role=|statusCount/)
+    expect(above + panel).not.toMatch(/aria-live|role=|heard/)
   })
 
   it('shows no numbers or ticks in the progress area', () => {
     expect(hiddenPart).not.toMatch(/\.length|index|✓|✔/)
-    expect(hiddenPart.match(/\{[^}]*fill[^}]*\}/g)).toHaveLength(1) // only the bar's width
+    expect(hiddenPart.match(/bar\.fill/g)).toHaveLength(1) // only the bar's width
   })
 
-  it('the bar is on the question screen only, not on "Done for today" or the list', () => {
-    expect(checkIn.match(/class="progress-bar"/g)).toHaveLength(1)
-    expect(screen).toContain('class="progress-bar"')
+  it('the bars are on the question screen only, not on "Done" or the list', () => {
+    expect(checkIn.match(/<SectionPanel /g)).toHaveLength(1)
+    expect(screen).toContain('<SectionPanel ')
   })
 
-  it('the note is drawn once, through its rule, above everything but the past-day bar', () => {
+  it('the note is drawn once, through its rule, first below the panel', () => {
     expect(checkIn.match(/\{openingNote\}/g)).toHaveLength(1)
-    expect(screen).toMatch(/^return \(\n\s*<section class="screen lined">\n\s*\{pastBar\}\n\s*\{showsSavesNote\(steps, currentKey\) && /)
+    expect(screen).toMatch(/^return \(\n\s*<section class="screen">\n\s*\{dayTop\}\n\s*<SectionPanel [^\n]*\n\s*<div class="sheet lined">\n\s*\{showsSavesNote\(steps, currentKey\) && /)
   })
 
-  it('the current section is bold, and names can wrap', () => {
+  it('the current section is bold, not colour alone', () => {
     expect(css).toMatch(/\.section-current \{[^}]*font-weight: 700/)
-    expect(css).toMatch(/\.section-row \{[^}]*flex-wrap: wrap/)
+  })
+})
+
+describe('the line above the question (D186)', () => {
+  it('says only what the tested rule allows, for the question on screen', () => {
+    expect(checkIn).toContain('const statusLine = saves.statusLine(step.key, isAnswered(step, answers))')
+    expect(checkIn.match(/✓ Saved'/g)).toHaveLength(1)
+    expect(screen).toContain("{statusLine === 'not-answered' && 'Not answered yet'}")
+    expect(screen).toContain("{statusLine === 'saved' && '✓ Saved'}")
   })
 
-  it('new styles use relative text sizes and colour variables only (D75)', () => {
-    const names = ['saves-note', 'progress', 'section-row', 'section-name', 'section-current', 'progress-bar', 'progress-fill', 'answer-state']
-    for (const name of names) {
-      const body = css.match(new RegExp(`\\n\\.${name} \\{([^}]*)\\}`))?.[1]
-      expect(body, name).toBeDefined()
-      for (const size of body!.match(/font-size:[^;]*/g) ?? []) expect(size, name).toMatch(/^font-size:\s*[\d.]+r?em$/)
-      expect(body, name).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
-    }
+  it('has a fixed height, so the answers never move', () => {
+    expect(css).toMatch(/\n\.answer-state \{ height: var\(--row\); margin: 0;/)
   })
+})
+
+describe('the bottom bar (D186, D187)', () => {
+  it('holds Back, All questions and Next, in that order, on the question screen only', () => {
+    const bar = screen.slice(screen.indexOf('<BottomBar '), screen.indexOf('</BottomBar>'))
+    expect([...bar.matchAll(/onClick=\{(\w+)\}/g)].map((m) => m[1])).toEqual(['back', 'openList', 'next'])
+    expect(checkIn.match(/<BottomBar /g)).toHaveLength(1)
+  })
+
+  it('is fixed, solid, and as wide as the page column', () => {
+    const rule = css.match(/\n\.bottom-bar \{([^}]*)\}/)![1]
+    expect(rule).toMatch(/position: fixed;/)
+    expect(rule).toMatch(/background: var\(--bg\);/)
+    const width = (text: string) => text.match(/max-width: ([^;]*);\s*margin: 0 auto;/)?.[1]
+    expect(width(rule)).toBe(width(css.match(/\nmain \{([^}]*)\}/)![1]))
+  })
+
+  it('"Not saved" sits above the buttons, so they do not move', () => {
+    expect(frame.indexOf('class="not-saved"')).toBeGreaterThan(-1)
+    expect(frame.indexOf('class="not-saved"')).toBeLessThan(frame.indexOf('<nav class="bottom-buttons">'))
+  })
+
+  it('the page leaves room for it, measured, and never scrolls by itself after a save', () => {
+    expect(frame).toContain("page.style.setProperty('--bar-room', `${room}px`)")
+    expect(frame).toContain('new ResizeObserver(measure)')
+    expect(css.match(/var\(--bar-room, 0px\)/g)).toHaveLength(2) // the page's end, and keyboard scrolling
+    // The one scroll here is for a keyboard moving to something behind the bar.
+    expect(frame.match(/scrollBy|scrollTo|scrollIntoView/g)).toEqual(['scrollBy'])
+    expect(frame).toMatch(/if \(!item\?\.matches\(':focus-visible'\)[^\n]*\) return/)
+    const save = checkIn.slice(checkIn.indexOf('function save<T>'), checkIn.indexOf('function keepBleeding'))
+    expect(save).not.toMatch(/scroll/)
+  })
+
+  it('screen readers are told once after a tap, and nothing when only the question changes', () => {
+    expect(frame).toContain('<p class="visually-hidden" role="status"><span key={heard.count}>{heard.text}</span></p>')
+    expect((checkIn + frame).match(/role="status"/g)).toHaveLength(1)
+    expect([...checkIn.matchAll(/(?<!function )\btell\(([^)]*)\)/g)].map((m) => m[1]).sort()).toEqual(["''", "''", "''", "'Saved'", 'NOT_SAVED'])
+    expect(checkIn).toMatch(/const goTo = \(key: string\) => \{\s*setCurrentKey\(key\)\s*saves\.opened\(key\)\s*setNotSaved\(false\)\s*tell\(''\)/)
+  })
+})
+
+it('new styles use relative text sizes and colour variables only (D75)', () => {
+  const names = ['saves-note', 'panel', 'sections', 'section', 'section-bar', 'section-fill', 'section-name', 'section-current',
+    'answer-state', 'answer-saved', 'question', 'bottom-bar', 'bottom-buttons', 'bottom-side', 'not-saved', 'greeting', 'greeting-large']
+  for (const name of names) {
+    const body = css.match(new RegExp(`\\n\\.${name} \\{([^}]*)\\}`))?.[1]
+    expect(body, name).toBeDefined()
+    for (const size of body!.match(/font-size:[^;]*/g) ?? []) expect(size, name).toMatch(/^font-size:\s*[\d.]+r?em$/)
+    expect(body, name).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
+  }
 })

@@ -20,18 +20,16 @@ describe('"Get help now" in the header (D88)', () => {
     expect(app.match(/help-button/g)).toHaveLength(1)
   })
 
-  it('the only other header button, "All questions", is not on the help page either', () => {
-    expect(header.match(/<button/g)).toHaveLength(2)
-    expect(header).toMatch(/\{onCheckIn && \(\s*<button/)
+  it('is the only button in the header, so nothing beside it can be tapped by mistake (D186)', () => {
+    expect(header.match(/<button/g)).toHaveLength(1)
+    expect(header).not.toMatch(/All questions|Check-in for/)
     expect(app).toContain("const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')")
   })
 
-  it('its space stays empty on the help page, so the header does not jump', () => {
-    expect(header).toContain("view === 'help' ? 'top-buttons top-buttons-empty' : 'top-buttons'")
-    // Two 2.75rem buttons and the 0.4rem gap between them.
-    expect(css).toMatch(/\.top-buttons \{[^}]*gap: 0\.4rem/)
-    expect(css).toMatch(/\.top-button \{[^}]*min-height: 2\.75rem/)
-    expect(css).toMatch(/\.top-buttons-empty \{[^}]*min-height: 5\.9rem/)
+  it('the row keeps its height when it is empty, so nothing jumps', () => {
+    // At least 44px: 2.6rem is 46.8px.
+    expect(css).toMatch(/\.top \{[^}]*min-height: 2\.6rem/)
+    expect(css).toMatch(/\.top-button \{[^}]*min-height: 2\.6rem/)
   })
 
   it('a double-tap cannot open Setup through the TEST banner', () => {

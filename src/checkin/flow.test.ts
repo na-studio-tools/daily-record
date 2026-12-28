@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import {
-  barFill, buildSteps, dayWording, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, SAVES_NOTE, sectionNames, sectionOf,
+  buildSteps, dayWording, doneScreen, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, SAVES_NOTE, sectionBars, sectionOf,
   questionList, RECALL_NOTE, reminderPlace, showsPastDaysLink, showsSavesNote, tapAnswer,
   type DayAnswers,
 } from './flow.ts'
@@ -117,7 +117,7 @@ describe('reminderPlace: where the backup reminder may appear (D69, D106)', () =
   })
 })
 
-describe('progress: sections and bar (D63, D94)', () => {
+describe('progress: the three section bars (D63, D94, D186)', () => {
   const yes = day({ bleeding: { anyBleeding: true, value: null, periodStart: null } })
   const no = day({ bleeding: { anyBleeding: false, value: 'none', periodStart: null } })
 
@@ -128,33 +128,46 @@ describe('progress: sections and bar (D63, D94)', () => {
     ])
   })
 
-  it('lists each section once, in the order of the screens', () => {
-    expect(sectionNames(buildSteps(q, day()))).toEqual(['Bleeding', 'Symptoms', 'Impact'])
-    // If the bleeding questions are ever moved to the end, the names follow.
-    const [first, ...items] = buildSteps(q, day())
-    expect(sectionNames([...items, first])).toEqual(['Symptoms', 'Impact', 'Bleeding'])
-  })
+  const fills = (key: string) => sectionBars(q, key)!.map((bar) => bar.fill)
 
-  it('leaves room for the two follow-up questions, asked or not (D94)', () => {
-    expect(barFill(q, 'anyBleeding')).toBeCloseTo(1 / 17)
-    expect(barFill(q, 'item01')).toBeCloseTo(4 / 17)
-  })
-
-  it('always moves forwards on Next, after a Yes and after a No', () => {
-    for (const answers of [day(), yes, no]) {
-      const fills = buildSteps(q, answers).map((s) => barFill(q, s.key)!)
-      for (let i = 1; i < fills.length; i++) expect(fills[i]).toBeGreaterThan(fills[i - 1])
+  it('one bar for each section, in the order of the screens', () => {
+    for (const step of buildSteps(q, yes)) {
+      expect(sectionBars(q, step.key)!.map((bar) => bar.name)).toEqual(['Bleeding', 'Symptoms', 'Impact'])
     }
   })
 
-  it('is full on the last screen only', () => {
-    const fills = buildSteps(q, yes).map((s) => barFill(q, s.key))
-    expect(fills.at(-1)).toBe(1)
-    expect(fills.filter((f) => f === 1)).toHaveLength(1)
+  it('passed sections are full, later ones empty, and the current one is marked', () => {
+    expect(sectionBars(q, 'item02')).toEqual([
+      { name: 'Bleeding', fill: 1, isCurrent: false },
+      { name: 'Symptoms', fill: 2 / 11, isCurrent: true },
+      { name: 'Impact', fill: 0, isCurrent: false },
+    ])
+    expect(fills('item12')).toEqual([1, 1, 1 / 3])
   })
 
-  it('there is no bar on "Done for today"', () => {
-    expect(barFill(q, 'done')).toBeNull()
+  it('leaves room for the two follow-up questions, asked or not (D94)', () => {
+    expect(fills('anyBleeding')).toEqual([1 / 3, 0, 0])
+    expect(fills('item01')).toEqual([1, 1 / 11, 0])
+  })
+
+  it('on Next, one bar always moves forwards and none moves back, after a Yes and after a No', () => {
+    const total = (key: string) => fills(key).reduce((sum, fill) => sum + fill)
+    for (const answers of [day(), yes, no]) {
+      const all = buildSteps(q, answers).map((s) => s.key)
+      for (let i = 1; i < all.length; i++) {
+        expect(total(all[i])).toBeGreaterThan(total(all[i - 1]))
+        fills(all[i]).forEach((fill, bar) => expect(fill).toBeGreaterThanOrEqual(fills(all[i - 1])[bar]))
+      }
+    }
+  })
+
+  it('all three are full on the last screen only', () => {
+    const full = buildSteps(q, yes).filter((s) => fills(s.key).every((fill) => fill === 1))
+    expect(full.map((s) => s.key)).toEqual(['item14'])
+  })
+
+  it('there are no bars on "Done"', () => {
+    expect(sectionBars(q, 'done')).toBeNull()
   })
 
   it('the note shows on the first screen only, word for word', () => {
@@ -172,8 +185,6 @@ describe('past days: wording and link (D96)', () => {
     expect(dayWording(null)).toEqual({
       anyBleeding: 'Did you have any bleeding or spotting today?',
       listHeading: 'All questions for today',
-      doneHeading: 'Done for today',
-      allAnswered: 'Every question for today has an answer.',
     })
   })
 
@@ -182,8 +193,6 @@ describe('past days: wording and link (D96)', () => {
     expect(past).toEqual({
       anyBleeding: 'Did you have any bleeding or spotting on this day?',
       listHeading: 'All questions for Tuesday 22 December',
-      doneHeading: 'Done for Tuesday 22 December',
-      allAnswered: 'Every question for this day has an answer.',
     })
     const titles = questionList(steps, day(), past).map((e) => e.title)
     expect(titles[0]).toBe(past.anyBleeding)
@@ -198,5 +207,59 @@ describe('past days: wording and link (D96)', () => {
     const shown = (past: boolean) => [...steps.map((s) => s.key), 'done'].filter((k) => showsPastDaysLink(steps, k, past))
     expect(shown(false)).toEqual(['anyBleeding', 'done'])
     expect(shown(true)).toEqual(['done'])
+  })
+})
+
+describe('the words on "Done" (D186, D187)', () => {
+  const ratings = Object.fromEntries(q.items.map((i) => [i.id, 1 as const]))
+  const full = day({ ratings, bleeding: { anyBleeding: false, value: 'none', periodStart: null } })
+  const without = (...ids: string[]) => day({ ...full, ratings: Object.fromEntries(Object.entries(ratings).filter(([id]) => !ids.includes(id))) })
+  const no = day({ bleeding: { anyBleeding: false, value: 'none', periodStart: null } })
+  const done = (answers: DayAnswers, notSaved: string[] = [], past = false) => doneScreen(buildSteps(q, answers), answers, notSaved, past)
+
+  it('everything answered', () => {
+    expect(done(full)).toMatchObject({ greeting: 'All done', allDone: true, line: 'Your answers for today are saved.', notSavedLine: null, emptyHeading: null })
+    expect(done(full, [], true)).toMatchObject({ greeting: 'All done', line: 'Your answers for this day are saved.' })
+  })
+
+  it('some empty: listed, never "All done"', () => {
+    const one = done(without('item03'))
+    expect(one).toMatchObject({ greeting: "That's it for today", allDone: false, line: 'Your answers are saved. Partial days still count.', emptyHeading: 'One question is still empty' })
+    expect(one.empty.map((s) => s.key)).toEqual(['item03'])
+    expect(done(without('item03', 'item14')).emptyHeading).toBe('2 questions are still empty')
+    expect(done(without('item03'), [], true).greeting).toBe("That's it for this day")
+  })
+
+  it('nothing answered: never says that answers are saved', () => {
+    for (const past of [false, true]) {
+      const nothing = done(day(), [], past)
+      expect(nothing.greeting).toBe(past ? "That's it for this day" : "That's it for today")
+      expect(nothing.line).toBe("Nothing is answered yet. It's fine to leave this day empty.")
+      expect(nothing.emptyHeading).toBe('15 questions are still empty')
+    }
+    // One answer is enough to be something, bleeding included.
+    expect(done(day({ ratings: { item05: 1 } })).line).toContain('Your answers are saved.')
+    expect(done(no).line).toContain('Your answers are saved.')
+  })
+
+  it('a failed save: the box takes the place of "saved", and never "All done"', () => {
+    const one = done(full, ['item14'])
+    expect(one).toMatchObject({ greeting: "That's it for today", allDone: false, line: null, notSavedLine: "An answer wasn't saved. Tap the question to check it.", emptyHeading: null })
+    expect(one.notSaved.map((s) => s.key)).toEqual(['item14'])
+    expect(done(full, ['item14'], true).greeting).toBe("That's it for this day")
+    const two = done(full, ['item14', 'item02'])
+    expect(two.notSavedLine).toBe("2 answers weren't saved. Tap each question to check it.")
+    expect(two.notSaved.map((s) => s.key)).toEqual(['item02', 'item14']) // in the order of the screens
+  })
+
+  it('a question in the box is not listed again as empty', () => {
+    const both = done(without('item03', 'item14'), ['item14'])
+    expect(both.empty.map((s) => s.key)).toEqual(['item03'])
+    expect(both.emptyHeading).toBe('One question is still empty')
+    expect(done(day(), ['item14']).line).toBeNull()
+  })
+
+  it('a follow-up question that is no longer asked is not in the box', () => {
+    expect(done(full, ['periodStart'])).toMatchObject({ allDone: true, notSaved: [] })
   })
 })

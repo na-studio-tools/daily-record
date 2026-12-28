@@ -31,7 +31,8 @@ it('after every bleeding answer, the screen takes over what was really saved (D1
     expect(checkIn).toContain(`() => ${save}(db, scope.dataset, date, next), keepBleeding)`)
   }
   expect(checkIn).toContain('setAnswers((shown) => shown && { ...shown, bleeding: answersOf(saved) })')
-  expect(checkIn).toMatch(/stored: setAnswers,\s*\}, kept\)/)
+  // After a failure, the stored day is taken over by the tested rule (saveState.test.ts).
+  expect(checkIn).toMatch(/stored: \(stored\) => \{\s*const keep = saves\.readAgain\(begunByThen\)\s*setAnswers\(\(shown\) => shown && takeStored\(shown, stored, keep\)\)[\s\S]{0,60}\}, kept\)/)
 })
 
 describe('"Done"', () => {
@@ -39,8 +40,14 @@ describe('"Done"', () => {
   const again = checkIn.slice(checkIn.indexOf('function ReadAgain'))
 
   it('is all inside the part that reads the day again, each time it appears', () => {
-    expect(done).toMatch(/return \(\s*<ReadAgain key=\{String\(onScreen\)\} openDay=\{openDay\} onRead=\{setAnswers\}>\s*<section[\s\S]*<\/section>\s*<\/ReadAgain>\s*\)/)
-    expect(checkIn.match(/doneHeading/g)).toHaveLength(1)
+    expect(done).toMatch(/return \(\s*<ReadAgain key=\{String\(onScreen\)\} openDay=\{openDay\} onRead=\{setAnswers\} onShown=\{\(\) => guard\.screenOpened\(\)\}>\s*<section[\s\S]*<\/section>\s*<\/ReadAgain>\s*\)/)
+    expect(checkIn.match(/<Greeting /g)).toHaveLength(1)
+    expect(done).toContain('<Greeting ')
+  })
+
+  it('first waits for any save still running, so a failed one is never hidden (D187)', () => {
+    expect(done).toMatch(/^if \(!step\) \{\s*if \(saves\.isRunning\(\)\) return <p class="loading">Loading…<\/p>/)
+    expect(done).toContain('doneScreen(steps, answers, saves.notSaved(), isPast)')
   })
 
   it('shows only "Loading…" until then, not the heading (D181)', () => {

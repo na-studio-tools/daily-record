@@ -13,7 +13,7 @@ const checkIn = read('../src/checkin/CheckIn.tsx')
 const css = read('../src/index.css')
 
 // The code that draws the list: from `if (showList)` to the end of its return.
-const list = checkIn.slice(checkIn.indexOf('if (showList)'), checkIn.indexOf('const statusLine'))
+const list = checkIn.slice(checkIn.indexOf('if (showList)'), checkIn.indexOf('// ----- "Done"'))
 
 // One CSS rule's body, e.g. rule('.list-head') -> "position: sticky; ...".
 function rule(selector: string): string {
@@ -46,9 +46,23 @@ describe('"All questions" close button (D65)', () => {
   })
 
   it('the close button is never blocked by the double-tap guard (D52)', () => {
-    // The list's only guarded control is its "Past days" link (D104).
-    expect(list.match(/guard\.[^\n]*/g)).toEqual(['guard.answer(onPastDays)}>Past days</button>'])
+    // Only the questions (D186) and the "Past days" link (D104) are guarded.
+    expect(list.match(/guard\.[^\n]*/g)).toEqual([
+      'guard.answer(() => goTo(entry.key))}>', 'guard.answer(onPastDays)}>Past days</button>',
+    ])
     expect(checkIn.slice(checkIn.indexOf('const closeList'), checkIn.indexOf('if (showList)'))).not.toContain('guard')
+  })
+
+  it('its questions ignore a double-tap on the button that opened it, which is over them (D186)', () => {
+    expect(list.match(/class="list-entry"[^>]*=> [^\n]*/g)).toEqual(['class="list-entry" onClick={() => guard.answer(() => goTo(entry.key))}>'])
+    // Opening the list starts the 0.4 seconds, from the top of the page.
+    expect(checkIn).toMatch(/guard\.screenOpened\(\)\s*\}, \[[^\]]*\bshowList\b[^\]]*\]\)/)
+    expect(checkIn).toMatch(/const openList = \(\) => \{\s*onShowList\(\)\s*window\.scrollTo\(0, 0\)/)
+  })
+
+  it('opening it moves keyboards and screen readers to its heading, because the button is gone', () => {
+    expect(list).toContain('<h2 ref={listHeading} tabIndex={-1}>')
+    expect(checkIn).toMatch(/if \(!showList\) return\s*listHeading\.current\?\.focus\(\{ preventScroll: true \}\)/)
   })
 
   it('closing the list re-arms the guard on the question screen it returns to (D52)', () => {

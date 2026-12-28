@@ -14,24 +14,38 @@ describe('navigation buttons are never blocked (D52)', () => {
   const checkIn = read('../src/checkin/CheckIn.tsx')
   const app = read('../src/app.tsx')
 
-  it('in the check-in, only the answer buttons, "Back to today" (D103) and "Past days" on the list (D104) use the guard', () => {
+  it('in the check-in, only the answers, "Back to today" (D103), and what can appear under the button just tapped use the guard (D104, D186, D187)', () => {
     const clickLines = checkIn.split('\n').filter((line) => line.includes('onClick='))
     const guarded = clickLines.filter((line) => line.includes('guard'))
-    expect(guarded.map((line) => line.match(/guard\.answer\([^)]*\)/)?.[0])).toEqual([
-      'guard.answer(onBackToToday)', 'guard.answer(onPastDays)', 'guard.answer(c.onTap)',
+    expect(guarded.map((line) => line.match(/guard\.answer\((\(\) => \w+\([^)]*\)|[^)]*)\)/)?.[0])).toEqual([
+      'guard.answer(onPastDays)', // on "Done" only: on a question it goes straight through
+      'guard.answer(() => goTo(entry.key))', // the questions in the list
+      'guard.answer(onPastDays)', // below them
+      'guard.answer(() => goTo(s.key))', // the questions on "Done"
+      'guard.answer(c.onTap)',
     ])
-    // Back, Next, the list entries and "Close list" (D65) are not guarded.
+    expect(checkIn).toContain('onClick={() => (step ? onPastDays() : guard.answer(onPastDays))}')
+    expect(checkIn).toContain('onBackToToday={() => guard.answer(onBackToToday)}')
+    // Back, Next, All questions and "Close list" (D65) are not guarded.
     expect(clickLines.length).toBeGreaterThan(guarded.length)
-    for (const line of clickLines.filter((l) => /\b(back|next|goTo|onListClosed|closeList)\b/.test(l))) {
-      expect(line).not.toContain('guard')
-    }
+    const free = clickLines.filter((line) => /onClick=\{(back|next|openList|closeList|\(\) => goTo\(steps)/.test(line))
+    expect(free).toHaveLength(6) // three in the bottom bar, two on "Done", and the list's ×
+    for (const line of free) expect(line).not.toContain('guard')
   })
 
-  it('All questions and Get help now (in app.tsx) never use the guard', () => {
+  it('Get help now (in app.tsx) never uses the guard', () => {
     // One link in app.tsx is guarded: the TEST banner's (D88). Nothing else is.
     const guarded = app.split('\n').filter((line) => line.includes('onClick=') && /guard/i.test(line))
     expect(guarded).toHaveLength(1)
     expect(guarded[0]).toContain('banner-link')
+  })
+})
+
+describe('the guard on "Done" (D187)', () => {
+  it('starts when its buttons appear, not while "Loading…" shows', () => {
+    const checkIn = readFileSync(fileURLToPath(new URL('../src/checkin/CheckIn.tsx', import.meta.url)), 'utf8')
+    expect(checkIn).toContain('onShown={() => guard.screenOpened()}')
+    expect(checkIn).toMatch(/if \(isRead\) onShown\(\)\s*\}, \[isRead\]\)/)
   })
 })
 
@@ -62,9 +76,10 @@ describe('every answer goes through the D108 rule', () => {
     expect(taps).toHaveLength(checkIn.match(/onTap: \(\) => /g)!.length - 1) // minus the type
   })
 
-  it('"Saved" changes only when something is saved, so an ignored tap leaves it alone', () => {
-    const inSave = body('save').match(/showStatus\(/g) ?? []
-    expect(inSave).toHaveLength(2) // saved, failed
-    expect(checkIn.match(/(?<!function )\bshowStatus\(/g)).toHaveLength(2)
+  it('what is said about a save changes only when something is saved, so an ignored tap leaves it alone', () => {
+    for (const change of ['saves.begin(', 'saves.worked(', 'saves.failed(', 'saves.readAgain(', "tell('Saved')", 'tell(NOT_SAVED)', 'setNotSaved(true)']) {
+      expect(checkIn.split(change), change).toHaveLength(2)
+      expect(body('save'), change).toContain(change)
+    }
   })
 })

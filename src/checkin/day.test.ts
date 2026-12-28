@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { afterMidnightNote, checkInDate, checkInDay, dayHeading } from './day.ts'
+import { afterMidnightNote, checkInDate, checkInDay, dayHeading, dayLabel } from './day.ts'
 
 // new Date(year, monthIndex, day, hour, minute) uses the computer's own time
 // zone, just as the phone will. monthIndex 11 = December.
@@ -82,5 +82,28 @@ describe('the check-in day is kept as text', () => {
 
   it('01:00, then 04:00: a new day, and no line', () => {
     expect(checkInDay(new Date(2026, 11, 19, 4))).toEqual({ date: '2026-12-19', afterMidnightNote: null })
+  })
+})
+
+describe('dayLabel: the words in front of the date in the tab (D186, D187)', () => {
+  const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m)
+
+  it('"Today" when the phone\'s calendar date is the check-in date', () => {
+    expect(dayLabel('2026-12-18', at(18, 3, 0))).toBe('Today')
+    expect(dayLabel('2026-12-18', at(18, 23, 59))).toBe('Today')
+  })
+
+  it('never "Today" between midnight and 03:00', () => {
+    for (const [h, m] of [[0, 0], [1, 30], [2, 59]]) {
+      const now = at(19, h, m)
+      expect(checkInDate(now)).toBe('2026-12-18')
+      expect(dayLabel(checkInDate(now), now)).toBe('Check-in for')
+    }
+  })
+
+  it('a check-in begun at 23:55 and still open at 00:05, or left open overnight', () => {
+    expect(dayLabel('2026-12-18', at(18, 23, 55))).toBe('Today')
+    expect(dayLabel('2026-12-18', at(19, 0, 5))).toBe('Check-in for')
+    expect(dayLabel('2026-12-18', at(19, 9, 0))).toBe('Check-in for')
   })
 })

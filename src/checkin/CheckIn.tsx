@@ -4,6 +4,7 @@
 
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { Book, Greeting } from '../Greeting.tsx'
 import type { Questionnaire } from '../questions/types.ts'
 import { appWriteGate } from '../storage/connection.ts'
 import type { BleedingRecord, RatingValue, Scope, TrackerDatabase } from '../storage/db.ts'
@@ -12,15 +13,17 @@ import {
 } from '../storage/records.ts'
 import type { Watch } from '../storage/stuck.ts'
 import {
-  BLEEDING_QUESTIONS, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, barFill, buildSteps, dayWording, emptySteps,
-  firstUnansweredKey, isAnswered, questionList, sectionNames, sectionOf, reminderPlace, showsPastDaysLink,
+  BLEEDING_QUESTIONS, NOT_SAVED, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, buildSteps, dayWording, doneScreen,
+  firstUnansweredKey, isAnswered, questionList, reminderPlace, sectionBars, showsPastDaysLink,
   showsSavesNote, stepTitle,
   type DayAnswers, type ReminderPlace, type Step,
 } from './flow.ts'
-import { dayHeading } from './day.ts'
+import { dayHeading, dayLabel } from './day.ts'
 import { loadDayAnswers } from './loadDay.ts'
 import { createOpenDay, type OpenDay } from './openDay.ts'
 import { dayStatus } from './pastDays.ts'
+import { BottomBar, DayTab, PastBar, SectionPanel } from './QuestionFrame.tsx'
+import { createSaveState, takeStored } from './saveState.ts'
 import { createRepeatTapRule, createTapGuard } from './tapGuard.ts'
 
 interface Props {
@@ -31,6 +34,7 @@ interface Props {
   onCannotRead: () => void // this day's answers can't be read
   date: string // fixed while this check-in is open: every save goes to this day
   isPast: boolean // a past day is open, not today (D96)
+  visit: unknown // a new value each time the person comes back to the app
   afterMidnightNote: string | null // shown under the first bleeding question before 03:00
   showList: boolean // the "All questions" list (D41)
   onScreen: boolean // false while help or Setup covers the check-in
@@ -44,16 +48,14 @@ interface Props {
   updateMessage?: (place: ReminderPlace) => ComponentChildren
 }
 
-type SaveStatus = 'idle' | 'saved' | 'failed'
-
 export function CheckIn({
-  db, questionnaire, scope, watch, onCannotRead, date, isPast, afterMidnightNote, showList, onScreen,
+  db, questionnaire, scope, watch, onCannotRead, date, isPast, visit, afterMidnightNote, showList, onScreen,
   onListClosed, onShowList, onBackToToday, onPastDays, backupReminder, updateMessage,
 }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
   const [currentKey, setCurrentKey] = useState<string>('')
-  const [status, setStatus] = useState<SaveStatus>('idle')
-  const [statusCount, setStatusCount] = useState(0) // makes "Saved" re-appear on every tap
+  const [notSaved, setNotSaved] = useState(false) // the line in the bottom bar
+  const [heard, setHeard] = useState({ text: '', count: 0 }) // what screen readers are told after a tap
   // The first screen's note. Chosen once, when the day opens, so it never
   // changes after an answer and the buttons don't move (D103).
   const [openingNote, setOpeningNote] = useState(SAVES_NOTE)
@@ -65,6 +67,17 @@ export function CheckIn({
     () => createOpenDay({ read: () => loadDayAnswers(db, scope, date), gate: appWriteGate, watch, cannotRead: onCannotRead }),
     [db, scope, date, questionnaire],
   )
+
+  // What may be said about each question's save (D186, D187). The check-in draws
+  // itself again after every change to it.
+  const saves = useMemo(() => createSaveState(), [openDay])
+  const [, drawAgain] = useState(0)
+  const shownKey = useRef(currentKey)
+  shownKey.current = currentKey
+
+  // "Today" or "Check-in for", in the tab. Worked out when a screen opens and
+  // on coming back to the app, never on a tap.
+  const label = useMemo(() => dayLabel(date, new Date()), [date, currentKey, showList, onScreen, visit])
 
   // On opening (and after a reload): load this day, go to the first gap.
   useEffect(() => {
@@ -82,13 +95,21 @@ export function CheckIn({
 
   // D52: answer buttons ignore taps for a moment after a screen opens:
   // a new question, closing the list, coming back from help or Setup, or
-  // the first load. Also when the before-03:00 line comes or goes, because the
-  // answer buttons move (D147). Runs before the screen is drawn.
+  // the first load. Also when the before-03:00 line comes or goes, or the tab
+  // changes, because the answer buttons may move (D147, D187). Runs before the screen is drawn.
   const [guard] = useState(() => createTapGuard())
   const loaded = answers !== null
   useLayoutEffect(() => {
     guard.screenOpened()
-  }, [guard, currentKey, showList, onScreen, loaded, afterMidnightNote])
+  }, [guard, currentKey, showList, onScreen, loaded, afterMidnightNote, label])
+
+  // The button that opened the list is gone, so keyboards and screen readers
+  // move to its heading, as on the help page (D95).
+  const listHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!showList) return
+    listHeading.current?.focus({ preventScroll: true })
+  }, [showList, loaded])
 
   // D108: a very fast second tap on the answer just chosen does nothing.
   // Every answer goes through this rule before it is saved.
@@ -100,40 +121,61 @@ export function CheckIn({
   const index = steps.findIndex((s) => s.key === currentKey)
   const step: Step | undefined = steps[index]
   const wording = dayWording(isPast ? dayHeading(date) : null)
-  // D69: only on today's first screen and on "Done for today", below everything else.
+  // D69: only on today's first screen and on "Done", below everything else.
   const place = reminderPlace(steps, currentKey, isPast)
   const reminder = place && backupReminder?.(place)
   const update = place && updateMessage?.(place)
   const pastDaysLink = showsPastDaysLink(steps, currentKey, isPast) && (
     <p class="past-days-link">
-      <button type="button" class="link-button" onClick={onPastDays}>Past days</button>
+      {/* On "Done" it can appear where Next was, so it uses the tap guard there (D187). */}
+      <button type="button" class="link-button" onClick={() => (step ? onPastDays() : guard.answer(onPastDays))}>
+        Past days
+      </button>
     </p>
   )
-  // D96: always in view on a past day. "Back to today" uses the tap guard, so
-  // a double-tap that opens a screen can't leave the day (D103). It is on the
-  // left, so its own second tap can't land on a header button.
-  const pastBar = isPast && (
-    <div class="past-bar">
-      <button type="button" class="past-bar-button" onClick={() => guard.answer(onBackToToday)}>Back to today</button>
-      <p>Past day: <strong>{dayHeading(date)}</strong></p>
-    </div>
-  )
+  // D96: always in view on a past day, in place of the tab. "Back to today" uses
+  // the tap guard, so a double-tap that opens a screen can't leave the day (D103).
+  const pastBar = isPast && <PastBar day={dayHeading(date)} onBackToToday={() => guard.answer(onBackToToday)} />
+  const dayTop = pastBar || <DayTab label={label} day={dayHeading(date)} />
 
-  function showStatus(next: SaveStatus) {
-    setStatus(next)
-    setStatusCount((n) => n + 1)
+  // Told to screen readers once. "Saved" is cleared soon after, so it isn't
+  // read again next to "✓ Saved".
+  function tell(text: string) {
+    setHeard(({ count }) => ({ text, count: count + 1 }))
     window.clearTimeout(timer.current)
-    if (next === 'saved') timer.current = window.setTimeout(() => setStatus('idle'), 2000)
+    if (text === 'Saved') timer.current = window.setTimeout(() => tell(''), 2000)
   }
 
   // Show the new answer straight away, then save it. If saving fails,
   // say so and show what is really saved.
-  function save<T>(update: DayAnswers, write: () => Promise<T>, kept?: (saved: T) => void) {
+  function save<T>(key: string, update: DayAnswers, write: () => Promise<T>, kept?: (saved: T) => void) {
+    const mine = saves.begin(key)
+    let begunByThen = mine
+    setNotSaved(false)
+    tell('')
     setAnswers(update)
     openDay.saveAnswer(write, {
-      saved: () => showStatus('saved'),
-      failed: () => showStatus('failed'),
-      stored: setAnswers,
+      saved: () => {
+        saves.worked(mine)
+        setNotSaved(false)
+        if (saves.isNewest(mine) && shownKey.current === key) tell('Saved')
+        drawAgain((n) => n + 1)
+      },
+      failed: () => {
+        saves.failed(mine)
+        begunByThen = saves.savesBegun()
+        if (saves.isNewest(mine)) {
+          setNotSaved(true)
+          tell(NOT_SAVED)
+        }
+        drawAgain((n) => n + 1)
+      },
+      // The day as it was read again. A question with a newer save keeps its answer.
+      stored: (stored) => {
+        const keep = saves.readAgain(begunByThen)
+        setAnswers((shown) => shown && takeStored(shown, stored, keep))
+        drawAgain((n) => n + 1)
+      },
     }, kept)
   }
 
@@ -145,7 +187,7 @@ export function CheckIn({
 
   function tapRating(itemId: string, value: RatingValue) {
     repeatTap.tap(itemId, answers!.ratings[itemId], value, (next) => {
-      save({ ...answers!, ratings: { ...answers!.ratings, [itemId]: next } }, () =>
+      save(itemId, { ...answers!, ratings: { ...answers!.ratings, [itemId]: next } }, () =>
         saveRating(db, scope, date, itemId, next),
       )
     })
@@ -154,7 +196,7 @@ export function CheckIn({
   function tapAnyBleeding(value: boolean) {
     repeatTap.tap('anyBleeding', answers!.bleeding.anyBleeding, value, (next) => {
       const bleeding = applyBleedingChange(answers!.bleeding, { question: 'anyBleeding', answer: next })
-      save({ ...answers!, bleeding }, () => answerAnyBleeding(db, scope.dataset, date, next), keepBleeding)
+      save('anyBleeding', { ...answers!, bleeding }, () => answerAnyBleeding(db, scope.dataset, date, next), keepBleeding)
     })
   }
 
@@ -163,25 +205,33 @@ export function CheckIn({
     const current = answers!.bleeding.value === 'none' ? null : answers!.bleeding.value
     repeatTap.tap('bleedingKind', current, value, (next) => {
       const bleeding = applyBleedingChange(answers!.bleeding, { question: 'value', answer: next })
-      save({ ...answers!, bleeding }, () => answerBleedingKind(db, scope.dataset, date, next), keepBleeding)
+      save('bleedingKind', { ...answers!, bleeding }, () => answerBleedingKind(db, scope.dataset, date, next), keepBleeding)
     })
   }
 
   function tapPeriodStart(value: boolean) {
     repeatTap.tap('periodStart', answers!.bleeding.periodStart, value, (next) => {
       const bleeding = applyBleedingChange(answers!.bleeding, { question: 'periodStart', answer: next })
-      save({ ...answers!, bleeding }, () => answerPeriodStart(db, scope.dataset, date, next), keepBleeding)
+      save('periodStart', { ...answers!, bleeding }, () => answerPeriodStart(db, scope.dataset, date, next), keepBleeding)
     })
   }
 
   const goTo = (key: string) => {
     setCurrentKey(key)
-    setStatus('idle')
+    saves.opened(key)
+    setNotSaved(false)
+    tell('')
     onListClosed()
     window.scrollTo(0, 0)
   }
   const back = () => goTo(index > 0 ? steps[index - 1].key : steps[0].key)
   const next = () => goTo(index < steps.length - 1 ? steps[index + 1].key : 'done')
+
+  // The "All questions" button is in the bottom bar, and the page may be scrolled.
+  const openList = () => {
+    onShowList()
+    window.scrollTo(0, 0)
+  }
 
   // Closing the list (D65) returns to the question that was open when the
   // list was opened: currentKey doesn't change while the list is open.
@@ -197,7 +247,7 @@ export function CheckIn({
   if (showList) {
     const head = (
       <div class="list-head">
-        <h2>{wording.listHeading}</h2>
+        <h2 ref={listHeading} tabIndex={-1}>{wording.listHeading}</h2>
         <button type="button" class="close-button" aria-label="Close list" onClick={closeList}>
           <span aria-hidden="true">×</span>
         </button>
@@ -210,7 +260,8 @@ export function CheckIn({
         <ol class="question-list">
           {questionList(steps, answers, wording).map((entry) => (
             <li key={entry.key}>
-              <button type="button" class="list-entry" onClick={() => goTo(entry.key)}>
+              {/* D186: guarded, because the button that opens the list is over the entries. */}
+              <button type="button" class="list-entry" onClick={() => guard.answer(() => goTo(entry.key))}>
                 <span class="list-title">{entry.title}</span>
                 <span class={entry.answered ? 'mark mark-answered' : 'mark mark-empty'}>
                   {entry.answered ? 'Answered' : 'Empty'}
@@ -227,51 +278,50 @@ export function CheckIn({
     )
   }
 
-  const statusLine = (
-    <p class={`status status-${status}`} role="status" aria-live="polite" key={statusCount}>
-      {status === 'saved' && 'Saved'}
-      {status === 'failed' && 'Not saved. Please tap your answer again.'}
-    </p>
-  )
-
-  // ----- "Done for today" -----
+  // ----- "Done" -----
   // D147: it reads the day again each time it appears, so it only ever says
-  // what is really saved.
+  // what is really saved. First it waits for any save still running (D187).
   if (!step) {
-    const empty = emptySteps(steps, answers)
+    if (saves.isRunning()) return <p class="loading">Loading…</p>
+    const done = doneScreen(steps, answers, saves.notSaved(), isPast)
+    // These buttons can appear where Next was, so they use the tap guard (D187).
+    const questionButtons = (list: Step[]) => (
+      <ul class="question-list">
+        {list.map((s) => (
+          <li key={s.key}>
+            <button type="button" class="list-entry" onClick={() => guard.answer(() => goTo(s.key))}>
+              {stepTitle(s, wording)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    )
     return (
-      <ReadAgain key={String(onScreen)} openDay={openDay} onRead={setAnswers}>
-        <section class="screen lined">
-          {pastBar}
-          <h2>{wording.doneHeading}</h2>
-          {empty.length === 0 ? (
-            <p>{wording.allAnswered}</p>
-          ) : (
-            <>
-              <p>
-                {empty.length === 1 ? 'One question is' : `${empty.length} questions are`} still empty.
-                Tap one to go back to it, or leave it empty.
-              </p>
-              <ul class="empty-list">
-                {empty.map((s) => (
-                  <li key={s.key}>
-                    <button type="button" class="link-button" onClick={() => goTo(s.key)}>
-                      {stepTitle(s, wording)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <p>
-                Partial days still count. A day with empty answers is kept, and will show as partial.
-              </p>
-            </>
-          )}
-          <nav class="nav">
-            <button type="button" onClick={() => goTo(steps[steps.length - 1].key)}>Back</button>
-          </nav>
-          {pastDaysLink}
-          {update}
-          {reminder}
+      <ReadAgain key={String(onScreen)} openDay={openDay} onRead={setAnswers} onShown={() => guard.screenOpened()}>
+        <section class="screen">
+          {dayTop}
+          <div class="panel done-panel">
+            <Greeting text={done.greeting} large={done.allDone}>{done.allDone && <Book />}</Greeting>
+            {done.line && <p>{done.line}</p>}
+            {done.notSavedLine && <p class="message message-problem">{done.notSavedLine}</p>}
+            {done.notSaved.length > 0 && questionButtons(done.notSaved)}
+            <nav class="nav">
+              <button type="button" onClick={() => goTo(steps[steps.length - 1].key)}>Back</button>
+              <button type="button" onClick={openList}>All questions</button>
+            </nav>
+          </div>
+          <div class="sheet lined">
+            {done.emptyHeading && (
+              <>
+                <h3>{done.emptyHeading}</h3>
+                <p>Tap one to go back to it, or leave it empty.</p>
+                {questionButtons(done.empty)}
+              </>
+            )}
+            {pastDaysLink}
+            {update}
+            {reminder}
+          </div>
         </section>
       </ReadAgain>
     )
@@ -318,65 +368,55 @@ export function CheckIn({
     ]
   }
 
-  // D63: which section this is and how far along, never how much is answered.
-  // D94: screen readers skip the row and the bar, and get one "Section" line,
-  // read in its place before the question. It isn't announced after a tap.
-  const section = sectionOf(step)
-  const fill = barFill(questionnaire, currentKey) ?? 0
+  const statusLine = saves.statusLine(step.key, isAnswered(step, answers))
 
   return (
-    <section class="screen lined">
-      {pastBar}
-      {showsSavesNote(steps, currentKey) && <p class="saves-note">{openingNote}</p>}
-      <div class="progress" aria-hidden="true">
-        <div class="section-row">
-          {sectionNames(steps).map((name) => (
-            <span key={name} class={name === section ? 'section-name section-current' : 'section-name'}>{name}</span>
+    <section class="screen">
+      {dayTop}
+      <SectionPanel bars={sectionBars(questionnaire, currentKey) ?? []} />
+      <div class="sheet lined">
+        {showsSavesNote(steps, currentKey) && <p class="saves-note">{openingNote}</p>}
+        <p class={statusLine === 'saved' ? 'answer-state answer-saved' : 'answer-state'}>
+          {statusLine === 'not-answered' && 'Not answered yet'}
+          {statusLine === 'saved' && '✓ Saved'}
+        </p>
+        <h2 class="question">{question}</h2>
+        {dayNote && <p class="day-note">{dayNote}</p>}
+        <div class="choices">
+          {choices.map((c) => (
+            <button
+              type="button"
+              class="choice"
+              aria-pressed={c.pressed}
+              onClick={() => guard.answer(c.onTap)}
+              key={c.label}
+            >
+              <span class="choice-label">{c.label}</span>
+              {c.detail && <span class="choice-detail">{c.detail}</span>}
+            </button>
           ))}
         </div>
-        <div class="progress-bar">
-          <div class="progress-fill" style={{ width: `${fill * 100}%` }} />
-        </div>
+        {note && <p class="note">{note}</p>}
+        <p class="hint">Tap a chosen answer again to clear it. You can skip any question.</p>
+        <BottomBar screenKey={currentKey} notSaved={notSaved} heard={heard}>
+          <button type="button" class="bottom-side" onClick={back} disabled={index === 0}>Back</button>
+          <button type="button" class="bottom-middle" onClick={openList}>All questions</button>
+          <button type="button" class="bottom-side main-button" onClick={next}>Next</button>
+        </BottomBar>
+        {pastDaysLink}
+        {update}
+        {reminder}
       </div>
-      <p class="visually-hidden">Section: {section}</p>
-      <p class="answer-state">{!isAnswered(step, answers) && 'Not answered yet'}</p>
-      <h2 class="question">{question}</h2>
-      {dayNote && <p class="day-note">{dayNote}</p>}
-      <div class="choices">
-        {choices.map((c) => (
-          <button
-            type="button"
-            class="choice"
-            aria-pressed={c.pressed}
-            onClick={() => guard.answer(c.onTap)}
-            key={c.label}
-          >
-            <span class="choice-label">{c.label}</span>
-            {c.detail && <span class="choice-detail">{c.detail}</span>}
-          </button>
-        ))}
-      </div>
-      {note && <p class="note">{note}</p>}
-      <p class="hint">Tap a chosen answer again to clear it. You can skip any question.</p>
-      <div class="footer">
-        {statusLine}
-        <nav class="nav">
-          <button type="button" onClick={back} disabled={index === 0}>Back</button>
-          <button type="button" class="main-button" onClick={next}>Next</button>
-        </nav>
-      </div>
-      {pastDaysLink}
-      {update}
-      {reminder}
     </section>
   )
 }
 
 // Shows only "Loading…" until the day has been read from storage again, then
 // everything at once, so nothing moves under a finger (D147, D181).
-function ReadAgain({ openDay, onRead, children }: {
+function ReadAgain({ openDay, onRead, onShown, children }: {
   openDay: OpenDay
   onRead: (stored: DayAnswers) => void
+  onShown: () => void // its buttons have just appeared
   children: ComponentChildren
 }) {
   const [isRead, setIsRead] = useState(false)
@@ -388,5 +428,8 @@ function ReadAgain({ openDay, onRead, children }: {
     }),
     [openDay],
   )
+  useLayoutEffect(() => {
+    if (isRead) onShown()
+  }, [isRead])
   return isRead ? <>{children}</> : <p class="loading">Loading…</p>
 }

@@ -29,8 +29,6 @@ export const PERIOD_START_NOTE =
 export interface DayWording {
   anyBleeding: string
   listHeading: string
-  doneHeading: string
-  allAnswered: string
 }
 
 // pastDay: the open past day as a heading, e.g. "Tuesday 22 December". null = today.
@@ -39,15 +37,11 @@ export function dayWording(pastDay: string | null): DayWording {
     return {
       anyBleeding: BLEEDING_QUESTIONS.anyBleeding,
       listHeading: 'All questions for today',
-      doneHeading: 'Done for today',
-      allAnswered: 'Every question for today has an answer.',
     }
   }
   return {
     anyBleeding: 'Did you have any bleeding or spotting on this day?',
     listHeading: `All questions for ${pastDay}`,
-    doneHeading: `Done for ${pastDay}`,
-    allAnswered: 'Every question for this day has an answer.',
   }
 }
 
@@ -104,6 +98,46 @@ export function reminderPlace(steps: Step[], currentKey: string, onPastDay: bool
   return currentKey === steps[0]?.key ? 'first' : null
 }
 
+// D186, D187: the words on "Done". It never says answers are saved when nothing
+// is answered, or when a save failed, and never "All done" with anything missing.
+export interface DoneScreen {
+  greeting: string
+  allDone: boolean // the larger greeting, with the small book
+  line: string | null // null: the "not saved" box takes its place
+  notSaved: Step[]
+  notSavedLine: string | null
+  empty: Step[] // still empty, without the ones already in the box
+  emptyHeading: string | null
+}
+
+// notSavedKeys: questions with a failed save (see saveState.ts).
+export function doneScreen(steps: Step[], answers: DayAnswers, notSavedKeys: string[], onPastDay: boolean): DoneScreen {
+  const day = onPastDay ? 'this day' : 'today'
+  const missing = emptySteps(steps, answers)
+  const notSaved = steps.filter((step) => notSavedKeys.includes(step.key))
+  const empty = missing.filter((step) => !notSaved.includes(step))
+  const allDone = missing.length === 0 && notSaved.length === 0
+
+  let line: string | null = 'Your answers are saved. Partial days still count.'
+  if (notSaved.length > 0) line = null
+  else if (allDone) line = `Your answers for ${day} are saved.`
+  else if (missing.length === steps.length) line = "Nothing is answered yet. It's fine to leave this day empty."
+
+  return {
+    greeting: allDone ? 'All done' : `That's it for ${day}`,
+    allDone,
+    line,
+    notSaved,
+    notSavedLine: notSaved.length === 0 ? null
+      : notSaved.length === 1 ? "An answer wasn't saved. Tap the question to check it."
+      : `${notSaved.length} answers weren't saved. Tap each question to check it.`,
+    empty,
+    emptyHeading: empty.length === 0 ? null
+      : empty.length === 1 ? 'One question is still empty'
+      : `${empty.length} questions are still empty`,
+  }
+}
+
 // D63: the three sections shown above the question. Our own names, from the
 // groups the code already has. They never come from the question file.
 export type Section = 'Bleeding' | 'Symptoms' | 'Impact'
@@ -113,25 +147,38 @@ export function sectionOf(step: Step): Section {
   return step.item.group === 'symptom' ? 'Symptoms' : 'Impact'
 }
 
-// Each section once, in the order its screens come today.
-export function sectionNames(steps: Step[]): Section[] {
-  return [...new Set(steps.map(sectionOf))]
+// D94, D186: one bar for each section, in the order their screens come. Passed
+// sections are full, later ones empty, and the current one fills as the person
+// moves through it. fill is from 0 to 1.
+//
+// They are worked out from the longest possible day (a bleeding Yes, with both
+// follow-up questions), and never given the answers, so no answer can ever move
+// them: only going to another question does. null = no bars ("Done").
+export interface SectionBar {
+  name: Section
+  fill: number
+  isCurrent: boolean
 }
 
-// D63, D94: how full the progress bar is, from 0 to 1. It is worked out from
-// the longest possible day (a bleeding Yes, with both follow-up questions),
-// and is never given the answers, so no answer can ever move it: only going
-// to another question does. null = no bar ("Done for today").
 const LONGEST_DAY: DayAnswers = {
   ratings: {},
   bleeding: { anyBleeding: true, value: null, periodStart: null },
 }
 
-export function barFill(questionnaire: Questionnaire, currentKey: string): number | null {
+export function sectionBars(questionnaire: Questionnaire, currentKey: string): SectionBar[] | null {
   const all = buildSteps(questionnaire, LONGEST_DAY)
   const position = all.findIndex((step) => step.key === currentKey)
-  return position === -1 ? null : (position + 1) / all.length
+  if (position === -1) return null
+  const names = [...new Set(all.map(sectionOf))]
+  return names.map((name) => {
+    const reached = all.filter((step, i) => i <= position && sectionOf(step) === name).length
+    const total = all.filter((step) => sectionOf(step) === name).length
+    return { name, fill: reached / total, isCurrent: name === sectionOf(all[position]) }
+  })
 }
+
+// Shown in the bottom bar, and told to screen readers, when a save fails.
+export const NOT_SAVED = 'Not saved. Please tap your answer again.'
 
 // D63: the "you can stop at any time" note shows on the first screen only.
 export const SAVES_NOTE = 'Every answer saves as soon as you tap it. You can stop at any time.'
@@ -150,7 +197,7 @@ export function showsPastDaysLink(steps: Step[], currentKey: string, onPastDay: 
   return onDone || (!onPastDay && currentKey === steps[0]?.key)
 }
 
-// Every screen still empty, in order (for the "Done for today" list).
+// Every screen still empty, in order (for the list on "Done").
 export function emptySteps(steps: Step[], answers: DayAnswers): Step[] {
   return steps.filter((step) => !isAnswered(step, answers))
 }

@@ -5,8 +5,9 @@
 //
 // Whether it is due on that screen: see reminderDue.ts (D106).
 
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import type { ReminderPlace } from '../checkin/flow.ts'
+import { createTapGuard } from '../checkin/tapGuard.ts'
 import type { TrackerDatabase } from '../storage/db.ts'
 import { isBackupReminderDue } from './reminderDue.ts'
 
@@ -32,13 +33,20 @@ export function BackupReminder({ db, place, onBackUp }: Props) {
     }
   }, [db, place])
 
+  // On "Done" it can appear where Next was, so for a moment "Back up now"
+  // ignores taps there (D187).
+  const [guard] = useState(() => createTapGuard())
+  useLayoutEffect(() => {
+    if (place === 'done') guard.screenOpened()
+  }, [guard, place, due])
+
   if (!due) return null
 
   return (
     <div class="backup-reminder" role="note">
       <p>Your answers are stored only on this phone. Back up to keep a safe copy.</p>
       <p class="backup-reminder-actions">
-        <button type="button" class="wide" onClick={onBackUp}>Back up now</button>
+        <button type="button" class="wide" onClick={() => guard.answer(onBackUp)}>Back up now</button>
         <button type="button" class="link-button" aria-expanded={showWhy} onClick={() => setShowWhy(!showWhy)}>
           Why?
         </button>

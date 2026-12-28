@@ -12,6 +12,7 @@ const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.m
 const app = read('../src/app.tsx')
 const checkIn = read('../src/checkin/CheckIn.tsx')
 const page = read('../src/checkin/PastDaysPage.tsx')
+const frame = read('../src/checkin/QuestionFrame.tsx')
 const css = read('../src/index.css')
 
 describe('the open past day (D96)', () => {
@@ -79,8 +80,21 @@ describe('the check-in day (D147)', () => {
     expect(onReturn).toMatch(/\n      setToday\(next\.today\)\n      if \(next\.today\.date === today\.date\) return\n/)
   })
 
-  it('the 0.4 second guard restarts when the before-03:00 line comes or goes, because the buttons move', () => {
-    expect(checkIn).toContain('[guard, currentKey, showList, onScreen, loaded, afterMidnightNote])')
+  it('the 0.4 second guard restarts when the before-03:00 line or the tab changes, because the buttons may move', () => {
+    expect(checkIn).toContain('[guard, currentKey, showList, onScreen, loaded, afterMidnightNote, label])')
+  })
+})
+
+describe('the day at the top of the check-in (D186, D187)', () => {
+  it('the tab follows the tested rule, only when a screen opens or on coming back, never on a tap', () => {
+    expect(checkIn).toContain('useMemo(() => dayLabel(date, new Date()), [date, currentKey, showList, onScreen, visit])')
+    expect(app).toContain('visit={today}') // set again on every return to the app
+  })
+
+  it('a past day shows its bar instead of the tab, so the date is there once', () => {
+    expect(checkIn).toContain('const dayTop = pastBar || <DayTab label={label} day={dayHeading(date)} />')
+    expect(checkIn.match(/<DayTab /g)).toHaveLength(1)
+    expect(app).not.toContain('dayHeading')
   })
 })
 
@@ -94,8 +108,10 @@ describe('the first-screen note (D103)', () => {
 
 describe('the pinned bars (D96, D103)', () => {
   it('the bar is on all three past-day screens', () => {
-    expect(checkIn).toContain('const pastBar = isPast && (')
-    expect(checkIn.match(/\{pastBar\}/g)).toHaveLength(3)
+    expect(checkIn).toContain('const pastBar = isPast && <PastBar ')
+    // The question and "Done" draw it through dayTop, the list next to its own bar.
+    expect(checkIn.match(/\{dayTop\}/g)).toHaveLength(2)
+    expect(checkIn.match(/\{pastBar\}/g)).toHaveLength(1)
   })
 
   it('on the list, both bars are pinned as one block, so they cannot overlap', () => {
@@ -111,7 +127,7 @@ describe('the pinned bars (D96, D103)', () => {
   })
 
   it('new styles use relative text sizes and colour variables only (D75)', () => {
-    for (const name of ['past-bar', 'past-bar-button', 'pinned-bars', 'past-days-link', 'day-status']) {
+    for (const name of ['day-tab', 'day-word', 'past-bar', 'past-bar-button', 'pinned-bars', 'past-days-link', 'day-status']) {
       const body = css.match(new RegExp(`\\n\\.${name} \\{([^}]*)\\}`))?.[1]
       expect(body, name).toBeDefined()
       for (const size of body!.match(/font-size:[^;]*/g) ?? []) expect(size, name).toMatch(/^font-size:\s*[\d.]+r?em$/)
@@ -134,7 +150,7 @@ describe('the list of past days', () => {
 })
 
 describe('"Past days" on the "All questions" list (D104)', () => {
-  const list = checkIn.slice(checkIn.indexOf('if (showList)'), checkIn.indexOf('const statusLine'))
+  const list = checkIn.slice(checkIn.indexOf('if (showList)'), checkIn.indexOf('// ----- "Done"'))
   const LINK = '<button type="button" class="link-button" onClick={() => guard.answer(onPastDays)}>Past days</button>'
 
   it('is below the last question, for today and past days alike, and uses the tap guard', () => {
@@ -144,9 +160,9 @@ describe('"Past days" on the "All questions" list (D104)', () => {
 
   it('is not in the header or the pinned bars', () => {
     const header = app.slice(app.indexOf('<header class="top">'), app.indexOf('</header>'))
-    const bar = checkIn.slice(checkIn.indexOf('const pastBar'), checkIn.indexOf('function showStatus'))
+    const bar = checkIn.slice(checkIn.indexOf('const pastBar'), checkIn.indexOf('function tell'))
     const head = list.slice(list.indexOf('const head'), list.indexOf('return ('))
-    for (const part of [header, bar, head]) expect(part).not.toMatch(/Past days|onPastDays/)
+    for (const part of [header, bar, frame, head]) expect(part).not.toMatch(/Past days|onPastDays/)
   })
 
   it('closing the past days list goes back to where it was opened from, on the same day', () => {
