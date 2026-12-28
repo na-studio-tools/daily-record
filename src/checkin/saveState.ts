@@ -17,6 +17,11 @@ const groupOf = (key: string) => (BLEEDING_KEYS.includes(key) ? 'bleeding' : key
 
 export type StatusLine = 'not-answered' | 'saved' | 'empty'
 
+// The line in the bottom bar after a failed save. 'here': it is the question on
+// screen, so the answer can be tapped again. 'earlier': it is another question,
+// and tapping the line opens it.
+export type FailedLine = { kind: 'here' } | { kind: 'earlier'; key: string }
+
 interface Group {
   newest: number // the number of its newest save
   running: boolean // that newest save hasn't ended
@@ -38,6 +43,9 @@ export interface SaveState {
   savesBegun(): number
   statusLine(key: string, isAnswered: boolean): StatusLine
   notSaved(): string[] // questions with a failed save, for the box on "Done"
+  // The same questions, for the bottom bar. order: today's questions. With
+  // several, the first in that order. null = no line.
+  failedLine(currentKey: string, order: string[]): FailedLine | null
 }
 
 export function createSaveState(): SaveState {
@@ -96,6 +104,12 @@ export function createSaveState(): SaveState {
       return isAnswered ? 'saved' : 'not-answered'
     },
     notSaved: () => [...notSaved],
+    failedLine(currentKey, order) {
+      // While the answer is being saved again, its own line is hidden.
+      if (notSaved.has(currentKey) && !groups.get(groupOf(currentKey))!.running) return { kind: 'here' }
+      const key = order.find((each) => each !== currentKey && notSaved.has(each))
+      return key === undefined ? null : { kind: 'earlier', key }
+    },
   }
 }
 

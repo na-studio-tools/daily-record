@@ -179,6 +179,9 @@ export function sectionBars(questionnaire: Questionnaire, currentKey: string): S
 
 // Shown in the bottom bar, and told to screen readers, when a save fails.
 export const NOT_SAVED = 'Not saved. Please tap your answer again.'
+// On any other question. Never "tap your answer again" there: that could clear an
+// answer that is saved. The second part is underlined, because the line is a button.
+export const EARLIER_NOT_SAVED = ["An earlier answer wasn't saved.", 'Check it.']
 
 // D63: the "you can stop at any time" note shows on the first screen only.
 export const SAVES_NOTE = 'Every answer saves as soon as you tap it. You can stop at any time.'

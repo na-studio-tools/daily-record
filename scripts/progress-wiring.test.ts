@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { EARLIER_NOT_SAVED, NOT_SAVED } from '../src/checkin/flow.ts'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const checkIn = read('../src/checkin/CheckIn.tsx')
@@ -84,9 +85,9 @@ describe('the line above the question (D186)', () => {
 
 describe('the bottom bar (D186, D187)', () => {
   it('holds Back, All questions and Next, in that order, on the question screen only', () => {
-    const bar = screen.slice(screen.indexOf('<BottomBar '), screen.indexOf('</BottomBar>'))
+    const bar = screen.slice(screen.indexOf('<BottomBar'), screen.indexOf('</BottomBar>'))
     expect([...bar.matchAll(/onClick=\{(\w+)\}/g)].map((m) => m[1])).toEqual(['back', 'openList', 'next'])
-    expect(checkIn.match(/<BottomBar /g)).toHaveLength(1)
+    expect(checkIn.match(/<BottomBar\b/g)).toHaveLength(1)
   })
 
   it('is fixed, solid, and as wide as the page column', () => {
@@ -97,9 +98,20 @@ describe('the bottom bar (D186, D187)', () => {
     expect(width(rule)).toBe(width(css.match(/\nmain \{([^}]*)\}/)![1]))
   })
 
-  it('"Not saved" sits above the buttons, so they do not move', () => {
-    expect(frame.indexOf('class="not-saved"')).toBeGreaterThan(-1)
-    expect(frame.indexOf('class="not-saved"')).toBeLessThan(frame.indexOf('<nav class="bottom-buttons">'))
+  it('both "not saved" lines sit above the buttons, so they do not move', () => {
+    for (const line of ['class="not-saved"', 'class="not-saved not-saved-earlier"']) {
+      expect(frame.split(line), line).toHaveLength(2)
+      expect(frame.indexOf(line)).toBeLessThan(frame.indexOf('<nav class="bottom-buttons">'))
+    }
+  })
+
+  it('"tap your answer again" is only ever on the question it belongs to', () => {
+    expect(frame).toContain(`{failed?.kind === 'here' && <p class="not-saved" aria-hidden="true">{NOT_SAVED}</p>}`)
+    expect(frame.match(/\{NOT_SAVED\}/g)).toHaveLength(1)
+    expect(checkIn).toContain('if (saves.isNewest(mine) && shownKey.current === key) tell(NOT_SAVED)')
+    expect(checkIn).toContain('saves.failedLine(currentKey, buildSteps(questionnaire, answers).map((s) => s.key))')
+    expect(NOT_SAVED).toBe('Not saved. Please tap your answer again.')
+    expect(EARLIER_NOT_SAVED.join(' ')).toBe("An earlier answer wasn't saved. Check it.")
   })
 
   it('the page leaves room for it, measured, and never scrolls by itself after a save', () => {
@@ -116,14 +128,17 @@ describe('the bottom bar (D186, D187)', () => {
   it('screen readers are told once after a tap, and nothing when only the question changes', () => {
     expect(frame).toContain('<p class="visually-hidden" role="status"><span key={heard.count}>{heard.text}</span></p>')
     expect((checkIn + frame).match(/role="status"/g)).toHaveLength(1)
-    expect([...checkIn.matchAll(/(?<!function )\btell\(([^)]*)\)/g)].map((m) => m[1]).sort()).toEqual(["''", "''", "''", "'Saved'", 'NOT_SAVED'])
-    expect(checkIn).toMatch(/const goTo = \(key: string\) => \{\s*setCurrentKey\(key\)\s*saves\.opened\(key\)\s*setNotSaved\(false\)\s*tell\(''\)/)
+    expect([...checkIn.matchAll(/(?<!function )\btell\(([^)]*)\)/g)].map((m) => m[1]).sort()).toEqual(["''", "''", "''", "'Saved'", "EARLIER_NOT_SAVED.join(' '", 'NOT_SAVED'])
+    // The line about an earlier answer: once for each failed answer, only while a question shows.
+    expect(checkIn).toContain('if (earlier === null || showList || !onScreen) return')
+    expect(checkIn).toContain('if (others.every((key) => toldEarlier.current.includes(key))) return')
+    expect(checkIn).toMatch(/const goTo = \(key: string\) => \{\s*setCurrentKey\(key\)\s*saves\.opened\(key\)\s*tell\(''\)/)
   })
 })
 
 it('new styles use relative text sizes and colour variables only (D75)', () => {
   const names = ['saves-note', 'panel', 'sections', 'section', 'section-bar', 'section-fill', 'section-name', 'section-current',
-    'answer-state', 'answer-saved', 'question', 'bottom-bar', 'bottom-buttons', 'bottom-side', 'not-saved', 'greeting', 'greeting-large']
+    'answer-state', 'answer-saved', 'question', 'bottom-bar', 'bottom-buttons', 'bottom-side', 'not-saved', 'not-saved-earlier', 'greeting', 'greeting-large']
   for (const name of names) {
     const body = css.match(new RegExp(`\\n\\.${name} \\{([^}]*)\\}`))?.[1]
     expect(body, name).toBeDefined()

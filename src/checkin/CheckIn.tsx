@@ -13,7 +13,7 @@ import {
 } from '../storage/records.ts'
 import type { Watch } from '../storage/stuck.ts'
 import {
-  BLEEDING_QUESTIONS, NOT_SAVED, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, buildSteps, dayWording, doneScreen,
+  BLEEDING_QUESTIONS, EARLIER_NOT_SAVED, NOT_SAVED, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, buildSteps, dayWording, doneScreen,
   firstUnansweredKey, isAnswered, questionList, reminderPlace, sectionBars, showsPastDaysLink,
   showsSavesNote, stepTitle,
   type DayAnswers, type ReminderPlace, type Step,
@@ -54,7 +54,6 @@ export function CheckIn({
 }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
   const [currentKey, setCurrentKey] = useState<string>('')
-  const [notSaved, setNotSaved] = useState(false) // the line in the bottom bar
   const [heard, setHeard] = useState({ text: '', count: 0 }) // what screen readers are told after a tap
   // The first screen's note. Chosen once, when the day opens, so it never
   // changes after an answer and the buttons don't move (D103).
@@ -103,6 +102,28 @@ export function CheckIn({
     guard.screenOpened()
   }, [guard, currentKey, showList, onScreen, loaded, afterMidnightNote, label])
 
+  // The line about a failed save, in the bottom bar. On another question than the
+  // failed one it is a button. It can appear under a finger, so it has its own
+  // guard: it ignores taps for a moment after it appears, and after a screen opens.
+  const failed = answers && saves.failedLine(currentKey, buildSteps(questionnaire, answers).map((s) => s.key))
+  const earlier = failed?.kind === 'earlier' ? failed.key : null
+  const [earlierGuard] = useState(() => createTapGuard())
+  useLayoutEffect(() => {
+    earlierGuard.screenOpened()
+  }, [earlierGuard, earlier, currentKey, showList, onScreen, loaded, afterMidnightNote, label])
+
+  // Screen readers hear that line once for each failed answer, when it shows.
+  const toldEarlier = useRef<string[]>([])
+  useEffect(() => {
+    const stillFailed = saves.notSaved()
+    toldEarlier.current = toldEarlier.current.filter((key) => stillFailed.includes(key))
+    if (earlier === null || showList || !onScreen) return
+    const others = stillFailed.filter((key) => key !== currentKey)
+    if (others.every((key) => toldEarlier.current.includes(key))) return
+    toldEarlier.current = others
+    tell(EARLIER_NOT_SAVED.join(' '))
+  })
+
   // The button that opened the list is gone, so keyboards and screen readers
   // move to its heading, as on the help page (D95).
   const listHeading = useRef<HTMLHeadingElement>(null)
@@ -138,12 +159,12 @@ export function CheckIn({
   const pastBar = isPast && <PastBar day={dayHeading(date)} onBackToToday={() => guard.answer(onBackToToday)} />
   const dayTop = pastBar || <DayTab label={label} day={dayHeading(date)} />
 
-  // Told to screen readers once. "Saved" is cleared soon after, so it isn't
-  // read again next to "✓ Saved".
+  // Told to screen readers once, and cleared soon after, so it isn't read again
+  // next to the same words on screen. (On screen, NOT_SAVED is hidden from them.)
   function tell(text: string) {
     setHeard(({ count }) => ({ text, count: count + 1 }))
     window.clearTimeout(timer.current)
-    if (text === 'Saved') timer.current = window.setTimeout(() => tell(''), 2000)
+    if (text !== '' && text !== NOT_SAVED) timer.current = window.setTimeout(() => tell(''), 2000)
   }
 
   // Show the new answer straight away, then save it. If saving fails,
@@ -151,23 +172,18 @@ export function CheckIn({
   function save<T>(key: string, update: DayAnswers, write: () => Promise<T>, kept?: (saved: T) => void) {
     const mine = saves.begin(key)
     let begunByThen = mine
-    setNotSaved(false)
     tell('')
     setAnswers(update)
     openDay.saveAnswer(write, {
       saved: () => {
         saves.worked(mine)
-        setNotSaved(false)
         if (saves.isNewest(mine) && shownKey.current === key) tell('Saved')
         drawAgain((n) => n + 1)
       },
       failed: () => {
         saves.failed(mine)
         begunByThen = saves.savesBegun()
-        if (saves.isNewest(mine)) {
-          setNotSaved(true)
-          tell(NOT_SAVED)
-        }
+        if (saves.isNewest(mine) && shownKey.current === key) tell(NOT_SAVED)
         drawAgain((n) => n + 1)
       },
       // The day as it was read again. A question with a newer save keeps its answer.
@@ -219,7 +235,6 @@ export function CheckIn({
   const goTo = (key: string) => {
     setCurrentKey(key)
     saves.opened(key)
-    setNotSaved(false)
     tell('')
     onListClosed()
     window.scrollTo(0, 0)
@@ -398,7 +413,12 @@ export function CheckIn({
         </div>
         {note && <p class="note">{note}</p>}
         <p class="hint">Tap a chosen answer again to clear it. You can skip any question.</p>
-        <BottomBar screenKey={currentKey} notSaved={notSaved} heard={heard}>
+        <BottomBar
+          screenKey={currentKey}
+          failed={failed}
+          onCheckEarlier={() => earlierGuard.answer(() => earlier !== null && goTo(earlier))}
+          heard={heard}
+        >
           <button type="button" class="bottom-side" onClick={back} disabled={index === 0}>Back</button>
           <button type="button" class="bottom-middle" onClick={openList}>All questions</button>
           <button type="button" class="bottom-side main-button" onClick={next}>Next</button>

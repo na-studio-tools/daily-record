@@ -5,7 +5,8 @@
 
 import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
-import { NOT_SAVED, type SectionBar } from './flow.ts'
+import { EARLIER_NOT_SAVED, NOT_SAVED, type SectionBar } from './flow.ts'
+import type { FailedLine } from './saveState.ts'
 
 // Today: a tab joined to the panel below it.
 export function DayTab({ label, day }: { label: string; day: string }) {
@@ -45,12 +46,13 @@ export function SectionPanel({ bars }: { bars: SectionBar[] }) {
   )
 }
 
-// Fixed to the bottom of the screen. notSaved: the last save failed; its line sits
-// above the buttons, so they don't move. heard: what screen readers are told
+// Fixed to the bottom of the screen. failed: a save failed, on this question or on
+// another one; the line sits above the buttons, so they don't move. heard: what screen readers are told
 // after a tap (a new count means "say it again").
-export function BottomBar({ screenKey, notSaved, heard, children }: {
+export function BottomBar({ screenKey, failed, onCheckEarlier, heard, children }: {
   screenKey: string
-  notSaved: boolean
+  failed: FailedLine | null
+  onCheckEarlier: () => void
   heard: { text: string; count: number }
   children: ComponentChildren
 }) {
@@ -59,7 +61,12 @@ export function BottomBar({ screenKey, notSaved, heard, children }: {
   return (
     <div class="bottom-bar" ref={bar}>
       <p class="visually-hidden" role="status"><span key={heard.count}>{heard.text}</span></p>
-      {notSaved && <p class="not-saved" aria-hidden="true">{NOT_SAVED}</p>}
+      {failed?.kind === 'here' && <p class="not-saved" aria-hidden="true">{NOT_SAVED}</p>}
+      {failed?.kind === 'earlier' && (
+        <button type="button" class="not-saved not-saved-earlier" onClick={onCheckEarlier}>
+          {EARLIER_NOT_SAVED[0]} <span class="underlined">{EARLIER_NOT_SAVED[1]}</span>
+        </button>
+      )}
       <nav class="bottom-buttons">{children}</nav>
     </div>
   )

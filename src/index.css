@@ -233,6 +233,10 @@ a { color: var(--accent); font-weight: 700; }
   text-align: center;
 }
 
+/* The same line about another question: a button, 44px high or more. */
+.not-saved-earlier { width: 100%; min-height: 2.5rem; padding: 0.3rem 0.1rem; font-weight: 400; }
+.underlined { font-weight: 600; text-decoration: underline; }
+
 /* ----- The question itself, on the ruled lines ----- */
 .sheet { margin-top: 0.35rem; }
 .saves-note { margin: 0; font-size: 0.95rem; line-height: var(--row); }
@@ -284,7 +288,7 @@ a { color: var(--accent); font-weight: 700; }
   gap: 0.75rem;
   margin: 0.5rem 0;
   font-family: var(--font-greeting);
-  font-size: 2.9444rem; /* 53px */
+  font-size: 2.1rem; /* about 38px: "That's it for this day" fits on one line */
   font-weight: 400;
   line-height: 1;
 }

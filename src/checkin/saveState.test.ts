@@ -180,3 +180,71 @@ describe('the "not saved" box on "Done" (D187)', () => {
     expect(saves.isRunning()).toBe(false)
   })
 })
+
+describe('the line in the bottom bar after a failed save', () => {
+  const ORDER = ['anyBleeding', 'item01', 'item02', 'item03']
+  const here = { kind: 'here' }
+  const earlier = (key: string) => ({ kind: 'earlier', key })
+
+  it('on the question that is still showing: "tap your answer again"', () => {
+    const saves = createSaveState()
+    expect(saves.failedLine(Q, ORDER)).toBeNull()
+    const save = saves.begin(Q)
+    expect(saves.failedLine(Q, ORDER)).toBeNull()
+    saves.failed(save)
+    expect(saves.failedLine(Q, ORDER)).toEqual(here)
+    // Tapped again: hidden while that runs, and gone once it worked.
+    const again = saves.begin(Q)
+    expect(saves.failedLine(Q, ORDER)).toBeNull()
+    saves.worked(again)
+    expect(saves.failedLine(Q, ORDER)).toBeNull()
+  })
+
+  it('fails after Next, then the next question is answered: the line stays, and leads to the failed question only', () => {
+    const saves = createSaveState()
+    const slow = saves.begin('item01')
+    saves.opened('item02')
+    saves.failed(slow)
+    expect(saves.failedLine('item02', ORDER)).toEqual(earlier('item01')) // never "here": item02 has nothing to tap again
+    const next = saves.begin('item02')
+    expect(saves.failedLine('item02', ORDER)).toEqual(earlier('item01'))
+    saves.worked(next)
+    expect(saves.failedLine('item02', ORDER)).toEqual(earlier('item01'))
+    expect(saves.statusLine('item02', true)).toBe('saved')
+    // Following it: item02 is left saved, and item01 shows what is stored.
+    saves.readAgain(1)
+    saves.opened('item01')
+    expect(saves.failedLine('item01', ORDER)).toBeNull()
+    expect(saves.statusLine('item01', false)).toBe('not-answered')
+    expect(saves.statusLine('item02', true)).toBe('saved')
+    expect(saves.notSaved()).toEqual([]) // the same rule as the box on "Done"
+  })
+
+  it('two failures: the first in question order, then the other one', () => {
+    const saves = createSaveState()
+    saves.failed(saves.begin('item02'))
+    saves.failed(saves.begin('item01'))
+    expect(saves.failedLine('item03', ORDER)).toEqual(earlier('item01'))
+    expect(saves.failedLine('item01', ORDER)).toEqual(here)
+    saves.opened('item01')
+    expect(saves.failedLine('item01', ORDER)).toEqual(earlier('item02'))
+    saves.opened('item02')
+    expect(saves.failedLine('item02', ORDER)).toBeNull()
+  })
+
+  it('goes when a newer save for that question has worked', () => {
+    const saves = createSaveState()
+    const first = saves.begin('item01')
+    const second = saves.begin('item01')
+    saves.failed(first)
+    expect(saves.failedLine('item02', ORDER)).toEqual(earlier('item01'))
+    saves.worked(second)
+    expect(saves.failedLine('item02', ORDER)).toBeNull()
+  })
+
+  it('never leads to a question that is not asked any more', () => {
+    const saves = createSaveState()
+    saves.failed(saves.begin('periodStart'))
+    expect(saves.failedLine('item01', ORDER)).toBeNull()
+  })
+})

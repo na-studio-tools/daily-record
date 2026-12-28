@@ -64,7 +64,7 @@ describe('a normal build', () => {
       'licences/OFL-NanumPenScript.txt',
     ])
     // Everything else is needed: the page, its code and its styles.
-    expect(files.filter((file) => file.needed).map((file) => file.path.replace(/-[\w-]+\./, '.'))).toEqual([
+    expect(files.filter((file) => file.needed).map((file) => file.path.replace(/-[\w-]+\./, '.')).sort()).toEqual([
       'assets/index.css', 'assets/index.js', 'index.html',
     ])
   })

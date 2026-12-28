@@ -41,6 +41,20 @@ describe('navigation buttons are never blocked (D52)', () => {
   })
 })
 
+describe('the line about an earlier answer that was not saved', () => {
+  const checkIn = readFileSync(fileURLToPath(new URL('../src/checkin/CheckIn.tsx', import.meta.url)), 'utf8')
+
+  it('ignores taps for 0.4 seconds after it appears, or leads somewhere else, and after a screen opens', () => {
+    expect(checkIn).toMatch(/earlierGuard\.screenOpened\(\)\s*\}, \[earlierGuard, earlier, currentKey, showList, onScreen, loaded, afterMidnightNote, label\]\)/)
+    expect(checkIn).toContain('onCheckEarlier={() => earlierGuard.answer(() => earlier !== null && goTo(earlier))}')
+  })
+
+  it('has its own guard, so the answers are not blocked when it appears', () => {
+    expect(checkIn).toContain('[guard, currentKey, showList, onScreen, loaded, afterMidnightNote, label])')
+    expect(checkIn.match(/earlierGuard\./g)).toHaveLength(2)
+  })
+})
+
 describe('the guard on "Done" (D187)', () => {
   it('starts when its buttons appear, not while "Loading…" shows', () => {
     const checkIn = readFileSync(fileURLToPath(new URL('../src/checkin/CheckIn.tsx', import.meta.url)), 'utf8')
@@ -77,7 +91,7 @@ describe('every answer goes through the D108 rule', () => {
   })
 
   it('what is said about a save changes only when something is saved, so an ignored tap leaves it alone', () => {
-    for (const change of ['saves.begin(', 'saves.worked(', 'saves.failed(', 'saves.readAgain(', "tell('Saved')", 'tell(NOT_SAVED)', 'setNotSaved(true)']) {
+    for (const change of ['saves.begin(', 'saves.worked(', 'saves.failed(', 'saves.readAgain(', "tell('Saved')", 'tell(NOT_SAVED)']) {
       expect(checkIn.split(change), change).toHaveLength(2)
       expect(body('save'), change).toContain(change)
     }
