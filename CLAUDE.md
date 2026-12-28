@@ -132,7 +132,7 @@ Published 28 Dec (version 11d0ca88), laptop hand test and phone check passed, in
 - D186, D187, named exceptions to D52: the questions in the "All questions" list and, on "Done", the listed questions, "Past days" (a past day only, D189) and "Back up now" ignore taps for 0.4 seconds after they appear. "Get help now", Back, Next and "All questions" are never blocked, except just after the menu closes (D189) or another screen opens (D194).
 
 ## The menu (D160, D189): Home build, part 2, step 1. Built 28 Dec, not published
-It goes online together with Home. Laptop hand test and phone check still to do.
+It goes online together with Home. Laptop hand test passed 28 Dec; phone check still to do.
 - Three lines (screen readers: "Menu") at the left of the top row, on every screen except "Get help now" (D88), and never while the database can't be used. The row keeps its height.
 - The menu (`src/Menu.tsx`) is the browser's own modal dialog, named "Menu". It slides in from the left in 0.22 seconds, or appears at once if the phone asks for less motion. 326px wide, always leaving at least 44px of the page, which is dimmed. × is exactly where the three lines were; "Get help now" is on the right. The coloured tabs at its edge are decoration only.
 - It closes with ×, a tap beside it, or Escape, and leads back to the same question, day and scroll position. While it is open, the page behind can't be scrolled, tapped or reached by keyboard or screen reader. Closing it moves the focus back to the three lines; a page opened from it moves the focus to its heading.
@@ -151,7 +151,7 @@ It goes online together with Home. Laptop hand test and phone check still to do.
 - After a restore without the question file, the message says: "To see these answers in the check-in, open the menu, choose "Question file" and load your file."
 
 ## Home (D190, D193, D194): Home build, part 2, step 2. Built 28 Dec, not published
-Goes online together with the menu. Laptop hand test and phone check still to do. Three separate pieces, so a designer can change one alone: the greeting (`src/Greeting.tsx`, its words in `src/home/greeting.ts`), the list of blocks (`src/home/HomePage.tsx`) and the calendar (`src/home/Calendar.tsx`, its rules in `src/home/calendar.ts`).
+Goes online together with the menu. Laptop hand test passed 28 Dec; phone check still to do. Three separate pieces, so a designer can change one alone: the greeting (`src/Greeting.tsx`, its words in `src/home/greeting.ts`), the list of blocks (`src/home/HomePage.tsx`) and the calendar (`src/home/Calendar.tsx`, its rules in `src/home/calendar.ts`).
 - The app opens on Home. It shows only how much was answered, never a rating (hard rule 4), from the set in use, test or real (D6). "Last backup" and the reminder are about real answers only.
 - Drawn once, when everything has been read, after any save in progress; until then "Loading…". The 5 second rule applies (D147). On coming back on the same day it stays as it is while it reads again, ignoring taps, and changes once if needed.
 - Where each way back leads is worked out in `src/checkin/comingBack.ts`. Help goes back to exactly where it was opened; the menu's pages go back to Home, the question, the list or the past day underneath.
@@ -347,8 +347,8 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D195 onwards (D183 is covered; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
-Build order (D89, D181; this order wins over any other in this file): the Home build (part 1 published: D186 to D188; part 2 is the menu, Home and the calendar, built but not published: D189, D190, D193, D194), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D196 onwards (D183 is covered; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Build order (D89, D181; this order wins over any other in this file): the Home build (part 1 published: D186 to D188; part 2 is the menu, Home and the calendar, built, laptop hand test passed, not published: D189, D190, D193, D194), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
@@ -371,8 +371,9 @@ Build order (D89, D181; this order wins over any other in this file): the Home b
 
 ## Not now / before wider release
 - Known gaps to fix before wider release:
-  - If a past day's answer fails to save after the person has already gone Home, nothing tells them (checked, D194). The calendar shows what is really stored, and the question is empty when it is opened again.
+  - If a past day's answer fails to save after the person has already gone Home, nothing tells them (checked, D194). The calendar shows what is really stored, and the question is empty when it is opened again. Planned for January: an amber box on Home naming the day. The wording is still to be agreed (D195).
   - The cycle line and the band come back the day after a gap, when a period may have started without being recorded. How to show the cycle day after a gap is still open (D194).
+  - At 1.5 times the text size the calendar breaks: Sunday is cut off, dates sit under the wrong weekday, and the "Open" bar overflows. Fix it before or together with following the phone's text size (D73, D195).
   - A tap ignored by a 0.4 second guard (D52, D189, D193, D194) or the fast second tap rule (D108) gives no sign.
   - If someone answers, leaves the app at once and comes back on a later day, "Not saved" can appear on a screen that has gone, so nobody sees it.
   - Can still hang on "Loading…" or with no message: opening the database or reading the question file; the "Past days" list; the three "Getting … ready" lines on "Back up and export"; a stuck restore; a stuck load or unload of a question file.
