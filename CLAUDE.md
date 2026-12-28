@@ -80,13 +80,13 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 
 ## Check-in screen
 - One question per screen, Back and Next, section names and a progress bar (D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it, except for a very fast second tap (D108).
-- D186 and D187 change how the check-in looks and where its buttons sit: see "Home build, part 1". Where they differ from a rule here, the newest wins.
-- "Get help now" on every screen except the help page itself (D88). Its numbers are tap-to-call links (tel:999, tel:116123).
+- D186, D187 and D189 change how the check-in looks and where its buttons sit: see "Home build, part 1" and "The menu". Where they differ from a rule here, the newest wins.
+- "Get help now" on every screen except the help page itself (D88), and in the open menu (D189). Its numbers are tap-to-call links (tel:999, tel:116123).
 - D70 (SAF-01): the help page shows no draft label. Its two lines (999 / A&E, and Samaritans 116 123) and their links stay exactly as they are; add no new wording. The fuller D19 wording is still held back pending clinical review.
 - D41, D186: an "All questions" button on every question screen, in the bottom bar between Back and Next, and on "Done". It lists today's questions, each marked answered or empty; tapping one jumps to it. The open day only, never other days (D16, D96).
 - D65 (settles D59; built 21 Dec, laptop hand test and phone check passed, pushed): no "Back to the question" button at the bottom of the "All questions" list. An X (close) button sits in a bar pinned to the top of the list (`.list-head`), so it never scrolls away, with a large tap target and the accessible label "Close list". It returns to the question the user was on and scrolls to the top. Tapping a list item still jumps to it (D41). D16 and D52 still apply (`scripts/list-close-wiring.test.ts`).
-- D86: "Get help now" stays in the page header (on every screen except the help page itself, D88), not pinned in the list bar; revisit at the clinical review of the help page.
-- D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or Setup, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked. No message (`src/checkin/tapGuard.ts`).
+- D86: "Get help now" stays in the page header (on every screen except the help page itself, D88), on the right, with the menu at the other end (D189), not pinned in the list bar; revisit at the clinical review of the help page.
+- D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or a page in the menu, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked (two exceptions for the menu: D189). No message (`src/checkin/tapGuard.ts`).
 - D108 (published, version 7216bfea; phone check passed 28 Dec; retested on the public code, D150): a second tap on the answer just chosen does nothing if it comes less than 0.4 seconds after the tap that chose it. It saves nothing, adds no history and leaves the "Saved" message alone. Ignored taps don't restart the time. A fast tap on a different answer still changes it, and a later tap still clears it. If a save failed and the answer went back to empty, a fast tap still saves. Two quick taps on an answer chosen earlier clear it, then choose it again. It applies to every answer button, and later to the D64 tap bar. The D52 guard doesn't change (`createRepeatTapRule` in `src/checkin/tapGuard.ts`).
 - D42/D47: the app never hangs on "Loading…". An older open copy gives way to a newer version: no new saves, wait for saves in progress, close, reload. It says "Your answers are saved" only if every save in progress succeeded. Plain messages for blocked, can't open, newer version open and connection lost (`src/storage/connection.ts`).
 - D147: an answer never just looks saved. If a save, or reading the day, hasn't finished after 5 seconds, or the day can't be read, no new saves start and the reload screen shows (`src/storage/stuck.ts`, `src/checkin/openDay.ts`). The 5 seconds count only on screen, and from zero again after leaving the app. A restore has no limit, and work that waits for one starts its 5 seconds when it ends. A page already leaving for another version is never interrupted. If the save finishes after all, the reload screen stays. A save that fails while the day can be read still says "Not saved. Tap your answer again."
@@ -106,44 +106,64 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
   - Hand test (laptop, TEST mode, iPhone SE size): first screen shows the note, Bleeding current, a short bar, no "1 of 15". Yes adds two screens and the bar doesn't move. Next into the items: Symptoms current, no tick on Bleeding; skipping still moves the bar. Tapping then clearing an answer doesn't move the bar. Last impact question: full bar; "Done for today": no bar. Reload: opens at the first gap with no note. Optional VoiceOver (Cmd+F5): "Section: …" read before the question, no numbers.
   - Mood/Body (option B, an optional `section` field in the question file) is not planned. Revisit after the 3 Jan review.
 - D88 (built 23 Dec, laptop hand test and phone check passed): the "Get help now" page has no "Get help now" button in its header, and nothing in its place. The row keeps its height and stays empty, so nothing jumps. The page's own "Back to check-in" stays clearly visible. D70 still applies to the page's content (`scripts/help-button-wiring.test.ts`).
-- D95: the TEST banner's link ignores taps for 0.4 seconds after a screen opens, so a double-tap on "Get help now" can't open Setup (the D52 guard; the only guarded control in `src/app.tsx`). Opening the help page moves focus to its heading, for keyboards and screen readers.
+- D95: the TEST banner's link ignores taps for 0.4 seconds after a screen opens, so a double-tap on "Get help now" can't open "Question file" (the D52 guard). Opening the help page moves focus to its heading, for keyboards and screen readers.
 - D96/D103/D104: editing past days: see "Editing past days".
 - D64 (trial only): a "tap bar" on one or two items, compared with the current buttons: one bar of 6 tappable segments with the D36 labels, starting empty, neutral shading, with the D52 guard. No drag slider. Stored data doesn't change. Starts a few days after the Home build.
 
 ## Home build, part 1 (D186, D187): the look and the check-in layout
-Published 28 Dec (version 11d0ca88), laptop hand test and phone check passed, including "Update now" and airplane mode. Not in this part: Home, calendar, menu, notes, feedback, customise, dark mode, tap bar.
+Published 28 Dec (version 11d0ca88), laptop hand test and phone check passed, including "Update now" and airplane mode. Not in this part: Home, calendar, menu (now built, D189), notes, feedback, customise, dark mode, tap bar.
 - Three separate pieces, so a designer can change one without the others: every named colour (`src/theme.css`); the greeting on "Done", reused later on Home (`src/Greeting.tsx`); the frame around a question: the tab, the panel with the section bars, the bottom bar (`src/checkin/QuestionFrame.tsx`).
-- Colours: only named variables, written once in `src/theme.css`. Lavender = today. Pale blue = a past day, and nothing else; one switch (`.past-day`) changes the pair on the question, list and "Done" screens. Green = the record is looked after. Amber with a border = something went wrong, and the TEST banner. Black = the one main button (Next, or Reload); a screen has at most one. "Get help now" keeps a neutral outline.
+- Colours: only named variables, written once in `src/theme.css`. Lavender = today. Pale blue = a past day, and nothing else (the small menu tab beside "Past days" is a similar blue, as decoration, D189); one switch (`.past-day`) changes the pair on the question, list and "Done" screens. Green = the record is looked after. Amber with a border = something went wrong, and the TEST banner. Black = the one main button (Next, or Reload); a screen has at most one. "Get help now" keeps a neutral outline.
 - Lines (1px every 32px) on the question and "Done" screens only, starting below the panel. Pinned bars are solid. "Get help now" is plain cream in the device's own font: no lines, handwriting or drawings.
 - Sizes are written in rem from an 18px base. Answers, instructions and warnings never get smaller.
-- Fonts: Literata 600 for headings, questions and the word "Today" or "Past day"; Nanum Pen Script for greetings only; the device's own font for the rest. They load while "Loading…" shows, for half a second at most. The choice is then fixed until the app is next opened, so text never changes width (`src/fonts.ts`). Fonts and licences are in the offline file list, but aren't needed to open the app.
-- Tab: "Today" and the date, only if the phone's calendar date is the check-in date. Otherwise, such as before 03:00, "Check-in for" and the date. It changes only when a screen opens or on coming back to the app. A past day has its pinned bar instead.
+- Fonts: Literata 600 for headings, questions, the menu's titles and the word "Today" or "Past day"; Nanum Pen Script for greetings only; the device's own font for the rest. They load while "Loading…" shows, for half a second at most. The choice is then fixed until the app is next opened, so text never changes width (`src/fonts.ts`). Fonts and licences are in the offline file list, but aren't needed to open the app.
+- Tab: "Today" and the date, only if the phone's calendar date is the check-in date. Otherwise, such as before 03:00, "Check-in for" and the date. It changes only when a screen opens or on coming back to the app. A past day has the same tab, in pale blue: "Past day" and the date (D189).
 - Section bars: three, 1, 2 and 1 parts wide. Passed sections are full, later ones empty. D94 still applies.
 - "✓ Saved" shows only when the newest save for that question is stored, for as long as it is on screen, and when the person comes back to it. The three bleeding questions count as one. "Not answered yet" when it is empty; nothing while a save is running or has failed (`src/checkin/saveState.ts`). Screen readers hear "Saved" or "Not saved" once after a tap, and nothing when only the question changes.
 - Bottom bar: Back, All questions, Next, fixed to the bottom of the screen and as wide as the page column. "Not saved. Tap your answer again." has its own line in it, above the buttons, only on the question it belongs to. On any other question the line is a button instead: "An earlier answer wasn't saved" (screen readers: "An earlier answer wasn't saved. Check it."). Both stay on one line at 375 and 390 wide, so the last answer isn't hidden. It opens that question (the first in question order), ignores taps for 0.4 seconds after it appears and after a screen opens, and goes by the same rule as the box on "Done" (`failedLine` in `src/checkin/saveState.ts`). Never "tap your answer again" on another question: that could clear a saved answer. The bar's height is measured, so everything can be scrolled into view above it and the keyboard never leaves the focused item behind it. The page never scrolls by itself when a save fails.
-- D188 (spacing, after the phone check; built 28 Dec, phone check still to do):
+- D188 (spacing, after the phone check): published 28 Dec (version ae0e917a), hand test and phone check passed.
   - Bottom bar: 12px above the buttons; below them 30px, or the home indicator's space if that is more.
   - From the panel to the question: 67px, with the status line in the middle. From the question to the answers: 16px for six answers, 22px for two. Two-answer screens have a 26px question and taller answers. The opening note comes above those 67px.
   - The question sits on the ruled lines. The note and the status line have the page colour behind their words only.
   - If answer 6 would end less than 12px above the bar (a "not saved" line isn't counted), the space closes up by just what is missing, up to 36px: 80% above the question, 20% below it (`src/checkin/spacing.ts`). Worked out when a question opens, on coming back to it, and when the window changes size. Never after a tap, a save or a "not saved" line.
   - Every answer always keeps the room for "✓ chosen", so choosing one never moves the others.
 - "Done": "All done", or "That's it for today" (a past day: "for this day"), then what is saved. It never says answers are saved when nothing is answered. D187: if a save failed, an amber box takes the place of that sentence: "An answer wasn't saved. Tap the question to check it." (or "2 answers weren't saved. Tap each question to check it."), with those questions below it and not again under "still empty". Never "All done" then. A question leaves the box once it has been opened again, or a newer save for it has worked.
-- D186, D187, named exceptions to D52: the questions in the "All questions" list and, on "Done", the listed questions, "Past days" and "Back up now" ignore taps for 0.4 seconds after they appear. "Get help now", Back, Next and "All questions" are never blocked.
+- D186, D187, named exceptions to D52: the questions in the "All questions" list and, on "Done", the listed questions, "Past days" (a past day only, D189) and "Back up now" ignore taps for 0.4 seconds after they appear. "Get help now", Back, Next and "All questions" are never blocked, except just after the menu closes (D189).
+
+## The menu (D160, D189): Home build, part 2, step 1. Built 28 Dec, not published
+Nothing from part 2 goes online until all of it is done (the Home screen and the calendar come next). Laptop hand test and phone check still to do.
+- Three lines (screen readers: "Menu") at the left of the top row, on every screen except "Get help now" (D88), and never while the database can't be used. The row keeps its height.
+- The menu (`src/Menu.tsx`) is the browser's own modal dialog, named "Menu". It slides in from the left in 0.22 seconds, or appears at once if the phone asks for less motion. 326px wide, always leaving at least 44px of the page, which is dimmed. × is exactly where the three lines were; "Get help now" is on the right. The coloured tabs at its edge are decoration only.
+- It closes with ×, a tap beside it, or Escape, and leads back to the same question, day and scroll position. While it is open, the page behind can't be scrolled, tapped or reached by keyboard or screen reader. Closing it moves the focus back to the three lines; a page opened from it moves the focus to its heading.
+- Where the items go:
+  - "Home": today's check-in, closing any past day. If today is already open, it stays on its question. It works out today's date again. This becomes the Home screen in the next step.
+  - "Past days": the list. "Back up and export": the page, without "This app". "Question file": the page that was called Setup (still `setup` in the code).
+  - "About this app" (`src/AboutPage.tsx`): ready to open without a connection, the version, and "Update now" when a version is waiting.
+  - Each page's own way back is unchanged: "Back to check-in", or × on the "Past days" list.
+- For 0.4 seconds after the menu opens, ×, the area beside it and the items ignore taps.
+- D189, two named exceptions to D52:
+  1. For 0.4 seconds after the menu closes, however it closes, the whole page ignores taps, Back, Next and "All questions" included, so a double tap can't choose an answer or press a button on the page that has just opened. "Get help now" at the top of the page, and the help page, are never blocked.
+  2. "Get help now" inside the menu ignores taps only while the menu is still sliding in (0.22 seconds), because it passes under the finger that has just tapped the three lines. With reduced motion there is no slide, so no wait.
+- Opening it never interrupts a save. What a screen reader should hear about a save meanwhile is kept until the menu closes. If a save gets stuck, the menu goes and the reload screen shows (D147).
+- D147: if the check-in day has changed on coming back to the app while the menu is open, it closes and the app goes to today, whatever page it was over.
+- Removed, because the menu has them: "Setup · Back up" at the bottom of the page; the "Past days" links on the first question, in "All questions" and on "Done" for today; the pinned past-day bar and "Back to today".
+- After a restore without the question file, the message says: "To see these answers in the check-in, open the menu, choose "Question file" and load your file."
 
 ## Editing past days (D96, D103, D104), built 23 Dec, laptop hand tests and phone check passed
+D189 replaced the pinned past-day bar, "Back to today" and most "Past days" links (28 Dec, not published).
 - Hard rule 4 applies. A past day shows only its own saved answers.
 - Days run from the first recorded day up to yesterday (D28 days). Missed days in that range can be filled in, with no time limit. No earlier days, no future dates. A day whose answers were all cleared still counts when finding the first recorded day.
 - Existing save times are kept, and history keeps the old value. No database change.
 - A day with no record shows, on its first screen: "Only fill in what you remember. It's fine to leave this day empty." It replaces the D63 note there. D103: the note is chosen when the day opens and never swapped or removed after an answer, so the answer buttons don't move.
-- A "Past days" link sits at the bottom of today's first check-in screen (above the backup reminder), on "Done for today", and on a past day's "Done for <date>".
-- D104: a "Past days" link also sits below the last question in the "All questions" list, for today and past days. Never in the header or the pinned bars. It uses the 0.4 second guard, because it opens a screen from a list. The questions in the list use it too (D186). Closing the past days list with × returns to where it was opened from, on the same day.
+- D189: "Past days" is in the menu, and as a link on "Done" of a past day only, with the 0.4 second guard. The questions in the "All questions" list use the guard too (D186).
+- D104: closing the past days list with × returns to where it was opened from, on the same day.
 - The list is newest first. Each day shows its date and one of "All answered", "Partly answered", "Not recorded". No ratings, no colours. All answered = all 14 items and the first bleeding question, and after a Yes both follow-ups. Dates are listed by calendar day, never by adding 24 hours (D103).
 - An unfinished day opens at its first empty question; a fully answered one opens on its "All questions" list.
-- A pinned bar with a solid background reads "Past day: Tuesday 22 December", with "Back to today". On the "All questions" list, this bar and the × bar both stay visible without overlapping or covering a question (D103).
+- D189: a past day has the same tab as today, joined to the panel, in pale blue: "Past day" and the date, on the questions and on "Done". The "All questions" list has the date in its heading. The way back to today is "Home" in the menu.
 - App wording that says "today" uses the date or "on this day" instead ("Did you have any bleeding or spotting on this day?"). Item wording from the question file never changes. The before-03:00 line shows on today's check-in only.
-- D147: a past day stays open only until the check-in day changes. Coming back to the app on another check-in day goes to today without asking. Help, "Back up", Setup and the "Past days" list stay open, with today underneath; the list is read again, and "All questions" closes. On the same check-in day nothing moves. A save in progress goes to the day it was made for (`src/checkin/comingBack.ts`). "Back to today" works out today's date again. A full reload opens on today. Loading or unloading a question file, or restoring a backup, returns to today (D103).
-- Opening help, "Back up" or "All questions" from a past day and coming back returns to the same day and question (D103).
-- D103, a named exception to D52: "Back to today" and the days in the list ignore taps for 0.4 seconds after a screen opens. "Get help now" is never blocked, and shows on the past days list and every past-day screen.
+- D147: a past day stays open only until the check-in day changes. Coming back to the app on another check-in day goes to today without asking. Help and the pages in the menu stay open, with today underneath, unless the menu itself was open (D189); the "Past days" list is read again, and "All questions" closes. On the same check-in day nothing moves. A save in progress goes to the day it was made for (`src/checkin/comingBack.ts`). "Home" works out today's date again. A full reload opens on today. Loading or unloading a question file, or restoring a backup, returns to today (D103).
+- Opening help, a page in the menu or "All questions" from a past day and coming back returns to the same day and question (D103).
+- D103, a named exception to D52: the days in the list ignore taps for 0.4 seconds after a screen opens. "Get help now" is never blocked, and shows on the past days list and every past-day screen.
 - The backup reminder stays on today's first screen and "Done for today" only (D69).
 - Test and real answers never mix, in the list or on a past day (D6).
 
@@ -156,7 +176,7 @@ Published 28 Dec (version 11d0ca88), laptop hand test and phone check passed, in
 - Bleeding answers, period starts and history are saved as either `test` (while the placeholder items are in use) or `real` (while a real question file is loaded).
 - Test answers never appear in the real check-in, history views, reports or exports. Every read must say which set it wants. Test answers are kept, not deleted.
 - When the real file is loaded, the real check-in starts clean.
-- The question file is loaded on the Setup screen and kept in the `settings` store; it is checked by the loader again every time the app opens. "Unload questionnaire" goes back to the TEST items and never deletes answers. Loading a file with a different instrumentId shows a warning, because ratings under the old id won't show.
+- The question file is loaded on the "Question file" page (in the menu, D189) and kept in the `settings` store; it is checked by the loader again every time the app opens. "Unload questionnaire" goes back to the TEST items and never deletes answers. Loading a file with a different instrumentId shows a warning, because ratings under the old id won't show.
 
 ## Progress feedback (D23), planned for build step 3, not built. Show facts, never interpretation.
 - After saving: "Saved. Day N of this cycle" (forward count). With no period start at all, show no cycle day. An estimated start may be used only if it is clearly marked as an estimate (D142, not built).
@@ -185,7 +205,7 @@ These rules cover the clinician report and the appointment page.
 ## Export and backup (D34, D62, D68)
 Done 20 Dec (D34, D62, D67, R1). D67: the spreadsheet was part of the Sat 26 Dec hard deadline; met.
 Part 1, backup and restore: built 20 Dec, in `src/export/` (not in `CheckIn.tsx`). Phone hand test passed 20 Dec, steps A–G, in the Home Screen app: new version and help page, reminder placement (D69), a closed share sheet not counted, Save to Files → On My iPhone, the file present in Files, a restore onto a phone that already holds records blocked and nothing changed. Step G: Cancel inside the Files screen is reported as "Not saved", so "Last backup" stays accurate. Restore drill passed (step H): D71 condition met; offline support may follow.
-Part 2, the spreadsheet (D7): built 20 Dec (`src/export/spreadsheet.ts`). Laptop smoke test passed; phone hand test S1–S9 passed. The page is now headed "Back up and export" (back up, restore, spreadsheet); the footer link stays "Back up".
+Part 2, the spreadsheet (D7): built 20 Dec (`src/export/spreadsheet.ts`). Laptop smoke test passed; phone hand test S1–S9 passed. The page is headed "Back up and export" (back up, restore, spreadsheet), the same as its name in the menu (D189).
 - D71: a passed phone hand test of backup and restore meets D62's safety condition, but only after a successful restore drill (step H: restoring the backup file into a Safari Private tab on the same phone, without loading the question file there). The drill has passed, so this condition is met.
 D68 rules:
 1. The backup leaves out the question file's wording and scale labels. It keeps only the loaded file's instrumentId and load time (D4, D36).
@@ -208,7 +228,7 @@ D68 rules:
   3. The section column is bleeding / symptom / impact, matching the code groups. D63's display grouping doesn't change the spreadsheet.
   4. A rating answered then cleared has the status "cleared", with its save times.
   5. Times are UTC as stored, in columns ending `_utc`.
-  6. The spreadsheet is a third section on the same page, headed "Back up and export"; the footer link stays "Back up".
+  6. The spreadsheet is a third section on the same page, headed "Back up and export".
 - How the spreadsheet works:
   - The file is `daily-record-YYYY-MM-DD.csv` (UTF-8 with a byte-order mark, CRLF line ends).
   - Columns: `instrument_id, date, section, question_id, answer, status, first_saved_at_utc, last_edited_at_utc`.
@@ -237,14 +257,14 @@ D117 is the later additions, already included in rules 6 to 9. D118, D119 and D1
    - "Update now" stops new saves, waits for any save in progress, lets the new version take over, then reloads once. Wording while it updates: D118.
    - If the new version hasn't taken over within a few seconds, it reloads anyway, so the app is never left open but unable to save.
 7. The D42/D47 reload never loops. If a newer version needs a database upgrade, the new worker is in charge before the old copy reloads. The same goes for the "Reload" button on the "A newer version of this app is open" screen. If the new worker can't be fetched (no connection), there is one reload at most, which ends on that screen with its button.
-8. The "Back up and export" page shows "Ready to open without a connection: Yes" or "Not yet", and a short version code, in a last section headed "This app". The code that works these out lives outside `src/export/`. Nothing pops up about being offline.
+8. The "About this app" page, in the menu (D189; before that a section on "Back up and export"), shows "Ready to open without a connection: Yes" or "Not yet", and a short version code. The code that works these out lives outside `src/export/`. Nothing pops up about being offline.
 9. A separate, tested "remove offline support" worker is kept ready but not published. Published at the same address, it takes over, deletes only this app's saved files, unregisters itself and reloads open pages. It reloads a page only if it found saved files to delete. Otherwise the app would register it again after each reload and loop forever.
    - To use it: change the one marked word in `vite.config.ts` from `normal` to `remove`, run `npm run check`, commit, and the owner pushes. Each phone cleans itself up the next time the app is opened with a connection. To bring offline support back, change the word back and publish again.
    - WARNING: never fix a stuck phone by deleting the Home Screen app or clearing website data. That can erase the answers.
 10. No web app manifest. The service worker doesn't run under `npm run dev`.
 
 D118:
-- "Update now" also appears in the "This app" section of "Back up and export", with the same sentence, whenever a new version is waiting, even when the backup reminder is due. Reason: an ignored backup reminder hides the message on the other two screens, and on an iPhone "Update now" may be the only way to get the new version. It waits for a restore in progress, the same as for any save.
+- "Update now" also appears on "About this app" (D189), with the same sentence, whenever a new version is waiting, even when the backup reminder is due. Reason: an ignored backup reminder hides the message on the other two screens, and on an iPhone "Update now" may be the only way to get the new version. It waits for a restore in progress, the same as for any save.
 - On a fresh opening, the app looks for a version that is already waiting before the first screen is shown, so the message can appear there too. This never holds up opening the app: if the answer doesn't come almost at once, it carries on without it.
 - After "Update now" is tapped: "Updating…" while saves finish, then "Updating… Your answers are saved." only if every save succeeded, or "Updating… Please check your last answer after the page opens." if one failed. Never "A newer version of this app has opened", because it hasn't yet. The D47 wording stays as it is for the case it was written for.
 - If saved files are missing, the worker removes itself and lets the browser load the app: one reload at most, never a loop, even if the browser is slow to let go of the worker. It never touches IndexedDB. A missing favicon alone doesn't trigger it.
@@ -271,7 +291,7 @@ Can only be checked on an iPhone, in the Home Screen app (still to do unless mar
 - Whether coming back to the app after a long time looks for a new version.
 - Whether iOS keeps the app's saved files over time, and whether the app opens normally if it has cleared them.
 - The remove worker's reload.
-- The update message and the "This app" section with the largest text size and with VoiceOver.
+- The update message and "About this app" with the largest text size and with VoiceOver.
 
 Parked: after "Update now" on "Done for today", the app reopens at the first empty question.
 
@@ -303,8 +323,8 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D189 onwards (D183 is covered; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
-Build order (D89, D181; this order wins over any other in this file): the Home build (part 1 published: D186, D187; its spacing, D188, is built, phone check to do; part 2 is Home, the menu and the calendar), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D190 onwards (D183 is covered; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Build order (D89, D181; this order wins over any other in this file): the Home build (part 1 published: D186 to D188; part 2 is the menu, built but not published, D189, then Home and the calendar), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
@@ -327,8 +347,8 @@ Build order (D89, D181; this order wins over any other in this file): the Home b
 
 ## Not now / before wider release
 - Known gaps to fix before wider release:
-  - Opening a past day must move a screen reader to the "Past day" bar.
-  - A tap ignored by the 0.4 second guard (D52) or the fast second tap rule (D108) gives no sign.
+  - Opening a past day must move a screen reader to the "Past day" tab.
+  - A tap ignored by a 0.4 second guard (D52, D189) or the fast second tap rule (D108) gives no sign.
   - If someone answers, leaves the app at once and comes back on a later day, "Not saved" can appear on a screen that has gone, so nobody sees it.
   - Can still hang on "Loading…" or with no message: opening the database or reading the question file; the "Past days" list; the three "Getting … ready" lines on "Back up and export"; a stuck restore; a stuck load or unload of a question file.
   - The "Loading…" screen while the database opens has no "Get help now", against D88.
