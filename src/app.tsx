@@ -14,6 +14,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { CheckIn } from './checkin/CheckIn.tsx'
+import { comeBack, type View } from './checkin/comingBack.ts'
 import { checkInDay, dayHeading } from './checkin/day.ts'
 import { PastDaysPage } from './checkin/PastDaysPage.tsx'
 import { createTapGuard } from './checkin/tapGuard.ts'
@@ -35,8 +36,6 @@ import { DB_NAME, DB_VERSION, openTrackerDB, type TrackerDatabase } from './stor
 import { scopeFor, showsTestBanner } from './storage/scope.ts'
 import { getStoredQuestionnaire, requestPersistenceOnce } from './storage/settings.ts'
 
-type View = 'checkin' | 'list' | 'help' | 'setup' | 'backup' | 'pastdays'
-
 type DbStatus =
   | { kind: 'opening' }
   | { kind: 'ready'; db: TrackerDatabase; questionnaire: Questionnaire }
@@ -56,8 +55,8 @@ export function App() {
   const [today, setToday] = useState(() => checkInDay(new Date()))
   const [status, setStatus] = useState<DbStatus>({ kind: 'opening' })
   const [view, setView] = useState<View>('checkin')
-  // The past day that is open (D96), or null for today. Kept apart from
-  // today, so coming back to the app or passing 03:00 never changes it.
+  // The past day that is open (D96), or null for today. It stays open only
+  // until the check-in day changes (D147, see comingBack.ts).
   const [pastDay, setPastDay] = useState<string | null>(null)
   // Where the "Past days" list was opened from: a check-in screen or its "All
   // questions" list. Closing it goes back there (D104).
@@ -146,17 +145,24 @@ export function App() {
     return () => navigator.serviceWorker.removeEventListener('message', onMessage)
   }, [openDb])
 
-  useEffect(() => {
+  // Coming back to the app (D147). A new day opens a fresh check-in and closes a
+  // past day. On the same day nothing moves, but the before-03:00 line may
+  // appear or go. A layout effect, so it always knows the screen that is showing.
+  useLayoutEffect(() => {
     const onReturn = () => {
       if (document.visibilityState !== 'visible') return
       offline.lookAgain()
-      // A new day opens a fresh check-in. On the same day nothing moves, but the
-      // before-03:00 line may appear or go.
-      setToday(checkInDay(new Date()))
+      const next = comeBack({ today, pastDay, view, pastDaysFrom }, new Date())
+      setToday(next.today)
+      if (next.today.date === today.date) return
+      setPastDay(next.pastDay)
+      setView(next.view)
+      setPastDaysFrom(next.pastDaysFrom)
+      if (next.view === 'checkin' || next.view === 'pastdays') window.scrollTo(0, 0)
     }
     document.addEventListener('visibilitychange', onReturn)
     return () => document.removeEventListener('visibilitychange', onReturn)
-  }, [])
+  }, [today, pastDay, view, pastDaysFrom])
 
   // Worked out once per questionnaire, not on every screen update: a new
   // scope would make the check-in reload and jump back to its first gap.
@@ -296,10 +302,12 @@ export function App() {
 
       {ready && scope && view === 'pastdays' && (
         <PastDaysPage
+          key={today.date} // a new day has one more past day, so the list is read again
           db={ready.db}
           questionnaire={ready.questionnaire}
           scope={scope}
           onOpen={(day) => {
+            setToday(checkInDay(new Date())) // the past day stays open until this day changes (D147)
             setPastDay(day)
             goToTop('checkin')
           }}

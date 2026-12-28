@@ -20,10 +20,26 @@ describe('the open past day (D96)', () => {
     expect(app).toMatch(/key=\{`[^`]*\$\{pastDay \? 'past' : 'today'\}\|\$\{date\}/)
   })
 
-  it('is changed only by opening a day or going back to today, never by coming back to the app', () => {
-    expect(app.match(/setPastDay\(/g)).toHaveLength(2)
+  it('is changed only by opening a day, going back to today, or coming back to the app', () => {
+    expect(app.match(/setPastDay\(/g)).toHaveLength(3)
+  })
+
+  it('coming back follows the tested rule, with the screen that is showing (D147)', () => {
     const onReturn = app.slice(app.indexOf('const onReturn'), app.indexOf("removeEventListener('visibilitychange'"))
-    expect(onReturn).not.toMatch(/pastDay/i)
+    expect(onReturn).toContain('const next = comeBack({ today, pastDay, view, pastDaysFrom }, new Date())')
+    for (const change of ['setToday(next.today)', 'setPastDay(next.pastDay)', 'setView(next.view)', 'setPastDaysFrom(next.pastDaysFrom)']) {
+      expect(onReturn).toContain(change)
+    }
+    expect(app).toMatch(/useLayoutEffect\(\(\) => \{\s*const onReturn/)
+    expect(app).toContain('}, [today, pastDay, view, pastDaysFrom])')
+  })
+
+  it('opening one also notes the check-in day it is opened on (D147)', () => {
+    expect(app).toMatch(/onOpen=\{\(day\) => \{\s*setToday\(checkInDay\(new Date\(\)\)\)[^\n]*\n\s*setPastDay\(day\)/)
+  })
+
+  it('the "Past days" list is read again when the check-in day changes (D147)', () => {
+    expect(app).toMatch(/<PastDaysPage\s+key=\{today\.date\}/)
   })
 
   it('"Back to today" works out today\'s date again', () => {
@@ -51,15 +67,16 @@ describe('the open past day (D96)', () => {
 describe('the check-in day (D147)', () => {
   it('is kept as text from checkInDay, never as a moment to work out again', () => {
     expect(app).toContain('const [today, setToday] = useState(() => checkInDay(new Date()))')
-    // Every change is a fresh checkInDay: coming back, and "Back to today".
-    expect(app.match(/setToday\(/g)).toHaveLength(2)
+    // Opening a past day, and "Back to today". Coming back uses comeBack.
+    expect(app.match(/setToday\(/g)).toHaveLength(3)
     expect(app.match(/setToday\(checkInDay\(new Date\(\)\)\)/g)).toHaveLength(2)
     expect(app).not.toMatch(/checkInDate|useState\([^\n]*=> new Date\(\)\)/)
   })
 
   it('is worked out again on every return to the app, the before-03:00 line included', () => {
     const onReturn = app.slice(app.indexOf('const onReturn'), app.indexOf("removeEventListener('visibilitychange'"))
-    expect(onReturn).toMatch(/\n      setToday\(checkInDay\(new Date\(\)\)\)\n/)
+    // Before the "same day" check, so the line is refreshed on the same day too.
+    expect(onReturn).toMatch(/\n      setToday\(next\.today\)\n      if \(next\.today\.date === today\.date\) return\n/)
   })
 
   it('the 0.4 second guard restarts when the before-03:00 line comes or goes, because the buttons move', () => {

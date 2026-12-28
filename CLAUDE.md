@@ -117,7 +117,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - An unfinished day opens at its first empty question; a fully answered one opens on its "All questions" list.
 - A pinned bar with a solid background reads "Past day: Tuesday 22 December", with "Back to today". On the "All questions" list, this bar and the × bar both stay visible without overlapping or covering a question (D103).
 - App wording that says "today" uses the date or "on this day" instead ("Did you have any bleeding or spotting on this day?"). Item wording from the question file never changes. The before-03:00 line shows on today's check-in only.
-- Coming back to the app, or passing 03:00, never moves someone off the open past day. "Back to today" works out today's date again. A full reload opens on today. Loading or unloading a question file, or restoring a backup, returns to today (D103).
+- D147: a past day stays open only until the check-in day changes. Coming back to the app on another check-in day goes to today without asking. Help, "Back up", Setup and the "Past days" list stay open, with today underneath; the list is read again, and "All questions" closes. On the same check-in day nothing moves. A save in progress goes to the day it was made for (`src/checkin/comingBack.ts`). "Back to today" works out today's date again. A full reload opens on today. Loading or unloading a question file, or restoring a backup, returns to today (D103).
 - Opening help, "Back up" or "All questions" from a past day and coming back returns to the same day and question (D103).
 - D103, a named exception to D52: "Back to today" and the days in the list ignore taps for 0.4 seconds after a screen opens. "Get help now" is never blocked, and shows on the past days list and every past-day screen.
 - The backup reminder stays on today's first screen and "Done for today" only (D69).
@@ -283,7 +283,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 Every session still starts with the sync check. Decisions to expect at the next sync check: D182 onwards. D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
 Build order (D89, D181; this order wins over any other in this file): D147, D148, D106, the Home build, the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D147 (D180): three data-safety fixes: the app remembers the check-in day, a past day left open, and answers that look saved but aren't.
-  - First fix built 28 Dec; laptop hand test still to do.
+  - First and second fixes built 28 Dec; laptop hand test still to do.
   - Third fix, not built: a save or a day read not finished after 5 seconds on screen, or a day that can't be read, shows the reload screen. No limit on a restore. "Done" reads the day again, showing only "Loading…" meanwhile, not its heading (D181).
 - D148: choosing Yes again on the same day brings back the follow-up answers.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
