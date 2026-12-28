@@ -54,3 +54,8 @@ export function dayHeading(date: string): string {
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(y, m - 1, d)))
 }
+
+// "2027-01-03" -> "3 January"
+export function dayAndMonth(date: string): string {
+  return dayHeading(date).split(' ').slice(1).join(' ')
+}

@@ -408,6 +408,70 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
 /* "Done" */
 .greeting-panel .question-list, .done-sheet .question-list { gap: 0.5556rem; } /* 10px */
 .home-sheet { padding-top: 1.1111rem; } /* 20px */
+
+/* ----- Calendar (home/Calendar.tsx) ----- */
+.calendar { margin: 0 -0.3333rem; } /* 12px from the screen's edges, like the panel */
+.calendar-tabs { display: flex; justify-content: flex-end; gap: 0.2222rem; padding-right: 1.3333rem; }
+.calendar-tab {
+  position: relative;
+  min-width: 4.3333rem; /* 78 by 44px */
+  min-height: 2.4444rem;
+  padding: 0.2rem 0.8rem;
+  border: 0.0833rem solid var(--edge);
+  border-bottom: none;
+  border-radius: 0.7778rem 0.7778rem 0 0;
+  background: var(--other-tab);
+  font-family: var(--font-title);
+  font-size: 0.8889rem;
+  font-weight: 600;
+}
+/* Joined to the card: it covers the card's top edge. */
+.calendar-tab[aria-pressed='true'] { z-index: 1; margin-bottom: -0.0833rem; padding-bottom: 0.2833rem; background: var(--card); }
+.calendar-card { padding: 0.4444rem 0.4444rem 0; border: 0.0833rem solid var(--edge); border-radius: 1.2222rem; background: var(--card); }
+.calendar-head { display: flex; align-items: center; justify-content: space-between; }
+.calendar-head h3 { margin: 0; font-size: 1.1111rem; line-height: 1.3; }
+.calendar-arrow { width: 2.4444rem; height: 2.4444rem; min-height: 0; padding: 0.6667rem; border: none; background: none; }
+.calendar-arrow svg { display: block; width: 100%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.calendar-arrow[aria-disabled='true'] { opacity: 0.3; cursor: default; }
+.calendar-row { display: grid; grid-template-columns: repeat(7, 1fr); }
+.calendar-names { color: var(--muted); font-size: 0.7778rem; line-height: 1.6; text-align: center; }
+.calendar-day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 2.5556rem; /* 46px */
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font-size: 0.8889rem;
+}
+.day-quiet { color: var(--muted); }
+/* The band is 40px high, so two rows of it don't touch. */
+.in-band::before { content: ''; position: absolute; inset: 0.1667rem 0; background: var(--cycle-band); }
+.band-starts::before { border-top-left-radius: 1.1111rem; border-bottom-left-radius: 1.1111rem; }
+.band-ends::before { border-top-right-radius: 1.1111rem; border-bottom-right-radius: 1.1111rem; }
+.disc { position: relative; display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%; }
+.disc.all { background: var(--day-all); color: var(--day-all-text); font-weight: 600; }
+.disc.part { border: 0.1111rem solid var(--day-all); background: var(--day-part); font-weight: 600; }
+.disc.none { border: 0.0833rem solid var(--border); background: var(--card); }
+/* Today: a smaller disc with a second ring, 43px wide. */
+.day-today .disc { width: 1.7778rem; height: 1.7778rem; }
+.day-today::after { content: ''; position: absolute; width: 2.3889rem; height: 2.3889rem; border: 0.1111rem solid var(--day-all); border-radius: 50%; }
+.calendar-day[aria-pressed='true'] .disc { box-shadow: 0 0 0 0.1944rem var(--text); }
+/* The key, or the day that was tapped. It keeps its height, so nothing below moves. */
+.calendar-foot { height: 3.5556rem; margin-top: 0.4444rem; } /* 64px */
+.calendar-foot p { margin: 0; }
+.calendar-key { display: flex; justify-content: center; gap: 0.7778rem; font-size: 0.8333rem; line-height: 1.7; white-space: nowrap; }
+.calendar-key span { display: flex; align-items: center; gap: 0.3333rem; }
+.calendar-key .disc { width: 0.8889rem; height: 0.8889rem; }
+.cycle-line { font-size: 0.8333rem; line-height: 1.7; text-align: center; }
+.chosen-day { display: flex; align-items: center; justify-content: space-between; gap: 0.6667rem; height: 3.2222rem; padding: 0 0.3889rem 0 0.8889rem; border-radius: 1.6111rem; background: var(--panel); }
+.chosen-day p { font-size: 0.8889rem; line-height: 1.3; }
+.chosen-day button { min-height: 2.4444rem; padding: 0 1.3333rem; font-weight: 600; }
 .done-sheet { padding-top: 1.1111rem; } /* 20px */
 .done-sheet h3 { margin: 0; font-size: 1.1111rem; line-height: var(--row); } /* 20px on a 32px line */
 .done-sheet .past-days-link:first-child { margin-top: 0; }

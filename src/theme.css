@@ -2,7 +2,7 @@
    index.css and the screens use the names.
 
    Each colour has one meaning, and none of them ever judges a rating:
-   lavender = today, pale blue = a past day, or the list of them (and nothing else), green = your
+   lavender = today, and the calendar, pale blue = a past day, or the list of them (and nothing else), green = your
    record is looked after, amber with a border = something went wrong. */
 
 :root {
@@ -43,6 +43,14 @@
   --tab-list: #b7cfe9;
   --tab-backup: #b3d0ba;
   --tab-other: #ead9b9;
+
+  /* The calendar on Home: how much of a day is answered, and nothing else. The
+     colours never say anything about the answers. */
+  --day-all: var(--today-accent);
+  --day-all-text: #ffffff;
+  --day-part: #cfc2e6;
+  --cycle-band: #ece4f5; /* behind the days of the current cycle */
+  --other-tab: #f0e5d0; /* "Week" or "Month", when it isn't chosen */
 
   /* The drawings beside a greeting */
   --drawing-lavender: #b9a6dc;

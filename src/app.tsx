@@ -26,6 +26,7 @@ import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
 import { chooseFonts } from './fonts.ts'
 import { HelpPage } from './HelpPage.tsx'
+import type { CalendarTab } from './home/calendar.ts'
 import { HomePage } from './home/HomePage.tsx'
 import { Menu, MenuButton, type MenuItem } from './Menu.tsx'
 import { UpdateMessage } from './offline/UpdateMessage.tsx'
@@ -68,6 +69,8 @@ export function App() {
   // Today's check-in stays open underneath Home and a past day. What Home needs from it:
   const todayControls = useRef<CheckInControls>(null)
   const [todaySaves, setTodaySaves] = useState({ saving: false, failed: false })
+  // Month or week, on Home's calendar. Kept until the app closes, and not stored (D190).
+  const [calendarTab, setCalendarTab] = useState<CalendarTab>('month')
   // When the app has just started, Home doesn't take the focus.
   const hasMoved = useRef(false)
 
@@ -399,6 +402,9 @@ export function App() {
             todayControls.current?.carryOn()
           }}
           onChangeAnswer={() => fromHome(changeAnAnswer)}
+          calendarTab={calendarTab}
+          onCalendarTab={setCalendarTab}
+          onOpenDay={openDay}
         />
       )}
 

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { openTrackerDB, TEST_SCOPE, type Scope, type TrackerDatabase } from '../storage/db.ts'
-import { answerAnyBleeding, saveRating } from '../storage/records.ts'
+import { answerAnyBleeding, answerPeriodStart, saveCycleStart, saveRating } from '../storage/records.ts'
 import { loadHome } from './loadHome.ts'
 
 const REAL: Scope = { dataset: 'real', instrumentId: 'instrument-a' }
@@ -52,6 +52,45 @@ it('test and real answers never mix (D6)', async () => {
   expect(await load()).toMatchObject({ todayStatus: 'Not recorded', afterGap: false })
   const test = await loadHome(db, placeholderQuestionnaire, TEST_SCOPE, TODAY)
   expect(test).toMatchObject({ todayStatus: 'Partly answered', afterGap: true })
+})
+
+describe('the calendar (D190)', () => {
+  const start = async (date: string, dataset: 'test' | 'real' = 'real') => {
+    await answerAnyBleeding(db, dataset, date, true)
+    await answerPeriodStart(db, dataset, date, true)
+  }
+
+  it('has every day from the first recorded one to today, and the band from the last confirmed start', async () => {
+    await start('2026-12-20')
+    await saveRating(db, REAL, '2026-12-22', 'item01', 5)
+    expect((await load()).calendar).toEqual({
+      today: TODAY,
+      days: [
+        { date: '2026-12-20', status: 'Partly answered' },
+        { date: '2026-12-21', status: 'Not recorded' },
+        { date: '2026-12-22', status: 'Partly answered' },
+        { date: TODAY, status: 'Not recorded' },
+      ],
+      band: { day: 4, from: '2026-12-20' },
+    })
+  })
+
+  it('no band after a gap, by the same answer as the welcome (D194), and it is back once there is no gap', async () => {
+    await start('2026-12-15')
+    expect(await load('2026-12-18')).toMatchObject({ afterGap: false, calendar: { band: { day: 4 } } })
+    expect(await load('2026-12-19')).toMatchObject({ afterGap: true, calendar: { band: null } })
+    await saveRating(db, REAL, '2026-12-19', 'item01', 5)
+    expect(await load('2026-12-19')).toMatchObject({ afterGap: true, calendar: { band: null } })
+    expect(await load('2026-12-20')).toMatchObject({ afterGap: false, calendar: { band: { day: 6 } } })
+  })
+
+  it('no band without a confirmed start: a TEST one, or an estimated one, does not count (D6, D14)', async () => {
+    await saveRating(db, REAL, '2026-12-22', 'item01', 5)
+    await start('2026-12-21', 'test')
+    await saveCycleStart(db, 'real', '2026-12-22', true)
+    expect((await load()).calendar.band).toBeNull()
+    expect((await loadHome(db, placeholderQuestionnaire, TEST_SCOPE, TODAY)).calendar).toMatchObject({ band: { day: 3 }, days: { length: 3 } })
+  })
 })
 
 it('nothing it returns is a rating, only how much was answered (hard rule 4)', async () => {

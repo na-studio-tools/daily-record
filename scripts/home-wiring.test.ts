@@ -75,3 +75,35 @@ describe('the greeting panel', () => {
     for (const name of ['handwritten', 'greeting']) expect(css).toMatch(new RegExp(`\\n\\.${name} \\{[^}]*white-space: nowrap`))
   })
 })
+
+describe('the calendar (D190, D193)', () => {
+  const calendar = read('../src/home/Calendar.tsx')
+
+  it('only a past day is a button; it opens through the tap guard and the last check (D96)', () => {
+    expect(calendar).toMatch(/if \(day\.kind !== 'past'\) return <span /)
+    expect(calendar).toContain('onClick={() => guard.answer(() => open(chosenDay.date))}>Open</button>')
+    expect(calendar).toContain('if (canOpenPastDay(record.days, day, record.today)) onOpen(day)')
+    expect(calendar.match(/onOpen\(/g)).toHaveLength(1)
+    expect(calendar).toContain('useLayoutEffect(() => guard.screenOpened(), [guard, chosen])')
+  })
+
+  it('screen readers hear each date, "today" and the status, and the day that was tapped', () => {
+    expect(calendar).toContain("[dayHeading(day.date), day.kind === 'today' && 'today', day.status?.toLowerCase()]")
+    expect(calendar).toMatch(/<div role="status">\s*\{chosenDay && \(/)
+  })
+
+  it('the key and the day that was tapped share a space that keeps its height', () => {
+    expect(css).toMatch(/\.calendar-foot \{ height: 3\.5556rem;/) // 64px
+  })
+
+  it('Week or Month is kept while the app is open, and never stored', () => {
+    expect(app).toContain("useState<CalendarTab>('month')")
+    expect(calendar + home).not.toMatch(/localStorage|sessionStorage|\.put\(/)
+  })
+
+  it('new styles use relative text sizes and named colours only (D75)', () => {
+    const part = css.slice(css.indexOf('/* ----- Calendar'), css.indexOf('.link-button {'))
+    for (const size of part.match(/font-size:[^;]*/g)!) expect(size).toMatch(/^font-size:\s*[\d.]+rem$/)
+    expect(part).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
+  })
+})

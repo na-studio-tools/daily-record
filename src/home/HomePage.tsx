@@ -12,6 +12,8 @@ import { GreetingPanel } from '../Greeting.tsx'
 import type { Questionnaire } from '../questions/types.ts'
 import type { Scope, TrackerDatabase } from '../storage/db.ts'
 import type { Watch } from '../storage/stuck.ts'
+import { Calendar } from './Calendar.tsx'
+import type { CalendarTab } from './calendar.ts'
 import { homeGreeting } from './greeting.ts'
 import { loadHome, type HomeRecord } from './loadHome.ts'
 
@@ -27,6 +29,9 @@ interface Props {
   takesFocus: boolean // false when the app has just started
   onQuestions: () => void // "Start" and "Carry on"
   onChangeAnswer: () => void
+  calendarTab: CalendarTab
+  onCalendarTab: (tab: CalendarTab) => void
+  onOpenDay: (day: string) => void
 }
 
 interface Shown extends HomeRecord {
@@ -98,7 +103,15 @@ export function HomePage(props: Props) {
         heading={heading}
         onButton={words.button.goesTo === 'list' ? props.onChangeAnswer : props.onQuestions}
       />
-      <div class="sheet home-sheet" />
+      <div class="home-sheet">
+        <Calendar
+          key={shown.date} // a new day starts at its own month
+          record={shown.calendar}
+          tab={props.calendarTab}
+          onTab={props.onCalendarTab}
+          onOpen={props.onOpenDay}
+        />
+      </div>
     </section>
   )
 }
