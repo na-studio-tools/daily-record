@@ -8,7 +8,7 @@
 
 import { checkInDay, type CheckInDay } from './day.ts'
 
-export type View = 'home' | 'checkin' | 'list' | 'help' | 'setup' | 'backup' | 'pastdays' | 'customise' | 'about'
+export type View = 'home' | 'checkin' | 'list' | 'help' | 'setup' | 'backup' | 'pastdays' | 'customise' | 'look' | 'about'
 export type Page = Exclude<View, 'home' | 'checkin' | 'list'>
 type Underneath = Exclude<View, Page>
 
@@ -44,11 +44,13 @@ export function openPage(place: Place, page: Page): Place {
   return { ...place, underneath: isUnderneath(from) ? from : place.underneath, view: page, menuOpen: false }
 }
 
-// "Back" on a page, or × on one of the two lists.
+// "Back" on a page, or × on one of the two lists. "Look and feel" is opened from
+// Customise, so it goes back there (D199).
 export function goBack(place: Place, now: Date): Place {
   let view: View = place.view
   if (place.view === 'help') view = place.helpFrom
   else if (place.view === 'list') view = place.listFrom
+  else if (place.view === 'look') view = 'customise'
   else if (!isUnderneath(place.view)) view = place.underneath
   return view === 'home' ? goHome(place, now) : { ...place, view }
 }

@@ -1,4 +1,4 @@
-// "Customise" (D196, D197): what's on Home. Each block below the greeting can be
+// "Customise" (D196, D197, D199): the way to "Look and feel", and what's on Home. Each block below the greeting can be
 // hidden, or moved up or down. Hiding never deletes anything. The rules are in
 // home/homeBlocks.ts.
 //
@@ -8,6 +8,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { createTapGuard } from './checkin/tapGuard.ts'
 import { BLOCK_NAMES, canMove, changeWords, type Direction, type HomeBlock, type HomeLayout, type LayoutChange } from './home/homeBlocks.ts'
+import { markOf, THEMES } from './look/themes.ts'
 import { appWriteGate } from './storage/connection.ts'
 import type { TrackerDatabase } from './storage/db.ts'
 import { changeHomeLayout, getHomeLayout } from './storage/settings.ts'
@@ -15,10 +16,11 @@ import type { Watch } from './storage/stuck.ts'
 
 const NOT_SAVED = 'Not saved. Try again.'
 
-export function CustomisePage({ db, watch, onCannotRead, onClose }: {
+export function CustomisePage({ db, watch, onCannotRead, onLook, onClose }: {
   db: TrackerDatabase
   watch: Watch // notices a save or a read that never finishes (D147)
   onCannotRead: () => void
+  onLook: () => void
   onClose: () => void
 }) {
   const [layout, setLayout] = useState<HomeLayout | null>(null)
@@ -116,6 +118,10 @@ export function CustomisePage({ db, watch, onCannotRead, onClose }: {
       <p class="visually-hidden" role="status"><span key={heard.count}>{heard.text}</span></p>
       {!layout ? <p class="loading">Loading…</p> : (
         <>
+          <button type="button" class="main-button look-card" onClick={onLook}>
+            <span><strong>Look and feel</strong><br />Colours</span>
+            <span class="look-discs" aria-hidden="true">{THEMES.map((theme) => <i key={theme} class={markOf(theme)} />)}</span>
+          </button>
           <h3>What's on Home</h3>
           <p class="note">Hiding something never deletes any answers.</p>
           <div class="always-on">

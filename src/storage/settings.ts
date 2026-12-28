@@ -2,6 +2,7 @@
 // Nothing here leaves the device.
 
 import { changeLayout, readLayout, type HomeLayout, type LayoutChange } from '../home/homeBlocks.ts'
+import { readTheme, type Theme } from '../look/themes.ts'
 import { loadQuestions } from '../questions/loadQuestions.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import type { TrackerDatabase } from './db.ts'
@@ -152,4 +153,21 @@ export async function changeHomeLayout(db: TrackerDatabase, change: LayoutChange
   }
   const [next] = await Promise.all([work(), tx.done])
   return next
+}
+
+// ----- The colour of the app (D199) -----
+// Holds no answers, so the TEST items and a real question file share it. Like "What's on
+// Home", it is not in a backup for now, and a restore leaves it alone.
+
+const COLOUR_KEY = 'colour'
+
+// Damaged or missing: Lavender (see readTheme).
+export async function getTheme(db: TrackerDatabase): Promise<Theme> {
+  return readTheme((await db.get('settings', COLOUR_KEY))?.value)
+}
+
+export async function saveTheme(db: TrackerDatabase, theme: Theme): Promise<void> {
+  const tx = db.transaction('settings', 'readwrite')
+  const put = async () => { await tx.store.put({ key: COLOUR_KEY, value: theme }) }
+  await Promise.all([put(), tx.done])
 }

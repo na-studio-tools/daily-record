@@ -2,9 +2,43 @@
    index.css and the screens use the names.
 
    Each colour has one meaning, and none of them ever judges a rating:
-   lavender = today, the calendar, and what shows on Home (on Customise), pale blue = a past day, or the list of them (and nothing else), green = your
+   the chosen colour = today, the calendar, and what is switched on or chosen,
+   pale blue = a past day, or the list of them (and nothing else), green = your
    record is looked after, amber with a border = something went wrong. */
 
+/* ----- The four colours to choose from, on "Look and feel" (D199) -----
+   Each has the same four values, and nothing else in the app changes with them:
+   solid = the accent for today, and "all answered" on the calendar,
+   tint  = "partly" on the calendar, and the small menu tab beside "Home",
+   panel = today's panel, and a chosen answer,
+   band  = behind the days of the current cycle.
+   They must stay easy to read: scripts/theme-contrast.test.ts checks them. */
+:root, .theme-lavender {
+  --theme-solid: #5d4a8c;
+  --theme-tint: #cfc2e6;
+  --theme-panel: #e6dff2;
+  --theme-band: #ece4f5;
+}
+.theme-matcha {
+  --theme-solid: #4a6644;
+  --theme-tint: #c9d4ae;
+  --theme-panel: #e3e9cf;
+  --theme-band: #eaefdb;
+}
+.theme-rose {
+  --theme-solid: #8c3f5f;
+  --theme-tint: #ecc3cf;
+  --theme-panel: #f7dfe5;
+  --theme-band: #f9e7ec;
+}
+.theme-stone {
+  --theme-solid: #4f4a45;
+  --theme-tint: #d6cdbf;
+  --theme-panel: #ebe2d3;
+  --theme-band: #f0e9dd;
+}
+
+/* ----- Everything else: the same in all four ----- */
 :root {
   /* The page */
   --bg: #fbf5e9;
@@ -16,8 +50,8 @@
   --border: #8a8393; /* button outlines */
 
   /* Today, and a past day: the panel and chosen answer, and the accent */
-  --today-panel: #e6dff2;
-  --today-accent: #5d4a8c;
+  --today-panel: var(--theme-panel);
+  --today-accent: var(--theme-solid);
   --past-panel: #dbe8f6;
   --past-accent: #3f5f86;
   --panel: var(--today-panel);
@@ -39,7 +73,7 @@
   /* The menu: the dimmed page beside it, and the small tabs at its edge.
      The tabs are only decoration. */
   --dimmed: rgba(29, 27, 32, 0.5);
-  --tab-home: #cfc2e6;
+  --tab-home: var(--theme-tint);
   --tab-list: #b7cfe9;
   --tab-backup: #b3d0ba;
   --tab-other: #ead9b9;
@@ -48,8 +82,8 @@
      colours never say anything about the answers. */
   --day-all: var(--today-accent);
   --day-all-text: #ffffff;
-  --day-part: #cfc2e6;
-  --cycle-band: #ece4f5; /* behind the days of the current cycle */
+  --day-part: var(--theme-tint);
+  --cycle-band: var(--theme-band); /* behind the days of the current cycle */
   --other-tab: #f0e5d0; /* "Week" or "Month", when it isn't chosen */
 
   /* The drawings beside a greeting */

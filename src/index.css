@@ -492,9 +492,50 @@ html:not(.has-nanum-pen) .handwritten { font-size: 1.4444rem; }
 /* Home, whatever is on it: the first thing is 20px below the panel, the rest 16px apart. */
 .home-sheet > * + * { margin-top: 0.8889rem; }
 
+/* ----- Look and feel (look/LookPage.tsx) ----- */
+.look h3 { margin: 1.1111rem 0 0.5556rem; font-size: 1.1111rem; line-height: 1.3; } /* 20px */
+.preview { margin: 0 -0.3333rem; } /* 12px from the screen's edges */
+.preview p { margin: 0; }
+.preview .preview-word { margin: 0 0.3333rem 0.2222rem; color: var(--muted); font-size: 0.8889rem; line-height: 1.4; }
+.preview-card { padding: 0.7778rem; border: 0.0833rem solid var(--border); border-radius: 1.2222rem; background: var(--bg); }
+.preview-panel { padding: 0.7778rem 0.8889rem 0.8889rem; border-radius: 1rem; background: var(--panel); text-align: center; }
+.preview-hello, .preview-ready { font-family: var(--font-greeting); white-space: nowrap; }
+.preview-hello { font-size: 2.8889rem; line-height: 0.9; } /* 52px */
+.preview-ready { font-size: 1.3889rem; line-height: 1.2; } /* 25px */
+.preview .preview-bar { margin-top: 0.5556rem; padding: 0.4444rem; border-radius: 1.3rem; background: var(--main-bg); color: var(--main-text); font-size: 0.8889rem; font-weight: 700; }
+.preview-days { display: flex; justify-content: space-around; border-radius: 0 0 1.1rem 1.1rem; background: var(--ruled) 0 -1.3333rem / 100% var(--row); } /* the discs sit on a line */
+.preview .preview-days { margin: 0 -0.7778rem -0.7778rem; padding: 0.7778rem 1.1111rem 0.8889rem; }
+.preview-days .disc { width: 1.3333rem; height: 1.3333rem; } /* 24px */
+/* Two columns, or one if a name wouldn't fit. */
+.colours { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5556rem; margin: 0 -0.3333rem; } /* 10px */
+.colour { display: flex; align-items: center; gap: 0.4444rem; min-height: 3rem; padding: 0.3rem 0.6667rem; text-align: left; } /* 54px */
+.colour[aria-pressed='true'] { border-color: var(--text); background: var(--theme-panel); }
+.colour-discs, .look-discs { display: flex; flex-shrink: 0; align-items: center; }
+.colour-discs i { width: 1.3333rem; height: 1.3333rem; border-radius: 50%; background: var(--theme-solid); }
+.colour-discs i + i { width: 0.8889rem; height: 0.8889rem; margin-left: -0.3333rem; background: var(--theme-tint); }
+.colour-name { flex: 1; }
+.colour-tick { visibility: hidden; font-weight: 700; } /* its room is always kept, so nothing moves */
+.colour[aria-pressed='true'] .colour-tick { visibility: visible; }
+.look .message { margin: 0.6667rem -0.3333rem 0; }
+
 /* ----- Customise (CustomisePage.tsx) -----
    Its cards are 12px from the screen's edges, like those on Home. */
 .customise h3 { margin: 0 0 0.2222rem; font-size: 1.1111rem; line-height: 1.3; } /* 20px */
+.look-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6667rem;
+  width: calc(100% + 0.6667rem);
+  margin: 0 -0.3333rem 1.3333rem;
+  padding: 1rem 1.1111rem; /* 18 and 20px, with the outline */
+  border: none;
+  border-radius: 1.2222rem;
+  line-height: 1.4;
+  text-align: left;
+}
+.look-discs i { width: 1.2222rem; height: 1.2222rem; border: 0.1111rem solid var(--main-text); border-radius: 50%; background: var(--theme-solid); } /* 22px */
+.look-discs i + i { margin-left: -0.4444rem; }
 .customise .note { margin: 0; line-height: 1.4; }
 .always-on { margin: 0.8889rem -0.3333rem; padding: 0.8889rem 1.1111rem; border-radius: 1.2222rem; background: var(--panel); } /* 16 and 20px */
 .always-on p { margin: 0; line-height: 1.4; }

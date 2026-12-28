@@ -15,7 +15,7 @@ const ITEMS: { goesTo: MenuItem; title: string; line: string; tab: string }[] = 
   { goesTo: 'home', title: 'Home', line: 'Today and your calendar', tab: 'tab-home' },
   { goesTo: 'pastdays', title: 'Past days', line: 'Every day as a list', tab: 'tab-list' },
   { goesTo: 'backup', title: 'Back up and export', line: 'Save, restore or make a spreadsheet', tab: 'tab-backup' },
-  { goesTo: 'customise', title: 'Customise', line: "What's on Home", tab: 'tab-other' },
+  { goesTo: 'customise', title: 'Customise', line: "Look and feel, and what's on Home", tab: 'tab-other' },
   { goesTo: 'setup', title: 'Question file', line: 'Load the questionnaire', tab: 'tab-other' },
   { goesTo: 'about', title: 'About this app', line: 'Version and opening offline', tab: 'tab-other' },
 ]

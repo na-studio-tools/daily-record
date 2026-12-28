@@ -113,5 +113,5 @@ it('the greeting comes first, and the blocks follow in the order the person chos
   expect(home).toContain('lastSevenDays: shown.lastSevenDays && <LastSevenDays ')
   expect(home).toContain('lastBackup: shown.lastBackup && <LastBackup ')
   for (const block of ['Calendar', 'LastSevenDays', 'LastBackup']) expect(home.match(new RegExp(`<${block}\\b`, 'g')), block).toHaveLength(1)
-  expect(app).toContain("onBackUp={() => fromHome((p) => openPage(p, 'backup'))}")
+  expect(app).toContain("onBackUp={() => openScreen((p) => openPage(p, 'backup'))}")
 })

@@ -28,7 +28,7 @@ describe('where the menu is', () => {
       ['home', 'Home', 'Today and your calendar'],
       ['pastdays', 'Past days', 'Every day as a list'],
       ['backup', 'Back up and export', 'Save, restore or make a spreadsheet'],
-      ['customise', 'Customise', "What's on Home"],
+      ['customise', 'Customise', "Look and feel, and what's on Home"],
       ['setup', 'Question file', 'Load the questionnaire'],
       ['about', 'About this app', 'Version and opening offline'],
     ])
@@ -99,19 +99,20 @@ describe('after it closes, however it closes', () => {
     expect(ignore).toMatch(/closest\('\.help-button, \.help'\)\) return\s*if \(pageGuard\.answer\(\(\) => \{\}\)\) return\s*event\.preventDefault\(\)\s*event\.stopPropagation\(\)/)
   })
 
-  it('the same after a tap that opens another screen from Home, a page\'s "Back", or a day in "Past days" (D194)', () => {
+  it('the same after a tap that opens another screen from Home, a page\'s "Back", or a day in "Past days" (D194), or "Look and feel" (D199)', () => {
     const starts = [...app.matchAll(/\n( *)([^\n]*)\n *pageGuard\.screenOpened\(\)/g)].map((m) => m[2])
-    expect(starts).toEqual(['return () => {', 'const back = () => {', 'const fromHome = (change: (place: Place) => Place) => {', 'onQuestions={() => {'])
-    expect(app.match(/onClose=\{back\}/g)).toHaveLength(5) // help, "Question file", "Back up and export", "Customise", "About this app"
-    expect(app).toContain('const openDay = (day: string) => fromHome((p) => openPastDay(p, day, new Date()))')
+    expect(starts).toEqual(['return () => {', 'const back = () => {', 'const openScreen = (change: (place: Place) => Place) => {', 'onQuestions={() => {'])
+    expect(app.match(/onClose=\{back\}/g)).toHaveLength(6) // help, "Question file", "Back up and export", "Customise", "Look and feel", "About this app"
+    expect(app).toContain('const openDay = (day: string) => openScreen((p) => openPastDay(p, day, new Date()))')
     expect(app).toContain('onOpen={openDay}') // "Past days"
-    expect(app).toContain('onChangeAnswer={() => fromHome(changeAnAnswer)}')
+    expect(app).toContain("onLook={() => openScreen((p) => openPage(p, 'look'))}")
+    expect(app).toContain('onChangeAnswer={() => openScreen(changeAnAnswer)}')
     // Not when only the question changes.
     expect(checkIn).not.toContain('pageGuard')
   })
 
   it('the page that opens moves keyboards and screen readers to its heading', () => {
-    for (const page of ['SetupPage', 'CustomisePage', 'AboutPage', 'HelpPage', 'export/BackupPage', 'checkin/PastDaysPage']) {
+    for (const page of ['SetupPage', 'CustomisePage', 'look/LookPage', 'AboutPage', 'HelpPage', 'export/BackupPage', 'checkin/PastDaysPage']) {
       const code = read(`../src/${page}.tsx`)
       expect(code, page).toContain('<h2 ref={heading} tabIndex={-1}>')
       expect(code, page).toContain('useEffect(() => heading.current?.focus({ preventScroll: true }), [])')

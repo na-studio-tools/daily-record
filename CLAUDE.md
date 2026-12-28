@@ -58,6 +58,7 @@ Privacy by architecture is a core pillar: we never receive your data. No account
   - `lastBackup`: when a backup was last saved on this device (share sheet not cancelled, or a laptop download), and when that backup file was made (D106; an older record has only the first). Kept on the device only: never in a backup, never restored.
   - D46: `persistentStorage` = the browser's answer to `navigator.storage.persist()` (`granted`, `not granted` or `unavailable`) and when it was asked. Asked once, the first time the app runs with the real question file loaded; never in TEST mode; nothing shown to the person.
   - D196, D197: `homeBlocks` = which blocks Home shows, and their order. See "Customise".
+  - D199: `colour` = the colour of the app. See "Look and feel".
 Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed, never stored.
 
 ## Cycle rules
@@ -114,7 +115,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 ## Home build, part 1 (D186, D187): the look and the check-in layout
 Published 28 Dec (version 11d0ca88), laptop hand test and phone check passed, including "Update now" and airplane mode. Not in this part: the menu, Home and the calendar (now built: D189, D190), notes, feedback, customise, dark mode, tap bar.
 - Three separate pieces, so a designer can change one without the others: every named colour (`src/theme.css`); the greeting panel on Home and "Done" (`src/Greeting.tsx`); the frame around a question: the tab, the panel with the section bars, the bottom bar (`src/checkin/QuestionFrame.tsx`).
-- Colours: only named variables, written once in `src/theme.css`. Lavender = today, how much of a day is answered on the calendar (D190), and "Shown" on Customise (D196). Pale blue = a past day, and nothing else (the small menu tab beside "Past days" is a similar blue, as decoration, D189); one switch (`.past-day`) changes the pair on the question, list and "Done" screens. Green = the record is looked after. Amber with a border = something went wrong, and the TEST banner. Black = the one main button (Next, or Reload); a screen has at most one. One approved exception: "Open" on Home's calendar (D193). "Get help now" keeps a neutral outline.
+- Colours: only named variables, written once in `src/theme.css`. The chosen colour (D199; Lavender until someone chooses) = today, how much of a day is answered on the calendar (D190), and "Shown" on Customise (D196). It never says anything about a rating. Pale blue = a past day, and nothing else (the small menu tab beside "Past days" is a similar blue, as decoration, D189); one switch (`.past-day`) changes the pair on the question, list and "Done" screens. Green = the record is looked after. Amber with a border = something went wrong, and the TEST banner. Black = the one main button (Next, or Reload); a screen has at most one. One approved exception: "Open" on Home's calendar (D193). "Get help now" keeps a neutral outline.
 - Lines (1px every 32px) on Home, the question and "Done" screens only, starting below the panel. Pinned bars are solid. "Get help now" is plain cream in the device's own font: no lines, handwriting or drawings.
 - Sizes are written in rem from an 18px base. Answers, instructions and warnings never get smaller.
 - Fonts: Literata 600 for headings, questions, the menu's titles and the word "Today" or "Past day"; Nanum Pen Script for greetings only; the device's own font for the rest. They load while "Loading…" shows, for half a second at most. The choice is then fixed until the app is next opened, so text never changes width (`src/fonts.ts`). Fonts and licences are in the offline file list, but aren't needed to open the app.
@@ -140,7 +141,7 @@ Published 28 Dec together with Home (version e851f7b2). Laptop hand test and pho
 - Where the items go:
   - "Home": the Home screen, closing any past day (D190). It works out today's date again. Today's check-in stays on its question.
   - "Past days": the list. "Back up and export": the page, without "This app". "Question file": the page that was called Setup (still `setup` in the code).
-  - "Customise" (line: "What's on Home"), between "Back up and export" and "Question file": see "Customise" (D196).
+  - "Customise" (line: "Look and feel, and what's on Home", D199), between "Back up and export" and "Question file": see "Customise" (D196).
   - "About this app" (`src/AboutPage.tsx`): ready to open without a connection, the version, and "Update now" when a version is waiting.
   - Each page's way back returns to where it was opened from: Home, the question, the list or the past day (D190). The button says "Back". "Past days" and "All questions" keep their ×.
 - For 0.4 seconds after the menu opens, ×, the area beside it and the items ignore taps.
@@ -174,7 +175,7 @@ Published 28 Dec together with the menu (version e851f7b2). Laptop hand test and
 - "Last backup": hidden without real answers, or when the reminder is due.
 
 ## Customise: "What's on Home" (D196, D197). Built 28 Dec, not published
-Laptop hand test and phone check still to do. The page is `src/CustomisePage.tsx`; its rules are pure functions in `src/home/homeBlocks.ts`. "Look and feel" (colours, dark mode) waits for the designer and isn't mentioned anywhere in the app.
+Laptop hand test passed 28 Dec (D198); phone check still to do. The five choices made while building it are accepted (D198) and are in the rules below. The page is `src/CustomisePage.tsx`; its rules are pure functions in `src/home/homeBlocks.ts`. The way to "Look and feel" is above it (D199).
 - Three blocks can be hidden, or moved up and down: Calendar, Last 7 days, Last backup. That is the normal order, all shown, until someone changes it. The welcome and today's check-in always stay at the top.
 - Home follows the stored order and leaves out what is hidden. A due backup reminder, or "A new version is ready", always shows straight below the greeting, whatever is hidden. "Last 7 days" and "Last backup" are side by side when nothing that shows is between them; otherwise each takes the full width. A block with nothing to show today, such as after a gap, counts as not showing.
 - Accepted (D197): hiding the calendar also hides the cycle day line, which is inside it. "Shown" on a block that isn't on Home at the moment, such as "Last 7 days" after a gap, has no explanation.
@@ -186,6 +187,24 @@ Laptop hand test and phone check still to do. The page is `src/CustomisePage.tsx
 - Stored as `homeBlocks` in `settings` (no database version change), only once something has been changed. Test and real answers share it, because it holds no answers. If it is missing or damaged, or doesn't name exactly these three blocks, the order is the normal one, and a block is hidden only if the entry clearly says so. If only this setting can't be read, Home still opens, in the normal order; the Customise page shows the reload screen.
 - Not in the backup or the spreadsheet for now, and a restore doesn't change it. It joins the backup when notes give that file a new version (D73, D161, D196).
 - When a new block is added to Home, decide what happens to the order people have already chosen: today, an entry that doesn't name every block goes back to the normal order.
+
+## Look and feel (D199, D201). Built 28 Dec, not published
+Laptop hand test and phone check still to do. It changes D196: the four colours are built, light only. Dark mode still waits, and the page doesn't mention it.
+- Opened from the black card at the top of Customise, that page's one black button. "Back" returns to Customise. The page is `src/look/LookPage.tsx`; its rules are in `src/look/themes.ts`.
+- Four colours: Lavender (the normal one), Matcha, Rose, Stone. Their values are only in `src/theme.css`, one block for each, so a designer can change them in one place. A colour changes four values and nothing else:
+  - solid: today's accent, "all answered", and links. Tint: "partly", and the small menu tab beside "Home". Panel: today's panel and a chosen answer. Band: the current cycle.
+  - The same in all four: pale blue for a past day, amber for a problem, green for "looked after" ("✓ Saved" included), the black button, the page, the lines, the grey outlines and the drawings.
+- `scripts/theme-contrast.test.ts` checks this, and that text is at least 4.5 to 1 and the calendar's outlines at least 3 to 1. Accepted exception (D201): the grey "Not recorded" ring is 2.95 on Lavender's band; it is measured against the inside of its own disc (3.6).
+- Choosing works like "What's on Home": the write gate, the 5 second watch, and nothing changes until the save has worked. The last colour tapped wins, also while another is still saving. A quick second tap on the same colour does nothing. "Not saved. Try again." shows below the four buttons, so none of them moves. Screen readers hear "Rose chosen" once. Nothing moves or changes size.
+- The colour is read together with the question file, before the first screen, so no other colour ever shows first. Missing, damaged or unreadable: Lavender, and the app opens as normal. On this page only, a setting that can't be read shows the reload screen.
+- Another open copy takes the new colour over when it is next opened, or when its "Look and feel" page is opened, never by itself.
+- The picture at the top, with "Preview" above it in quiet text (D201), is only a picture: nothing in it can be tapped or reached by keyboard, and screen readers skip all of it. Its days are made up.
+- Stored as `colour` in `settings` (no database version change). Not in the backup or the spreadsheet for now, and a restore doesn't change it, the same as `homeBlocks`. Test and real answers share it.
+- After a tap that opens this page, the whole page ignores taps for 0.4 seconds, as in D194.
+- For the designer (D201):
+  - Lavender's band: the 2.95 ring above.
+  - Rose: "all answered" days are dark pink, and many period apps mark period days that way.
+  - Matcha: today's panel is close to the green of "looked after". They are equally light and differ only in shade.
 
 ## Editing past days (D96, D103, D104), built 23 Dec, laptop hand tests and phone check passed
 D189 replaced the pinned past-day bar, "Back to today" and most "Past days" links (published 28 Dec).
@@ -332,7 +351,8 @@ Can only be checked on an iPhone, in the Home Screen app (still to do unless mar
 - Whether iOS keeps the app's saved files over time, and whether the app opens normally if it has cleared them.
 - The remove worker's reload.
 - The update message and "About this app" with the largest text size and with VoiceOver.
-- On Customise, whether VoiceOver says a change twice, because the button's own name changes too (D197).
+- On Customise and "Look and feel", whether VoiceOver says a change twice, because the button itself changes too (D197, D199).
+- The four colours in daylight and at low brightness (D199).
 
 A reload or "Update now" always opens Home (D190).
 
@@ -357,15 +377,15 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Planned, not built (D8, D110, D111, Home build)
-- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" is built, not published (D196). Not built: notes, feedback, and "Look and feel" (colours, dark mode), which waits for the designer (D196). The look: cream background, lavender accent, two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "your record is looked after", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
+- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four colours (D199) are built, not published. Not built: notes, feedback, dark mode. The look: cream background, lavender accent, two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "your record is looked after", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
   - The design is final (D182): "Welcome back. Start with today." after 3 or more missed days; "✓ Saved" above the question; no cycle day or band before the first period start; "5 of 7 days recorded" hidden while that welcome shows; the week starts on Monday.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses.
 - D110: deleting all data comes after the Home build, in its own session.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D198 onwards (D183 is covered; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
-Build order (D89, D181; this order wins over any other in this file): the Home build (published: D186 to D190, D193, D194), "What's on Home" (built, not published: D196, D197), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D202 onwards (D183 is covered; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Build order (D89, D181; this order wins over any other in this file): the Home build (published: D186 to D190, D193, D194), "What's on Home" and the four colours (built, not published: D196 to D199, D201), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.

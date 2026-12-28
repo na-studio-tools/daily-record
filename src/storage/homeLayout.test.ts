@@ -1,5 +1,6 @@
-// "What's on Home" in the settings store (D196, D197): saving a change, two quick
-// changes, and that the backup, the spreadsheet and a restore don't know about it.
+// "What's on Home" and the colour (D199) in the settings store (D196, D197): saving a
+// change, two quick changes, and that the backup, the spreadsheet and a restore don't
+// know about them.
 // Uses the in-memory stand-in database. All data is made up.
 
 import 'fake-indexeddb/auto'
@@ -11,7 +12,7 @@ import { buildSpreadsheetRows, spreadsheetCsv } from '../export/spreadsheet.ts'
 import { NORMAL_LAYOUT } from '../home/homeBlocks.ts'
 import { DB_VERSION, openTrackerDB, type Scope, type TrackerDatabase } from './db.ts'
 import { answerAnyBleeding, saveRating } from './records.ts'
-import { changeHomeLayout, getHomeLayout } from './settings.ts'
+import { changeHomeLayout, getHomeLayout, getTheme, saveTheme } from './settings.ts'
 
 const REAL: Scope = { dataset: 'real', instrumentId: 'instrument-a' }
 const T = '2026-12-18T21:00:00.000Z'
@@ -88,19 +89,42 @@ describe('saving a change', () => {
   })
 })
 
+describe('the colour (D199)', () => {
+  it('is Lavender, with nothing stored, until someone chooses', async () => {
+    expect(await getTheme(db)).toBe('lavender')
+    expect(await db.count('settings')).toBe(0)
+  })
+
+  it('is one entry, still there after opening again, and leaves "What\'s on Home" alone', async () => {
+    await changeHomeLayout(db, { block: 'calendar', shown: false })
+    await Promise.all([saveTheme(db, 'rose'), saveTheme(db, 'stone')]) // the last one wins
+    db.close()
+    db = await openTrackerDB()
+    expect(await getTheme(db)).toBe('stone')
+    expect(await said()).toBe('(calendar) lastSevenDays lastBackup')
+    expect([await db.count('settings'), db.version]).toEqual([2, DB_VERSION])
+  })
+
+  it('damaged: Lavender', async () => {
+    await db.put('settings', { key: 'colour', value: { name: 'rose' } })
+    expect(await getTheme(db)).toBe('lavender')
+  })
+})
+
 describe('the backup, the spreadsheet and a restore', () => {
   const files = async () => {
     const snapshot = await readSnapshot(db)
     return { backup: backupText(buildBackup(snapshot, AT)), spreadsheet: spreadsheetCsv(buildSpreadsheetRows(snapshot, '2026-12-19')) }
   }
 
-  it('both files are exactly the same with and without the setting', async () => {
+  it('both files are exactly the same with and without the settings', async () => {
     await saveRating(db, REAL, '2026-12-18', 'item01', 4, AT)
     await answerAnyBleeding(db, 'real', '2026-12-18', false, AT)
     const before = await files()
     await changeHomeLayout(db, { block: 'calendar', shown: false })
     await changeHomeLayout(db, { block: 'lastBackup', move: 'up' })
-    expect(await db.count('settings')).toBe(1)
+    await saveTheme(db, 'rose')
+    expect(await db.count('settings')).toBe(2)
     expect(await files()).toEqual(before)
     expect(before.backup).toContain('item01')
     expect(before.spreadsheet).toContain('item01')
@@ -109,14 +133,16 @@ describe('the backup, the spreadsheet and a restore', () => {
   // The text of a backup file made by version e851f7b2, before this setting existed.
   const OLD_FILE = '{"format":"daily-record-backup","formatVersion":1,"databaseVersion":2,"exportedAt":"2026-12-18T21:00:00.000Z","counts":{"ratings":1,"bleeding":0,"cycleStarts":0,"history":1,"notes":0},"stores":{"ratings":[{"instrumentId":"instrument-a","date":"2026-12-18","itemId":"item01","value":4,"firstSavedAt":"2026-12-18T21:00:00.000Z","lastEditedAt":"2026-12-18T21:00:00.000Z"}],"bleeding":[],"cycleStarts":[],"history":[{"id":1,"dataset":"real","instrumentId":"instrument-a","store":"ratings","key":"instrument-a|2026-12-18|item01","oldValue":null,"newValue":4,"at":"2026-12-18T21:00:00.000Z"}],"notes":[],"settings":{"questionnaire":null,"lastRealInstrumentId":null,"persistentStorage":null}}}'
 
-  it('a backup made before this change still restores, and leaves the setting alone', async () => {
+  it('a backup made before this change still restores, and leaves the settings alone', async () => {
     const parsed = parseBackup(OLD_FILE)
     if (!parsed.ok) throw new Error(parsed.errors.join(' '))
     await changeHomeLayout(db, { block: 'calendar', shown: false })
+    await saveTheme(db, 'rose')
     await saveRating(db, REAL, '2026-12-01', 'item02', 6, AT)
 
     expect(await restoreBackup(db, parsed.backup, { replace: true })).toBe('restored')
     expect((await db.getAll('ratings')).map((r) => [r.date, r.itemId, r.value])).toEqual([['2026-12-18', 'item01', 4]])
+    expect(await getTheme(db)).toBe('rose')
     expect(await said()).toBe('(calendar) lastSevenDays lastBackup')
   })
 })

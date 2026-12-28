@@ -2,7 +2,7 @@
 // every screen but the help page (D88), and a banner whenever the TEST items are
 // in use. The menu leads to the other pages: "Past days" (D96), which opens an
 // earlier day in the same check-in screens, "Back up and export" (R1), "Customise"
-// (D196), "Question file" (called 'setup' in the code) and "About this app". Where each
+// (D196) and its "Look and feel" (D199), "Question file" (called 'setup' in the code) and "About this app". Where each
 // way back leads is worked out in checkin/comingBack.ts.
 // A reminder to back up shows, when one is due, on Home and on "Done" for today (D69,
 // D190).
@@ -30,6 +30,8 @@ import { chooseFonts } from './fonts.ts'
 import { HelpPage } from './HelpPage.tsx'
 import type { CalendarTab } from './home/calendar.ts'
 import { HomePage } from './home/HomePage.tsx'
+import { LookPage } from './look/LookPage.tsx'
+import { NORMAL_THEME, showTheme } from './look/themes.ts'
 import { Menu, MenuButton, type MenuItem } from './Menu.tsx'
 import { UpdateMessage } from './offline/UpdateMessage.tsx'
 import { moveToNewVersion, offline, tidyAddress } from './offline/updates.ts'
@@ -42,7 +44,7 @@ import {
 } from './storage/connection.ts'
 import { DB_NAME, DB_VERSION, openTrackerDB, type TrackerDatabase } from './storage/db.ts'
 import { scopeFor, showsTestBanner } from './storage/scope.ts'
-import { getStoredQuestionnaire, requestPersistenceOnce } from './storage/settings.ts'
+import { getStoredQuestionnaire, getTheme, requestPersistenceOnce } from './storage/settings.ts'
 import { createStuckWatch } from './storage/stuck.ts'
 
 type DbStatus =
@@ -86,7 +88,7 @@ export function App() {
 
   // D189, D194: the page ignores taps for a moment after the menu closes, for whatever
   // reason, and after a tap that opens another screen from Home, a page's "Back"
-  // or a day in "Past days". So the second tap of a double tap can't land on it: not
+  // a day in "Past days", or "Look and feel" on Customise. So the second tap of a double tap can't land on it: not
   // on the three lines, an answer, Next, or a button of the page that has just opened.
   const [pageGuard] = useState(() => createTapGuard())
   // D189: the menu is over any page but "Get help now", and only while the
@@ -166,7 +168,13 @@ export function App() {
         if (import.meta.env.DEV && HAND_TEST) await addMadeUpRecord(openedDb, HAND_TEST, new Date())
         if (import.meta.env.DEV && HAND_TEST) await addMadeUpBackup(openedDb, HAND_TEST, new Date())
         const db = import.meta.env.DEV && HAND_TEST ? withTrouble(openedDb, HAND_TEST) : openedDb
-        const stored = await getStoredQuestionnaire(db).catch(() => null)
+        // D199: the colour is read together with the question file, so no screen ever
+        // shows in another one first. It can never stop the app from opening.
+        const [stored, theme] = await Promise.all([
+          getStoredQuestionnaire(db).catch(() => null),
+          getTheme(db).catch(() => NORMAL_THEME),
+        ])
+        showTheme(theme, document.documentElement.classList)
         const questionnaire = stored ? stored.questionnaire : placeholderQuestionnaire
         await lookedEarly
         await fontsChosen
@@ -270,11 +278,11 @@ export function App() {
     pageGuard.screenOpened()
     closeList()
   }
-  const fromHome = (change: (place: Place) => Place) => {
+  const openScreen = (change: (place: Place) => Place) => {
     pageGuard.screenOpened()
     move(change)
   }
-  const openDay = (day: string) => fromHome((p) => openPastDay(p, day, new Date()))
+  const openDay = (day: string) => openScreen((p) => openPastDay(p, day, new Date()))
   // Loading or unloading a question file, or a restore. The page itself stays open.
   const replaceCheckIns = () => {
     setPlace((p) => answersReplaced(p, new Date()))
@@ -372,7 +380,17 @@ export function App() {
         />
       )}
 
-      {ready && view === 'customise' && <CustomisePage db={ready.db} watch={watch} onCannotRead={cannotGoOn} onClose={back} />}
+      {ready && view === 'customise' && (
+        <CustomisePage
+          db={ready.db}
+          watch={watch}
+          onCannotRead={cannotGoOn}
+          onLook={() => openScreen((p) => openPage(p, 'look'))}
+          onClose={back}
+        />
+      )}
+
+      {ready && view === 'look' && <LookPage db={ready.db} watch={watch} onCannotRead={cannotGoOn} onClose={back} />}
 
       {ready && view === 'about' && <AboutPage onUpdateNow={updateNow} onClose={back} />}
 
@@ -405,11 +423,11 @@ export function App() {
             setPlace(openToday)
             todayControls.current?.carryOn()
           }}
-          onChangeAnswer={() => fromHome(changeAnAnswer)}
+          onChangeAnswer={() => openScreen(changeAnAnswer)}
           calendarTab={calendarTab}
           onCalendarTab={setCalendarTab}
           onOpenDay={openDay}
-          onBackUp={() => fromHome((p) => openPage(p, 'backup'))}
+          onBackUp={() => openScreen((p) => openPage(p, 'backup'))}
           onUpdateNow={updateNow}
         />
       )}

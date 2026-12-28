@@ -82,6 +82,8 @@ describe('how it looks', () => {
   })
 })
 
-it('"Look and feel" isn\'t anywhere yet (D196)', () => {
-  expect(page + read('../src/Menu.tsx')).not.toMatch(/look and feel/i)
+it('the way to "Look and feel" is above "What\'s on Home", and is the page\'s one black button (D199)', () => {
+  expect(page).toMatch(/class="main-button look-card" onClick=\{onLook\}>[\s\S]*<h3>What's on Home<\/h3>/)
+  expect(page.match(/main-button/g)).toHaveLength(1)
+  expect(page).toContain('<span class="look-discs" aria-hidden="true">')
 })

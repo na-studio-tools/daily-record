@@ -16,7 +16,7 @@ const evening = new Date(2026, 11, 18, 20) // Friday
 const laterThatNight = new Date(2026, 11, 19, 1) // still Friday's check-in
 const nextEvening = new Date(2026, 11, 19, 20)
 const PAST = '2026-12-16'
-const ALL: View[] = ['home', 'checkin', 'list', 'help', 'setup', 'backup', 'pastdays', 'customise', 'about']
+const ALL: View[] = ['home', 'checkin', 'list', 'help', 'setup', 'backup', 'pastdays', 'customise', 'look', 'about']
 const MENU_PAGES: Page[] = ['setup', 'backup', 'pastdays', 'customise', 'about']
 
 const place = (changes: Partial<Place> = {}): Place => ({ ...appOpened(evening), view: 'checkin', pastDay: PAST, ...changes })
@@ -72,6 +72,18 @@ describe('"Back" (D190)', () => {
     }
     const overAbout = openPage(openPage(openPage(place({ view: 'list' }), 'about'), 'help'), 'setup')
     expect(back(overAbout).view).toBe('list')
+  })
+
+  it('"Look and feel" goes back to Customise, and Customise to where it was opened from (D199)', () => {
+    for (const view of ['home', 'checkin', 'list'] as View[]) {
+      const look = openPage(openPage(place({ view, pastDay: view === 'home' ? null : PAST }), 'customise'), 'look')
+      expect(back(look).view).toBe('customise')
+      expect(back(back(look)).view).toBe(view)
+      // Also after "Get help now" from there, and on another day.
+      expect(back(openPage(look, 'help')).view).toBe('look')
+      expect(back(back(back(openPage(look, 'help')))).view).toBe(view)
+      expect(back(back(comeBack(look, nextEvening))).view).toBe('home')
+    }
   })
 
   it('choosing the page that is already open just closes the menu', () => {
