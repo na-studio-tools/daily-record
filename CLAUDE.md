@@ -1,7 +1,7 @@
 # PMDD Tracker: instructions for Claude Code
 
 ## What this is
-A free, privacy-first, phone-first installable web app (PWA) for people with possible PMDD or PME. It helps them record daily symptoms prospectively and prepare a clear summary for a clinician. Non-commercial. The owner is a beginner programmer.
+A free, privacy-first, phone-first installable web app (PWA) for people with possible PMDD or PME. It helps people record their symptoms day by day and share them with their doctor (D175). Non-commercial. The owner is a beginner programmer.
 
 ## How to work with me
 - Every build session starts with a sync check (D29, D31). Before writing any code, ask me for the sync-check list, compare it with this file and the code, propose updates to this file, and wait for my approval.
@@ -29,12 +29,13 @@ TypeScript + Vite + Preact. `idb` for IndexedDB. Vitest for tests. A hand-writte
 8. D55: Nothing personal or identifying goes into the repository's content (files, comments, tests, commit messages). The only exception is the GitHub account name and noreply address that GitHub itself shows on commits and Actions runs (D54). Nothing in the repo may suggest that anyone involved uses the app (D43).
 9. Never put real health data in any design tool, artifact or outside service. Use mock data only, clearly labelled MOCK (D30).
 10. D18: the clinician covered by D18 is never named in anything public: no file (this one included), comment, test or commit message. Refer to "D18" only.
+11. D173: the app may only store answers, pass them on unchanged, show fixed information, and give counts that are easy to check by hand. Anything else needs a decision first.
 
 ## Privacy rules (D33)
 Privacy by architecture is a core pillar: we never receive your data. No account, no server, no analytics, no cloud AI, no AI memory. This overrides any future feature idea.
 - No network calls from app code: no fetch, XMLHttpRequest, WebSocket, EventSource, navigator.sendBeacon, or form posts to any origin. The only allowed network activity is the browser and service worker loading the app's own static files from its own host (GEN-04).
 - No `<form>` elements. Use buttons.
-- No third-party scripts, fonts, CDNs, analytics, error reporting, ad or attribution SDKs, or AI/LLM SDKs, at runtime or as dependencies.
+- No third-party scripts, font services, CDNs, analytics, error reporting, ad or attribution SDKs, or AI/LLM SDKs, at runtime or as dependencies. Font files bundled inside the app are allowed (D178): their licence files go in the repo, and both fonts must be in the offline file list.
 - Ask before adding any npm dependency, including ones named under Stack. Explain what it does and confirm it makes no network calls. Approved packages are listed in `scripts/approved-packages.test.ts`; only add one there after approval.
 - Package scan rule (D35): before approval, scan the package's code files (.js, .mjs, .cjs, .ts and similar). It is rejected if its code uses fetch, XMLHttpRequest, WebSocket, EventSource, sendBeacon or form posts. Web addresses in comments, README or changelog are allowed. Approved under D35: idb (17 matches, all in docs or comments) and fake-indexeddb (test-only dev dependency, never ships). The Stage 5 scan of the BUILT app is the final check.
 - Any future AI feature must run fully on the device, or it isn't built.
@@ -64,14 +65,15 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - Before 03:00, the first bleeding question keeps its wording ("…today?") and shows the line "(This check-in is for <day>.)" underneath.
 - A check-in before 03:00 counts as the previous day (D28). 03:00 is fixed for the MVP, not a setting.
 - D14 cycle-day counting uses confirmed period starts only. With no confirmed start to count from, there is no cycle day: never a guessed one.
-- Forward count = (date − last period start) + 1. Backward count = date − next period start. No day 0. D14's 'prefer the backward count when both apply' is NOT applied as a single label (D76): cycleDay() returns both counts, and each screen or report picks the count for its purpose. Check the supplement's exact wording on which count applies to which days before any screen or report uses cycle days (D17).
-- cycleDay() returns forward and backward counts separately and never picks one (D76). Which count a screen or report uses is decided per purpose: D9 windows use forward for days 4–10 and backward for days −7..−1; 'Day 12 of this cycle' uses forward (D23). Before any screen or report uses cycle days, check the supplement's exact wording on which count applies to which days (D17).
+- Forward count = (date − last period start) + 1. Backward count = date − next period start. No day 0. When a day needs one label: forward for days 1 to 10, backward for days −15 to −1; if both fit, backward wins (D134). Supplement check done.
+- cycleDay() returns both counts and never picks one (D76). D9 windows: forward for days 4–10, backward for days −7 to −1. 'Day 12 of this cycle' is a plain forward count, not a D134 label (D23).
 - Counts use the check-in dates as stored (D28) and calendar-date arithmetic, never times, so clock changes can't shift them.
-- A period start saved as estimated counts as not confirmed.
+- cycleDay() skips estimated period starts. They may be used later, on screens and in the report, if always clearly marked as an estimate (D142, not built).
 - No cycle-length cap, short-cycle rule or threshold (open research task 6). Long and short cycles are just counted.
-- Describe a cycle only with at least 4 rated days in days −7 to −1 and at least 4 in days 4–10.
-- Ratings saved more than 48 hours after the day they describe are flagged as late, never excluded (48 is a setting). Not built.
+- Describe a cycle only with at least 4 rated days in days −7 to −1 and at least 4 in days 4–10. The minimum is checked per item: a partly answered day counts for the items answered.
+- Answers saved more than 48 hours after their day still count, with the number added late shown beside the total (48 is a setting). Not built.
   - The three bleeding answers share one first-save time, so the late flag must also check history for follow-ups added later (D103).
+- Counting (D135, D137, D139, D143–D145), not built: rated days are grouped by period; a day with only bleeding answers isn't a rated day; a cleared answer is not answered; the windows are the same at every cycle length; an overlapping day counts once, in the week before the period; question sets are never added together; changing a period start recounts everything.
 - Rule functions are pure (no side effects) and tested with Vitest.
 
 ## Check-in screen
@@ -82,11 +84,11 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - D65 (settles D59; built 21 Dec, laptop hand test and phone check passed, pushed): no "Back to the question" button at the bottom of the "All questions" list. An X (close) button sits in a bar pinned to the top of the list (`.list-head`), so it never scrolls away, with a large tap target and the accessible label "Close list". It returns to the question the user was on and scrolls to the top. Tapping a list item still jumps to it (D41). D16 and D52 still apply (`scripts/list-close-wiring.test.ts`).
 - D86: "Get help now" stays in the page header (on every screen except the help page itself, D88), not pinned in the list bar; revisit at the clinical review of the help page.
 - D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or Setup, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked. No message (`src/checkin/tapGuard.ts`).
-- D108 (built 24 Dec, laptop hand test passed; push and phone check still to do): a second tap on the answer just chosen does nothing if it comes less than 0.4 seconds after the tap that chose it. It saves nothing, adds no history and leaves the "Saved" message alone. Ignored taps don't restart the time. A fast tap on a different answer still changes it, and a later tap still clears it. If a save failed and the answer went back to empty, a fast tap still saves. Two quick taps on an answer chosen earlier clear it, then choose it again. It applies to every answer button, and later to the D64 tap bar. The D52 guard doesn't change (`createRepeatTapRule` in `src/checkin/tapGuard.ts`). This settles the known gap about "Saved" still showing.
+- D108 (published, version 7216bfea; phone check passed 28 Dec; retested on the public code, D150): a second tap on the answer just chosen does nothing if it comes less than 0.4 seconds after the tap that chose it. It saves nothing, adds no history and leaves the "Saved" message alone. Ignored taps don't restart the time. A fast tap on a different answer still changes it, and a later tap still clears it. If a save failed and the answer went back to empty, a fast tap still saves. Two quick taps on an answer chosen earlier clear it, then choose it again. It applies to every answer button, and later to the D64 tap bar. The D52 guard doesn't change (`createRepeatTapRule` in `src/checkin/tapGuard.ts`).
 - D42/D47: the app never hangs on "Loading…". An older open copy gives way to a newer version: no new saves, wait for saves in progress, close, reload. It says "Your answers are saved" only if every save in progress succeeded. Plain messages for blocked, can't open, newer version open and connection lost (`src/storage/connection.ts`).
 - D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
 
-## Check-in changes (Christmas session 3: D63 and D88 built, the rest planned)
+## Check-in changes (D63 and D88 built, D64 planned)
 - D63 (D87, option C, with the D94 corrections): built 23 Dec, laptop hand test and phone check passed. It replaces the "N of M" counter with section progress and a progress bar with no total count. Item wording and order don't change (D4, D40). No minimum number of questions per day.
   - Sections: Bleeding · Symptoms · Impact, from the existing groups (bleeding steps, `symptom`, `impact`), following `BLEEDING_FIRST`. This replaces the Mood/Body names. No question file, stored data, backup or spreadsheet change (the spreadsheet's section column stays bleeding / symptom / impact, D72).
   - The bar shows position in today's screens (worked out fresh from the steps), never answers: answering or clearing never moves it. It is full only on the last screen. D94: the bar always leaves room for the two follow-up bleeding questions, whether or not they are asked, so changing a bleeding answer never moves it (after a "No", Next is just a bigger step). It moves only when the question on screen changes. No numbers anywhere in the progress area, no ticks on passed sections, no green or "complete" styling (`--accent` only). "Not answered yet" stays, on its own line that keeps its height when empty, so the answers don't jump.
@@ -101,7 +103,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - D88 (built 23 Dec, laptop hand test and phone check passed): the "Get help now" page has no "Get help now" button in its header, and nothing in its place. The space stays empty so the header doesn't jump (`.top-buttons-empty`). The page's own "Back to check-in" stays clearly visible. D70 still applies to the page's content (`scripts/help-button-wiring.test.ts`).
 - D95: the TEST banner's link ignores taps for 0.4 seconds after a screen opens, so a double-tap on "Get help now" can't open Setup (the D52 guard; the only guarded control in `src/app.tsx`). Opening the help page moves focus to its heading, for keyboards and screen readers.
 - D96/D103/D104: editing past days: see "Editing past days".
-- D64 (trial only): a "tap bar" on one or two items, compared with the current buttons: one bar of 6 tappable segments with the D36 labels, starting empty, neutral shading, with the D52 guard. No drag slider. Stored data doesn't change.
+- D64 (trial only): a "tap bar" on one or two items, compared with the current buttons: one bar of 6 tappable segments with the D36 labels, starting empty, neutral shading, with the D52 guard. No drag slider. Stored data doesn't change. Starts a few days after the Home build.
 
 ## Editing past days (D96, D103, D104), built 23 Dec, laptop hand tests and phone check passed
 - Hard rule 4 applies. A past day shows only its own saved answers.
@@ -132,10 +134,10 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - The question file is loaded on the Setup screen and kept in the `settings` store; it is checked by the loader again every time the app opens. "Unload questionnaire" goes back to the TEST items and never deletes answers. Loading a file with a different instrumentId shows a warning, because ratings under the old id won't show.
 
 ## Progress feedback (D23), planned for build step 3, not built. Show facts, never interpretation.
-- After saving: "Saved. Day N of this cycle" (forward count). If the period start isn't confirmed (including estimated starts), show no cycle day, never a guessed one.
-- Days recorded against the minimum (4 rated days in −7..−1, 4 in 4..10). The −7..−1 count is provisional until the next period starts, and says so.
+- After saving: "Saved. Day N of this cycle" (forward count). With no period start at all, show no cycle day. An estimated start may be used only if it is clearly marked as an estimate (D142, not built).
+- Before the next period starts, show only a plain fact, such as "You've recorded 5 of the last 7 days". No forecast (D141).
 - Calendar of recorded and not-recorded days, with no severity colours.
-- Partial days count towards the minimum but are shown as partial.
+- Partial days count for the items answered, and are shown as partial.
 - A "pick up with today" screen after gaps.
 - No scores, streaks, forecasts, summaries or good/bad colours.
 - Hard rule 4 (D16) still applies.
@@ -145,8 +147,9 @@ These rules cover the clinician report and the appointment page.
 - a) The report always shows the raw daily ratings.
 - b) Only simple, checkable counts: days rated, and how often each item was rated at each level. No scores, thresholds, comparisons between the premenstrual and post-period weeks, or "meets criteria" statements. D9's minimum number of rated days still applies: it describes how complete the record is, not the symptoms.
 - c) ICD-11 headings are layout labels only, with no tick, verdict or summary against them.
-- d) User-facing text in the app and report never uses diagnose, detect, screen (in the medical sense), predict or "meets criteria". These go on the banned-words list (D84, planned, not built).
+- d) User-facing text in the app and report never uses diagnose, detect, predict or their other forms (such as "diagnosis"), "screening", "screened", "screen for", or "meets criteria". These go on the banned-words list (D84, planned, not built). Also banned: finds, spots, measures, triage, symptom checker, prognosis, "risk of". Whole words only. An approved list holds the exact sentences and titles that may use them (D174).
 - e) Public wording is "record your symptoms and share them with your doctor", never "helps you get diagnosed". A "not a medical device" disclaimer is not relied on. Recheck these rules once the report mock-up exists.
+- f) Report (D130–D132, D136, D146, D168–D171), not built: one report for everyone, with its date; fixed headings in a fixed order; every recorded day; plain, formal, direct words a non-specialist can follow (D167); each cycle's length plus the same fixed line; a fixed "What this record doesn't cover" section and a fixed clinician guide, never changed by the ratings; "none reported" and "not answered" look different.
 
 ## Build order (D26, D34)
 1. Basic check-in, working on a phone. No offline support at first: the app needs a connection to open, but data still stays on the device. Offline support came after cycle-day counting (D74) and is published (D121).
@@ -194,7 +197,7 @@ D68 rules:
   - Saving the spreadsheet never counts as a backup.
 
 ## Offline support (D105, D117 to D121): published 24 Dec, laptop hand test and first phone check passed
-D121: published 24 Dec (commit a90af9b, version 7df99991). The live network check and the first phone check passed, including opening in airplane mode. Not proven yet: that an update reaches a phone (D122).
+D121: published 24 Dec (commit a90af9b, version 7df99991). The live network check and the first phone check passed, including opening in airplane mode. An update does reach a phone (D122, 28 Dec, version 7216bfea).
 D117 is the later additions, already included in rules 6 to 9. D118, D119 and D120 are the lists after rule 10; where they differ from a rule, the newest wins.
 1. A hand-written service worker, at one fixed address that never changes (`sw.js`, next to `index.html`), saves the app's own files and lets the app open without a connection. It handles only this app's files on its own host. It never reads, changes or deletes IndexedDB, and never saves the question file or any answer.
 2. The list of files and the version code are made during the build, so the worker changes whenever any app file changes.
@@ -203,7 +206,7 @@ D117 is the later additions, already included in rules 6 to 9. D118, D119 and D1
 5. A new version never takes over by itself while the app is open. It applies after the app has been fully closed and reopened, or when someone taps "Update now". The only exceptions are rule 7 (a newer copy needs the database) and rule 9 (the remove worker).
 6. When a new version is waiting, show "A new version is ready. Your saved answers won't change." with an "Update now" button.
    - Only on today's first check-in screen and "Done for today", at the bottom, never blocking answers and never moving the answer buttons.
-   - If the backup reminder is due too, show only the backup reminder. This stays true when D106 changes when that reminder is due.
+   - If the backup reminder is due on that screen, show only the reminder. After D106, the message follows the reminder rule of the screen it is on.
    - Whether to show it is decided when the screen opens. It never appears or disappears while someone is on the screen.
    - "Update now" ignores taps for 0.4 seconds after a screen opens (a named exception to D52, like D103).
    - "Update now" stops new saves, waits for any save in progress, lets the new version take over, then reloads once. Wording while it updates: D118.
@@ -238,8 +241,8 @@ How to test it: `node scripts/offline-hand-test.mjs` (laptop only, placeholder q
 
 Can only be checked on an iPhone, in the Home Screen app (still to do unless marked done):
 - Done (D121): Opening in airplane mode, after opening once with a connection and seeing "Ready to open without a connection: Yes".
-- "Update now". Tested with the push after D108, unless needed sooner as the fallback (D124).
-- Whether fully closing the app (swiping it away) and reopening it brings in a waiting version. If not, "Update now" is the way in. Tested with the D108 push (D124).
+- "Update now". Still to do on a phone, with the next push.
+- Done (28 Dec): fully closing the app (swiping it away) and reopening it brings in a waiting version.
 - Whether coming back to the app after a long time looks for a new version.
 - Whether iOS keeps the app's saved files over time, and whether the app opens normally if it has cleared them.
 - The remove worker's reload.
@@ -267,33 +270,34 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - Also done in Stage 5: D42/D47 (upgrades never hang), D44 (built-app scan), D46 (persistent storage), D52 (double-tap guard), relative base path, commit author set to the GitHub noreply address in this repo's local git config only.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
-## Planned, not built (D106, D109–D111)
+## Planned, not built (D8, D106, D110, D111, Home build)
 - D106: "Done for today" shows the backup reminder from the third day after the last backup, counted by date, and only if real answers have been added or changed since. If there has never been a backup, it shows as it does now. The first check-in screen stays at 7 days. The wording doesn't change. If the update message is due too, only the reminder shows (D105 rule 6).
-- D109: warm off-white background and muted lavender accent, changed only through the colour variables. The font stays as it is. A chosen answer keeps its thick outline and "✓ chosen". Colour never judges a rating. In its own commit, before the D64 trial starts.
-- D110: deleting all data is built in its own session, after Christmas session 3 (so after the D64 trial starts) and before the banned-words check (D84) and the mock-up.
+  - "Changed since" compares with the time the backup file was made, not the time Save was tapped. D152 (new "Why?" text and a change to D68 rule 7) is built with it; its wording comes then.
+- Home build (D128, D129, D160, D162, D178; replaces D109), its own session: cream background, lavender accent, two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "your record is looked after", never how a day felt. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
+- D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses.
+- D110: deleting all data comes after the Home build, in its own session.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D126 onwards. D78, D80–D82, D112–D116 and D123 are project direction, nothing for the code.
-Export and backup (D34, D62, D67, R1): done 20 Dec.
-Build order (D89, changed 24 Dec by D110): D63, D88 and editing past days (all done); offline support (published 24 Dec, D121); Christmas session 3 (D108 (the second push, D122), D106, D109, up to three design-review fixes, then the start of the D64 trial, last); deleting all data (D110, D111); the banned-words check (D84); the report mock-up. The numbered list below gives details and dates; where the order differs, D89 wins.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D182 onwards. D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Build order (D89, D181; this order wins over any other in this file): D147, D148, D106, the Home build, the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
+- D147 (D180): three data-safety fixes: the app remembers the check-in day, a past day left open, and answers that look saved but aren't.
+  - Third fix, not built: a save or a day read not finished after 5 seconds on screen, or a day that can't be read, shows the reload screen. No limit on a restore. "Done" reads the day again, showing only "Loading…" meanwhile, not its heading (D181).
+- D148: choosing Yes again on the same day brings back the follow-up answers.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
 - D93: offline support is its own session, never combined with other work.
-- D122, D124, D125: D108 is the second push, and it tests that an update reaches a phone. One push can test only one way in, so this one tests fully closing and reopening the app, with "Update now" as the fallback. No other feature is built until that phone check passes. "Update now" otherwise gets tested with the next push.
-  - D125: the check passes if the new version arrives by either route and every answer is still there. If fully closing and reopening doesn't bring it in after two tries but "Update now" does, that is a pass with a known fault: then correct rule 5 of "Offline support" and decide what to do before D106 is built.
-1. D60 GitHub security (no code): done 20 Dec.
-2. Cycle-day counting (D14, D74). First step done (pure functions and tests, D76). Next step: check the supplement's wording on which count applies (D76) and settle the D9 coverage questions, before any screen or report uses cycle days.
-3. Offline support (the service worker): published 24 Dec, first phone check passed (D121). Still to do: the rest of the iPhone-only list. See "Offline support". If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
-4. Christmas session 3, done by Sun 27 Dec: D65 (done 21 Dec), D63 and D88 (both built 23 Dec). Still to do, in this order: D108 (its phone check must pass before D106 starts, D122), D106, D109, up to three design-review fixes, then the start of the D64 trial, last. Deleting all data comes after this session (D110).
-5. Christmas sessions 4 and 5, done by Wed 30 Dec and Sat 2 Jan: MOCK report and appointment page, with made-up data clearly labelled MOCK (D26, D30).
-6. Christmas session 6, done by Sun 3 Jan: the review.
+1. Cycle-day counting (D14, D74): functions (D76) and supplement check done. The counting rules (D135–D145) come next, not built.
+2. Offline support (the service worker): published 24 Dec, first phone check passed (D121). Still to do: the rest of the iPhone-only list. See "Offline support". If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
+3. The review, by Sun 3 Jan.
 - D77 open item: done (D85). `Edit(./package.json)`, `Bash(npm install *)`, `Bash(npm i *)` and `Bash(npm uninstall *)` are on the ask list in `.claude/settings.json`. The owner edits that file by hand.
-- D84 banned-words list (planned, not built): its own step, built before any report or appointment-page text goes into the repo. It checks user-facing text only, never code comments. Scope: the diagnose, detect and predict word families; "screening", "screened", "screen for"; "meets criteria"; "women", "females" (D15); "encrypt" and its forms (hard rule 6). Known exception for later: the name of IAPMD's "PMDs Self Screen" link (D21).
+- D84 banned-words list (planned, not built): its own step, built before any report or appointment-page text goes into the repo. It checks user-facing text only, never code comments. Scope: the words in rule d of "Report and public wording"; "women", "females" (D15); "encrypt" and its forms (hard rule 6). Known exception for later: the name of IAPMD's "PMDs Self Screen" link (D21).
 - SAF-01: settled by D70. Checked on the live app 20 Dec: no draft label, both lines shown. The fuller D19 wording is still held back pending clinical review.
 
 ## Not now
 - D25 "How I'd describe it" line (needs clinical review first).
+- D133, D170: no new daily items. One optional question about other conditions comes later, with no separate version of the app.
+- January: D138 (a gentle prompt on "Done for today" for a question left empty 3 days running) and D161 (one optional note a day; it changes the database and the backup file).
 - npm's 5 "moderate" security warnings. All come from Preact's build helper (`@preact/preset-vite`), which runs on the computer only and isn't shipped. npm's suggested fix (`--force`) makes breaking changes.
 - Network scanner gaps 3, 4, 7, 8 (later task; gap 6 moved into Stage 5, D44): bare `fetch` without a bracket; `//host` addresses without http; WebRTC and WebTransport; a narrow exception for the service worker.
 - D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size and dark mode is a candidate for the pre-beta accessibility pass, not scheduled yet.
@@ -302,12 +306,17 @@ Build order (D89, changed 24 Dec by D110): D63, D88 and editing past days (all d
 ## Not now / before wider release
 - Known gaps to fix before wider release:
   - Opening a past day must move a screen reader to the "Past day" bar.
-  - A very fast second tap on the same answer clears it, while "Saved" still shows. Settled by D108 (built 24 Dec, laptop hand test passed; push and phone check still to do).
   - A tap ignored by the 0.4 second guard (D52) or the fast second tap rule (D108) gives no sign.
+  - If someone answers, leaves the app at once and comes back on a later day, "Not saved" can appear on a screen that has gone, so nobody sees it.
+  - Can still hang on "Loading…" or with no message: opening the database or reading the question file; the "Past days" list; the three "Getting … ready" lines on "Back up and export"; a stuck restore; a stuck load or unload of a question file.
+  - The "Loading…" screen while the database opens has no "Get help now", against D88.
+  - D151: a question file that can't be read must show a message, not the TEST items.
+- D149: a Content Security Policy in index.html. D154: check `navigator.storage.persisted()` on each opening.
+- Accepted for now (D151): switching apps across 03:00 moves an unfinished check-in to the new day; a screen left on overnight stays on yesterday; two open copies can undo each other.
 - Before any record passes a year: show the year in dates.
 - Parked: a very long list of past days if a phone's clock was once set years back.
 - D56: consider pushing with a fine-grained token limited to this repository instead of the browser sign-in. (Branch protection and two-factor sign-in moved to D60.)
-- D58: the app adds no rule about phone backups. The future privacy page must say that the phone's own backup (e.g. iCloud Backup) may include the app's stored data and the question file, and that the user's phone settings control that. Never claim either way what iOS includes.
+- D153: the future privacy page says a phone's own backup may include the answers, but we can't promise that it does or that they would come back.
 
 ## Still open (ask, don't decide)
 A rule for very short cycles (open research task 6).
