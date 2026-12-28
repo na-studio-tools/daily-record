@@ -2,10 +2,9 @@
 // (D106): the reminder shows when it is, and the update message only when it
 // isn't, so the two never show together.
 
-import type { ReminderPlace } from '../checkin/flow.ts'
 import type { TrackerDatabase } from '../storage/db.ts'
 import { getLastBackup } from '../storage/settings.ts'
-import { shouldPromptBackup } from './backup.ts'
+import { shouldPromptBackup, type ReminderPlace } from './backup.ts'
 import { countRealRecords, hasRealAnswers } from './restore.ts'
 
 // When a real answer was last added, changed or cleared, or null. Every change

@@ -19,9 +19,9 @@ import {
 import type { Watch } from '../storage/stuck.ts'
 import {
   BLEEDING_QUESTIONS, EARLIER_NOT_SAVED_NAME, NOT_SAVED, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, buildSteps, carryOnKey, dayWording, doneScreen,
-  firstUnansweredKey, isAnswered, questionList, reminderPlace, sectionBars,
+  firstUnansweredKey, isAnswered, questionList, sectionBars,
   showsSavesNote, stepTitle,
-  type DayAnswers, type ReminderPlace, type Step,
+  type DayAnswers, type Step,
 } from './flow.ts'
 import { dayHeading, dayLabel } from './day.ts'
 import { loadDayAnswers } from './loadDay.ts'
@@ -57,15 +57,14 @@ interface Props {
   onHome: () => void // "Back to Home" on "Done"
   controls?: RefObject<CheckInControls | null>
   onSaves?: (saving: boolean, failed: boolean) => void // Home shows a failed save too (D190)
-  // The backup reminder (R1). Shown only where reminderPlace says (D69, D106).
-  backupReminder?: (place: ReminderPlace) => ComponentChildren
-  // "A new version is ready" (D105 rule 6). Same two places, never with the reminder.
-  updateMessage?: (place: ReminderPlace) => ComponentChildren
+  // Last on "Done" for today: the backup reminder (R1), or "A new version is ready"
+  // (D105 rule 6). Never on a question, and never on a past day (D69, D190).
+  belowDone?: ComponentChildren
 }
 
 export function CheckIn({
   db, questionnaire, scope, watch, onCannotRead, date, isPast, visit, afterMidnightNote, showList, onScreen, behindMenu,
-  onQuestion, onCloseList, onShowList, onOpenedAnswered, onPastDays, onHome, controls, onSaves, backupReminder, updateMessage,
+  onQuestion, onCloseList, onShowList, onOpenedAnswered, onPastDays, onHome, controls, onSaves, belowDone,
 }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
   const [currentKey, setCurrentKey] = useState<string>('')
@@ -196,10 +195,6 @@ export function CheckIn({
   const index = steps.findIndex((s) => s.key === currentKey)
   const step: Step | undefined = steps[index]
   const wording = dayWording(isPast ? dayHeading(date) : null)
-  // D69: only on today's first screen and on "Done", below everything else.
-  const place = reminderPlace(steps, currentKey, isPast)
-  const reminder = place && backupReminder?.(place)
-  const update = place && updateMessage?.(place)
   const tabLabel = isPast ? 'Past day' : label
 
   // Told to screen readers once, and cleared soon after, so it isn't read again
@@ -379,8 +374,7 @@ export function CheckIn({
                 <button type="button" class="link-button" onClick={() => guard.answer(onPastDays)}>Past days</button>
               </p>
             )}
-            {update}
-            {reminder}
+            {!isPast && belowDone}
           </div>
         </section>
       </ReadAgain>
@@ -473,8 +467,6 @@ export function CheckIn({
           <button type="button" class="bottom-middle" onClick={openList}>All questions</button>
           <button type="button" class="bottom-side main-button" onClick={next}>Next</button>
         </BottomBar>
-        {update}
-        {reminder}
       </QuestionSheet>
     </section>
   )

@@ -107,3 +107,10 @@ describe('the calendar (D190, D193)', () => {
     expect(part).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
   })
 })
+
+it('the greeting, the calendar and the blocks are three separate files, in this order (D190)', () => {
+  const order = ['<GreetingPanel', '<Calendar', '<Blocks'].map((name) => home.indexOf(name))
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+  expect(home).toContain('<Blocks recorded={shown.lastSevenDays} lastBackup={shown.lastBackup} onBackUp={props.onBackUp} />')
+  expect(app).toContain("onBackUp={() => fromHome((p) => openPage(p, 'backup'))}")
+})

@@ -86,18 +86,6 @@ export function firstUnansweredKey(steps: Step[], answers: DayAnswers): string {
   return steps.find((step) => !isAnswered(step, answers))?.key ?? 'done'
 }
 
-// D69: the backup reminder shows in two places only: at the bottom of the
-// FIRST screen of the check-in, and on "Done for today". Never on the other
-// question screens, never at the top, and never on a past day (D96). Each
-// place has its own rule for when it is due (D106). null = not on this screen.
-export type ReminderPlace = 'first' | 'done'
-
-export function reminderPlace(steps: Step[], currentKey: string, onPastDay: boolean): ReminderPlace | null {
-  if (onPastDay) return null
-  if (!steps.some((step) => step.key === currentKey)) return 'done' // 'done' (or an unknown key) = "Done for today"
-  return currentKey === steps[0]?.key ? 'first' : null
-}
-
 // D186, D187, D190: what "Done" is about. Never "all done" with anything missing, or
 // when a save failed. The words of its greeting are in src/home/greeting.ts.
 export interface DoneScreen {

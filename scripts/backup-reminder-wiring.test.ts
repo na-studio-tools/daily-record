@@ -1,10 +1,8 @@
-// D69: the backup reminder appears in two places only, at the bottom of the
-// first check-in screen and on "Done for today". The rule itself is tested in
-// src/checkin/flow.test.ts (reminderPlace).
+// D69, D190: the backup reminder and the update message appear in two places only, on
+// Home and on "Done" for today.
 //
 // There is no screen-testing set-up (it would need a new package), so this
-// checks the code itself: the reminder is drawn only by the check-in, only
-// through the rule, and only at the end of those screens.
+// checks the code itself.
 
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -13,37 +11,34 @@ import { fileURLToPath } from 'node:url'
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const app = read('../src/app.tsx')
 const checkIn = read('../src/checkin/CheckIn.tsx')
+const home = read('../src/home/HomePage.tsx')
+const reminder = read('../src/export/BackupReminder.tsx')
 
-describe('backup reminder placement (D69)', () => {
-  it('app.tsx draws the reminder only by handing it to the check-in', () => {
+describe('where the reminder is (D69, D190)', () => {
+  it('on "Done" for today, last on the screen, never on a question, the list or a past day', () => {
+    expect(checkIn.match(/\{[^{}\n]*belowDone\}/g)).toEqual(['{!isPast && belowDone}'])
+    expect(checkIn).toMatch(/\{!isPast && belowDone\}\s*<\/div>\s*<\/section>\s*<\/ReadAgain>/)
+    expect(checkIn).not.toMatch(/<(BackupReminder|UpdateMessage)/)
+    // Only today's check-in is given it, and it looks again on coming back.
     expect(app.match(/<BackupReminder\b/g)).toHaveLength(1)
-    expect(app).toMatch(/backupReminder=\{\(where\) => <BackupReminder key=\{view\} db=\{ready\.db\} place=\{where\}/)
+    expect(app).toMatch(/belowDone=\{\(\s*<Fragment key=\{view\}>\s*<UpdateMessage giveWayToBackupReminder=\{ready\.db\} [^\n]*\s*<BackupReminder db=\{ready\.db\}/)
+    expect(app.indexOf('belowDone=')).toBeLessThan(app.indexOf('key={`${answerSet}|past'))
   })
 
-  it('the check-in decides where, using the D69 rule', () => {
-    expect(checkIn).toMatch(/const place = reminderPlace\(steps, currentKey, isPast\)\s*const reminder = place && backupReminder\?\.\(place\)/)
-    expect(checkIn).not.toMatch(/\{backupReminder\}/) // never drawn without the rule
-  })
-
-  it('it is drawn twice (the question screen and "Done"), each time last on the screen', () => {
-    const uses = [...checkIn.matchAll(/\{reminder\}\s*\n\s*<\/(?:div|QuestionSheet)>\s*\n\s*<\/section>/g)]
-    expect(uses).toHaveLength(2)
-    expect(checkIn.match(/\{reminder\}/g)).toHaveLength(2)
-  })
-
-  it('it is not drawn on the "All questions" list', () => {
-    const list = checkIn.slice(checkIn.indexOf('if (showList)'), checkIn.indexOf('// ----- "Done"'))
-    expect(list).not.toContain('reminder')
+  it('on Home, between the greeting and the calendar, one of the two at most, and decided when Home is read', () => {
+    expect(home).toMatch(/\{shown\.reminderDue \? <BackupReminderBox onBackUp=\{props\.onBackUp\} \/>\s*: shown\.updateWaiting && <UpdateBox onUpdateNow=\{props\.onUpdateNow\} \/>\}\s*<Calendar/)
+    expect(home.indexOf('<GreetingPanel')).toBeLessThan(home.indexOf('<BackupReminderBox'))
+    expect(home.match(/isNewVersionWaiting\(\)/g)).toHaveLength(1)
+    expect(home).toMatch(/const next = \{[^}]*updateWaiting: offline\.isNewVersionWaiting\(\) \}/)
+    expect(read('../src/home/loadHome.ts')).toContain("isBackupReminderDue(db, 'home', now)")
   })
 })
 
 describe('"Back up now" (D187)', () => {
-  it('ignores a double-tap on "Done", where it can appear under Next, and only there', () => {
-    const reminder = read('../src/export/BackupReminder.tsx')
-    expect(reminder).toContain('onClick={() => guard.answer(onBackUp)}>Back up now')
-    expect(reminder.match(/onBackUp\)/g)).toHaveLength(1)
-    // The time starts when it appears, and only on "Done".
-    expect(reminder).toMatch(/if \(place === 'done'\) guard\.screenOpened\(\)\s*\}, \[guard, place, due\]\)/)
+  it('ignores a double-tap where it can appear under Next: on "Done", and on Home with everything else', () => {
+    expect(reminder).toContain('<BackupReminderBox onBackUp={() => guard.answer(onBackUp)} />')
+    expect(reminder).toContain('useLayoutEffect(() => guard.screenOpened(), [guard, due])') // from when it appears
+    expect(reminder).toContain('onClick={onBackUp}>Back up now')
   })
 })
 

@@ -8,10 +8,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { dayHeading, dayLabel, type CheckInDay } from '../checkin/day.ts'
 import { createTapGuard } from '../checkin/tapGuard.ts'
+import { BackupReminderBox } from '../export/BackupReminder.tsx'
 import { GreetingPanel } from '../Greeting.tsx'
+import { UpdateBox } from '../offline/UpdateMessage.tsx'
+import { offline } from '../offline/updates.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import type { Scope, TrackerDatabase } from '../storage/db.ts'
 import type { Watch } from '../storage/stuck.ts'
+import { Blocks } from './Blocks.tsx'
 import { Calendar } from './Calendar.tsx'
 import type { CalendarTab } from './calendar.ts'
 import { homeGreeting } from './greeting.ts'
@@ -32,12 +36,15 @@ interface Props {
   calendarTab: CalendarTab
   onCalendarTab: (tab: CalendarTab) => void
   onOpenDay: (day: string) => void
+  onBackUp: () => void
+  onUpdateNow: () => void
 }
 
 interface Shown extends HomeRecord {
   date: string
   label: ReturnType<typeof dayLabel>
   saveFailed: boolean
+  updateWaiting: boolean
 }
 
 export function HomePage(props: Props) {
@@ -58,7 +65,7 @@ export function HomePage(props: Props) {
       (record) => {
         if (!current) return
         isReading.current = false
-        const next = { ...record, date: today.date, label, saveFailed }
+        const next = { ...record, date: today.date, label, saveFailed, updateWaiting: offline.isNewVersionWaiting() }
         setShown((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
       },
       () => current && onCannotRead(),
@@ -104,6 +111,10 @@ export function HomePage(props: Props) {
         onButton={words.button.goesTo === 'list' ? props.onChangeAnswer : props.onQuestions}
       />
       <div class="home-sheet">
+        {/* One of the two at most. The reminder comes first (D117). Both are decided
+            when Home is read, never while someone is looking at it. */}
+        {shown.reminderDue ? <BackupReminderBox onBackUp={props.onBackUp} />
+          : shown.updateWaiting && <UpdateBox onUpdateNow={props.onUpdateNow} />}
         <Calendar
           key={shown.date} // a new day starts at its own month
           record={shown.calendar}
@@ -111,6 +122,7 @@ export function HomePage(props: Props) {
           onTab={props.onCalendarTab}
           onOpen={props.onOpenDay}
         />
+        <Blocks recorded={shown.lastSevenDays} lastBackup={shown.lastBackup} onBackUp={props.onBackUp} />
       </div>
     </section>
   )

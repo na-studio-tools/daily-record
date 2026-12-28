@@ -2,24 +2,40 @@
 // It returns only how much was answered, never a rating (hard rule 4).
 
 import { loadRecordedDays, type DayStatus } from '../checkin/pastDays.ts'
+import { localDateText } from '../export/backup.ts'
+import { isBackupReminderDue } from '../export/reminderDue.ts'
+import { countRealRecords, hasRealAnswers } from '../export/restore.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import type { Scope, TrackerDatabase } from '../storage/db.ts'
 import { getCycleStarts } from '../storage/records.ts'
+import { getLastBackup } from '../storage/settings.ts'
 import { cycleBand, type CalendarRecord } from './calendar.ts'
-import { isAfterGap } from './lastDays.ts'
+import { isAfterGap, lastSevenDays } from './lastDays.ts'
 
 export interface HomeRecord {
   todayStatus: DayStatus
   afterGap: boolean
   calendar: CalendarRecord
+  lastSevenDays: string | null
+  reminderDue: boolean // the reminder to back up takes the place of "Last backup"
+  lastBackup: string | null // the date it was saved. Real answers only, like the reminder (D6).
 }
 
-export async function loadHome(db: TrackerDatabase, questionnaire: Questionnaire, scope: Scope, today: string): Promise<HomeRecord> {
-  const [days, starts] = await Promise.all([loadRecordedDays(db, questionnaire, scope, today), getCycleStarts(db, scope.dataset)])
+export async function loadHome(db: TrackerDatabase, questionnaire: Questionnaire, scope: Scope, today: string, now: Date = new Date()): Promise<HomeRecord> {
+  const [days, starts, reminderDue, realRecords, backup] = await Promise.all([
+    loadRecordedDays(db, questionnaire, scope, today),
+    getCycleStarts(db, scope.dataset),
+    isBackupReminderDue(db, 'home', now),
+    countRealRecords(db),
+    getLastBackup(db),
+  ])
   const afterGap = isAfterGap(days, today)
   return {
     todayStatus: days.find((day) => day.date === today)?.status ?? 'Not recorded',
     afterGap,
     calendar: { today, days, band: cycleBand(today, starts, afterGap) },
+    lastSevenDays: lastSevenDays(days, today),
+    reminderDue,
+    lastBackup: !reminderDue && backup && hasRealAnswers(realRecords) ? localDateText(new Date(backup.savedAt)) : null,
   }
 }

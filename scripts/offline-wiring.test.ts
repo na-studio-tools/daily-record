@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const app = read('../src/app.tsx')
-const checkIn = read('../src/checkin/CheckIn.tsx')
 const message = read('../src/offline/UpdateMessage.tsx')
 const about = read('../src/AboutPage.tsx')
 const updates = read('../src/offline/updates.ts')
@@ -19,18 +18,11 @@ describe('the update message (D105 rule 6, D118)', () => {
     expect(message).toMatch(/>Update now<\/button>/)
   })
 
-  it('on the check-in, shows only where the backup reminder may, just above it at the bottom', () => {
-    expect(checkIn).toContain('const update = place && updateMessage?.(place)')
-    expect(checkIn).not.toMatch(/\{updateMessage\}/)
-    expect(checkIn.match(/\{update\}\s*\n\s*\{reminder\}\s*\n\s*<\/(?:div|QuestionSheet)>\s*\n\s*<\/section>/g)).toHaveLength(2)
-    expect(checkIn.match(/\{update\}/g)).toHaveLength(2)
-  })
-
-  it('there, gives way to the backup reminder, using the same rule for the same screen (D106)', () => {
-    expect(app).toMatch(/updateMessage=\{\(where\) => <UpdateMessage key=\{view\} giveWayToBackupReminder=\{ready\.db\} place=\{where\}/)
-    expect(message).toMatch(/isBackupReminderDue\(db, place\)\s*\.then\(\(due\) => current && setMayShow\(!due\)\)/)
-    expect(read('../src/export/BackupReminder.tsx')).toMatch(/isBackupReminderDue\(db, place\)\s*\.then\(\(isDue\) => current && setDue\(isDue\)\)/)
-    for (const file of [message, read('../src/export/BackupReminder.tsx')]) {
+  // Where it shows on Home and "Done": see backup-reminder-wiring.test.ts.
+  it('on "Done", gives way to the backup reminder, using the same rule for the same screen (D106)', () => {
+    expect(message).toMatch(/isBackupReminderDue\(db, 'done'\)\s*\.then\(\(due\) => current && setMayShow\(!due\)\)/)
+    expect(read('../src/export/BackupReminder.tsx')).toMatch(/isBackupReminderDue\(db, 'done'\)\s*\.then\(\(isDue\) => current && setDue\(isDue\)\)/)
+    for (const file of [message, read('../src/export/BackupReminder.tsx'), read('../src/home/loadHome.ts')]) {
       expect(file).toContain("import { isBackupReminderDue } from '")
       expect(file).not.toContain('shouldPromptBackup')
     }
@@ -47,7 +39,7 @@ describe('the update message (D105 rule 6, D118)', () => {
   })
 
   it('ignores a double-tap (0.4 seconds)', () => {
-    expect(message).toContain('onClick={() => guard.answer(onUpdateNow)}')
+    expect(message).toContain('<UpdateBox onUpdateNow={() => guard.answer(onUpdateNow)} />')
     expect(message).toContain('guard.screenOpened()')
   })
 })

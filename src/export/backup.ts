@@ -28,7 +28,6 @@ import {
   type SettingRecord,
 } from '../storage/db.ts'
 import { checkInDate } from '../checkin/day.ts'
-import type { ReminderPlace } from '../checkin/flow.ts'
 import { daysBetween } from '../cycle/cycleDay.ts'
 import type { LastBackup, PersistenceRecord, PersistenceResult } from '../storage/settings.ts'
 import { isBleedingValue, isRatingValue, isValidDate, isValidItemId } from '../storage/validate.ts'
@@ -41,7 +40,7 @@ export const BACKUP_FORMAT_VERSION = 1
 export const MAX_BACKUP_BYTES = 50_000_000
 
 // The reminder to back up comes back this many days after the last backup: on
-// the first check-in screen, and on "Done for today" (D106).
+// Home, and on "Done" for today (D106).
 export const BACKUP_REMINDER_DAYS = 7
 export const DONE_REMINDER_DAYS = 3
 
@@ -212,9 +211,13 @@ export interface ReminderFacts {
   lastChangeAt: string | null // when a real answer was last added, changed or cleared
 }
 
+// D69, D190: the reminder shows in two places only, each with its own rule: on Home, and
+// on "Done" for today. Never on a question, and never on a past day (D96).
+export type ReminderPlace = 'home' | 'done'
+
 // True if the reminder to back up should show on this screen:
 // - never without real answers; always if there has never been a backup;
-// - first check-in screen: 7 or more days after the last backup;
+// - Home: 7 or more days after the last backup;
 // - "Done for today" (D106): from the third check-in day after it, and only if
 //   a real answer has changed since the backup FILE WAS MADE.
 // A backup dated in the future, or a time that can't be read, counts as due:
@@ -232,7 +235,7 @@ export function shouldPromptBackup(
   const daysSince = (time: number) => daysBetween(checkInDate(new Date(time)), checkInDate(now))
   if (daysSince(saved) < 0 || daysSince(made) < 0) return true
 
-  if (place === 'first') return now.getTime() - saved >= BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000
+  if (place === 'home') return now.getTime() - saved >= BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000
   return daysSince(saved) >= DONE_REMINDER_DAYS && lastChangeAt !== null && Date.parse(lastChangeAt) >= made
 }
 

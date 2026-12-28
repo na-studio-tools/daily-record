@@ -4,8 +4,8 @@
 // earlier day in the same check-in screens, "Back up and export" (R1), "Question
 // file" (called 'setup' in the code) and "About this app". Where each way back leads
 // is worked out in checkin/comingBack.ts.
-// A reminder to back up shows, when one is due, at the bottom of the first
-// check-in screen and on "Done for today" (D69).
+// A reminder to back up shows, when one is due, on Home and on "Done" for today (D69,
+// D190).
 //
 // D42/D47: the app never hangs on "Loading…". If its database is blocked,
 // taken over by a newer version, can't be opened, or is closed by the
@@ -13,6 +13,7 @@
 //
 // D105: the app also opens without a connection. src/offline/ does the work.
 
+import { Fragment } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { AboutPage } from './AboutPage.tsx'
 import { CheckIn, type CheckInControls } from './checkin/CheckIn.tsx'
@@ -405,6 +406,8 @@ export function App() {
           calendarTab={calendarTab}
           onCalendarTab={setCalendarTab}
           onOpenDay={openDay}
+          onBackUp={() => fromHome((p) => openPage(p, 'backup'))}
+          onUpdateNow={updateNow}
         />
       )}
 
@@ -423,8 +426,12 @@ export function App() {
             onSaves={(saving, failed) => setTodaySaves({ saving, failed })}
             // key={view}: the check-in stays open underneath other screens, so the
             // reminder looks again on coming back (e.g. hidden after a backup).
-            backupReminder={(where) => <BackupReminder key={view} db={ready.db} place={where} onBackUp={() => toPage('backup')} />}
-            updateMessage={(where) => <UpdateMessage key={view} giveWayToBackupReminder={ready.db} place={where} onUpdateNow={updateNow} />}
+            belowDone={(
+              <Fragment key={view}>
+                <UpdateMessage giveWayToBackupReminder={ready.db} onUpdateNow={updateNow} />
+                <BackupReminder db={ready.db} onBackUp={() => toPage('backup')} />
+              </Fragment>
+            )}
           />
         </div>
       )}

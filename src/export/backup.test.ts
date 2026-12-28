@@ -245,18 +245,18 @@ describe('shouldPromptBackup (R1, D106)', () => {
   const facts = (changes: Partial<ReminderFacts> = {}): ReminderFacts => ({
     hasRealAnswers: true, lastBackup: MONDAY, lastChangeAt: on(22).toISOString(), ...changes,
   })
-  const both = ['first', 'done'] as const
+  const both = ['home', 'done'] as const
 
   it.each(both)('%s: never without real answers, always if there has never been a backup', (place) => {
     expect(shouldPromptBackup(place, facts({ hasRealAnswers: false, lastBackup: null }), on(30))).toBe(false)
     expect(shouldPromptBackup(place, facts({ lastBackup: null }), on(30))).toBe(true)
   })
 
-  it('first screen: stays hidden for 7 days after a backup, changes or not, then shows', () => {
+  it('Home: stays hidden for 7 days after a backup, changes or not, then shows', () => {
     for (const lastChangeAt of [null, on(20).toISOString(), on(27).toISOString()]) {
-      expect(shouldPromptBackup('first', facts({ lastChangeAt }), on(21, 22))).toBe(false)
-      expect(shouldPromptBackup('first', facts({ lastChangeAt }), on(28, 20, 59))).toBe(false)
-      expect(shouldPromptBackup('first', facts({ lastChangeAt }), on(28, 21))).toBe(true)
+      expect(shouldPromptBackup('home', facts({ lastChangeAt }), on(21, 22))).toBe(false)
+      expect(shouldPromptBackup('home', facts({ lastChangeAt }), on(28, 20, 59))).toBe(false)
+      expect(shouldPromptBackup('home', facts({ lastChangeAt }), on(28, 21))).toBe(true)
     }
   })
 

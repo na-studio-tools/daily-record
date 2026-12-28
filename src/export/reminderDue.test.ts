@@ -61,8 +61,8 @@ describe('"Done for today", three days after a backup', () => {
   })
 })
 
-it('the first screen keeps its own rule: 7 days, changes or not', async () => {
+it('Home has its own rule: 7 days, changes or not', async () => {
   await saveRating(db, A, '2026-12-22', 'item02', 1, on(22))
-  expect(await isBackupReminderDue(db, 'first', on(27))).toBe(false)
-  expect(await isBackupReminderDue(db, 'first', on(28))).toBe(true)
+  expect(await isBackupReminderDue(db, 'home', on(27))).toBe(false)
+  expect(await isBackupReminderDue(db, 'home', on(28))).toBe(true)
 })

@@ -7,6 +7,7 @@ import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { openTrackerDB, TEST_SCOPE, type Scope, type TrackerDatabase } from '../storage/db.ts'
 import { answerAnyBleeding, answerPeriodStart, saveCycleStart, saveRating } from '../storage/records.ts'
+import { recordBackupMade } from '../storage/settings.ts'
 import { loadHome } from './loadHome.ts'
 
 const REAL: Scope = { dataset: 'real', instrumentId: 'instrument-a' }
@@ -91,6 +92,38 @@ describe('the calendar (D190)', () => {
     expect((await load()).calendar.band).toBeNull()
     expect((await loadHome(db, placeholderQuestionnaire, TEST_SCOPE, TODAY)).calendar).toMatchObject({ band: { day: 3 }, days: { length: 3 } })
   })
+})
+
+describe('"Last backup", or the reminder (D106, D190)', () => {
+  const at = (day: number, hour = 20) => new Date(2026, 11, day, hour)
+  const on = (now: Date) => loadHome(db, q, REAL, TODAY, now)
+
+  it('no real answers: neither, whatever is in the TEST set or was backed up before', async () => {
+    await saveRating(db, TEST_SCOPE, TODAY, 'item01', 2)
+    expect(await on(at(23))).toMatchObject({ reminderDue: false, lastBackup: null })
+    await recordBackupMade(db, at(20).toISOString(), at(20))
+    expect(await on(at(23))).toMatchObject({ reminderDue: false, lastBackup: null })
+  })
+
+  it('never backed up: the reminder', async () => {
+    await saveRating(db, REAL, TODAY, 'item01', 2)
+    expect(await on(at(23))).toMatchObject({ reminderDue: true, lastBackup: null })
+  })
+
+  it('backed up: its day, and from 7 days on the reminder in its place, never both', async () => {
+    await saveRating(db, REAL, '2026-12-16', 'item01', 2)
+    await recordBackupMade(db, at(16).toISOString(), at(16))
+    expect(await on(at(23, 19))).toMatchObject({ reminderDue: false, lastBackup: '2026-12-16' })
+    expect(await on(at(23, 20))).toMatchObject({ reminderDue: true, lastBackup: null })
+  })
+})
+
+it('"Last 7 days" counts any answer, bleeding included, but not a cleared day', async () => {
+  await answerAnyBleeding(db, 'real', '2026-12-22', false)
+  await saveRating(db, REAL, '2026-12-21', 'item01', 3)
+  await saveRating(db, REAL, '2026-12-21', 'item01', null)
+  await saveRating(db, REAL, TODAY, 'item01', 3)
+  expect((await load()).lastSevenDays).toBe('2 days recorded')
 })
 
 it('nothing it returns is a rating, only how much was answered (hard rule 4)', async () => {

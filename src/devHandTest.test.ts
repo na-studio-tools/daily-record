@@ -130,7 +130,7 @@ describe('the made-up backup (D106)', () => {
     expect(await isBackupReminderDue(db, 'done', NOW)).toBe(false) // nothing changed since
     await saveRating(db, REAL, '2026-12-18', 'item14', 2, NOW)
     expect(await isBackupReminderDue(db, 'done', NOW)).toBe(due)
-    expect(await isBackupReminderDue(db, 'first', NOW)).toBe(false)
+    expect(await isBackupReminderDue(db, 'home', NOW)).toBe(false)
     const before = await db.count('history')
     await addMadeUpBackup(db, chosen, NOW) // a reload adds nothing
     expect(await db.count('history')).toBe(before)
