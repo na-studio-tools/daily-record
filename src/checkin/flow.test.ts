@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import {
-  buildSteps, dayWording, doneScreen, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, SAVES_NOTE, sectionBars, sectionOf,
+  buildSteps, carryOnKey, dayWording, doneScreen, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, SAVES_NOTE, sectionBars, sectionOf,
   questionList, RECALL_NOTE, reminderPlace, showsSavesNote, tapAnswer,
   type DayAnswers,
 } from './flow.ts'
@@ -205,43 +205,34 @@ describe('past days: wording (D96)', () => {
 
 })
 
-describe('the words on "Done" (D186, D187)', () => {
+describe('"Done" (D186, D187)', () => {
   const ratings = Object.fromEntries(q.items.map((i) => [i.id, 1 as const]))
   const full = day({ ratings, bleeding: { anyBleeding: false, value: 'none', periodStart: null } })
   const without = (...ids: string[]) => day({ ...full, ratings: Object.fromEntries(Object.entries(ratings).filter(([id]) => !ids.includes(id))) })
-  const no = day({ bleeding: { anyBleeding: false, value: 'none', periodStart: null } })
-  const done = (answers: DayAnswers, notSaved: string[] = [], past = false) => doneScreen(buildSteps(q, answers), answers, notSaved, past)
+  const done = (answers: DayAnswers, notSaved: string[] = []) => doneScreen(buildSteps(q, answers), answers, notSaved)
 
   it('everything answered', () => {
-    expect(done(full)).toMatchObject({ greeting: 'All done', allDone: true, line: 'Your answers for today are saved.', notSavedLine: null, emptyHeading: null })
-    expect(done(full, [], true)).toMatchObject({ greeting: 'All done', line: 'Your answers for this day are saved.' })
+    expect(done(full)).toEqual({ allDone: true, nothingAnswered: false, notSaved: [], notSavedLine: null, empty: [], emptyHeading: null })
   })
 
-  it('some empty: listed, never "All done"', () => {
+  it('some empty: listed, never "all done"', () => {
     const one = done(without('item03'))
-    expect(one).toMatchObject({ greeting: "That's it for today", allDone: false, line: 'Your answers are saved. Partial days still count.', emptyHeading: 'One question is still empty' })
+    expect(one).toMatchObject({ allDone: false, nothingAnswered: false, emptyHeading: 'One question is still empty' })
     expect(one.empty.map((s) => s.key)).toEqual(['item03'])
     expect(done(without('item03', 'item14')).emptyHeading).toBe('2 questions are still empty')
-    expect(done(without('item03'), [], true).greeting).toBe("That's it for this day")
   })
 
-  it('nothing answered: never says that answers are saved', () => {
-    for (const past of [false, true]) {
-      const nothing = done(day(), [], past)
-      expect(nothing.greeting).toBe(past ? "That's it for this day" : "That's it for today")
-      expect(nothing.line).toBe("Nothing is answered yet. It's fine to leave this day empty.")
-      expect(nothing.emptyHeading).toBe('15 questions are still empty')
-    }
+  it('nothing answered', () => {
+    expect(done(day())).toMatchObject({ allDone: false, nothingAnswered: true, emptyHeading: '15 questions are still empty' })
     // One answer is enough to be something, bleeding included.
-    expect(done(day({ ratings: { item05: 1 } })).line).toContain('Your answers are saved.')
-    expect(done(no).line).toContain('Your answers are saved.')
+    expect(done(day({ ratings: { item05: 1 } })).nothingAnswered).toBe(false)
+    expect(done(day({ bleeding: full.bleeding })).nothingAnswered).toBe(false)
   })
 
-  it('a failed save: the box takes the place of "saved", and never "All done"', () => {
+  it('a failed save is in the box, and never "all done"', () => {
     const one = done(full, ['item14'])
-    expect(one).toMatchObject({ greeting: "That's it for today", allDone: false, line: null, notSavedLine: "An answer wasn't saved. Tap the question to check it.", emptyHeading: null })
+    expect(one).toMatchObject({ allDone: false, notSavedLine: "An answer wasn't saved. Tap the question to check it.", emptyHeading: null })
     expect(one.notSaved.map((s) => s.key)).toEqual(['item14'])
-    expect(done(full, ['item14'], true).greeting).toBe("That's it for this day")
     const two = done(full, ['item14', 'item02'])
     expect(two.notSavedLine).toBe("2 answers weren't saved. Tap each question to check it.")
     expect(two.notSaved.map((s) => s.key)).toEqual(['item02', 'item14']) // in the order of the screens
@@ -251,10 +242,28 @@ describe('the words on "Done" (D186, D187)', () => {
     const both = done(without('item03', 'item14'), ['item14'])
     expect(both.empty.map((s) => s.key)).toEqual(['item03'])
     expect(both.emptyHeading).toBe('One question is still empty')
-    expect(done(day(), ['item14']).line).toBeNull()
   })
 
   it('a follow-up question that is no longer asked is not in the box', () => {
     expect(done(full, ['periodStart'])).toMatchObject({ allDone: true, notSaved: [] })
+  })
+})
+
+describe('where "Start" and "Carry on" lead (D190)', () => {
+  const some = day({ ratings: { item01: 2 }, bleeding: { anyBleeding: false, value: 'none', periodStart: null } })
+  const key = (current: string, failed: string[] = []) => carryOnKey(buildSteps(q, some), some, current, failed)
+
+  it('the question that was last on screen, answered or not', () => {
+    expect(key('item01')).toBe('item01')
+    expect(key('item09')).toBe('item09')
+  })
+
+  it('after "Done", the first empty one', () => {
+    expect(key('done')).toBe('item02')
+  })
+
+  it('a question whose save failed comes first', () => {
+    expect(key('item09', ['item12', 'item05'])).toBe('item05')
+    expect(key('done', ['item12'])).toBe('item12')
   })
 })

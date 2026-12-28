@@ -14,7 +14,7 @@ import {
 } from '../storage/records.ts'
 import { buildSteps, firstUnansweredKey } from './flow.ts'
 import { loadDayAnswers } from './loadDay.ts'
-import { buildPastDays, canOpenPastDay, loadPastDays } from './pastDays.ts'
+import { canOpenPastDay, loadRecordedDays, pastDaysList, recordedDays } from './pastDays.ts'
 
 const R: Scope = { dataset: 'real', instrumentId: 'instrument-a' }
 const q: Questionnaire = { ...placeholderQuestionnaire, mode: 'licensed', instrumentId: 'instrument-a' }
@@ -34,6 +34,9 @@ async function reload() {
   db.close()
   db = await openTrackerDB()
 }
+// The "Past days" list, as the page makes it.
+const buildPastDays = (...record: Parameters<typeof recordedDays>) => pastDaysList(recordedDays(...record), record[3])
+const loadPastDays = async (...from: Parameters<typeof loadRecordedDays>) => pastDaysList(await loadRecordedDays(...from), from[3])
 const list = () => loadPastDays(db, q, R, TODAY)
 const rating = (date: string, value: RatingRecord['value'] = 3): RatingRecord => ({
   instrumentId: 'instrument-a', date, itemId: 'item01', value, firstSavedAt: 'x', lastEditedAt: 'x',

@@ -233,3 +233,31 @@ it('"Done" is told what is really saved, saves still in progress included, not w
   day.close()
   db.close()
 })
+
+describe("today's check-in stays open underneath a past day (D194)", () => {
+  it('each answer goes to the day it was given on, in the right set, and neither reads the other', async () => {
+    globalThis.indexedDB = new IDBFactory()
+    const db = await openTrackerDB()
+    const REAL = { dataset: 'real', instrumentId: 'instrument-a' } as const
+    const PAST = '2026-12-15'
+    const gate = createWriteGate()
+    const open = (date: string) => createOpenDay({ read: () => loadDayAnswers(db, REAL, date), gate, watch: () => () => {}, cannotRead: () => {} })
+    const screen = { saved: () => {}, failed: () => {}, stored: () => {} }
+    const today = open(DAY)
+    const past = open(PAST)
+    // Today's answer is still being saved while the past day is answered.
+    const first = today.saveAnswer(() => saveRating(db, REAL, DAY, 'item01', 5), screen)
+    const second = past.saveAnswer(() => saveRating(db, REAL, PAST, 'item01', 2), screen)
+    await Promise.all([first, second])
+
+    const read = (day: ReturnType<typeof open>) => new Promise<DayAnswers>((resolve) => day.load(resolve))
+    expect((await read(today)).ratings).toEqual({ item01: 5 })
+    expect((await read(past)).ratings).toEqual({ item01: 2 })
+    expect((await loadDayAnswers(db, TEST_SCOPE, DAY)).ratings).toEqual({})
+
+    // Closing the past day leaves today's open.
+    past.close()
+    expect((await read(today)).ratings).toEqual({ item01: 5 })
+    db.close()
+  })
+})

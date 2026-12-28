@@ -29,12 +29,13 @@ export function dayStatus(questionnaire: Questionnaire, answers: DayAnswers): Da
   return answered === steps.length ? 'All answered' : 'Partly answered'
 }
 
-// Pure: the list, newest first. The records given must all be from one set of
-// answers, test or real (D6). `today` is the check-in day (D28).
+// Pure: every day from the first recorded one to today, oldest first. Home uses
+// them all, and the "Past days" list all but today. The records given must all be
+// from one set of answers, test or real (D6). `today` is the check-in day (D28).
 //
 // A day that was recorded and then cleared still counts when finding the first
 // recorded day. Otherwise clearing that day would remove it from the list for good.
-export function buildPastDays(
+export function recordedDays(
   questionnaire: Questionnaire,
   ratings: readonly RatingRecord[],
   bleeding: readonly BleedingRecord[],
@@ -58,13 +59,16 @@ export function buildPastDays(
   // datesFrom goes from calendar day to calendar day, never by adding 24
   // hours, so clock changes can't skip or repeat a day (D103).
   return datesFrom(recorded[0], today)
-    .filter((date) => date < today)
     .map((date) => ({ date, status: dayStatus(questionnaire, answersFor(date)) }))
-    .reverse()
 }
 
-// Reads the list for ONE set of answers, test or real (D6).
-export async function loadPastDays(
+// Pure: the "Past days" list, from those days: newest first, without today.
+export function pastDaysList(days: readonly PastDay[], today: string): PastDay[] {
+  return days.filter((day) => day.date < today).reverse()
+}
+
+// Reads the days of ONE set of answers, test or real (D6), oldest first.
+export async function loadRecordedDays(
   db: TrackerDatabase,
   questionnaire: Questionnaire,
   scope: Scope,
@@ -77,7 +81,7 @@ export async function loadPastDays(
   ])
   await tx.done
   const isTest = (r: RatingRecord) => r.instrumentId === PLACEHOLDER_INSTRUMENT_ID
-  return buildPastDays(
+  return recordedDays(
     questionnaire,
     ratings.filter((r) => isTest(r) === (scope.dataset === 'test')),
     bleeding.filter((b) => b.dataset === scope.dataset),

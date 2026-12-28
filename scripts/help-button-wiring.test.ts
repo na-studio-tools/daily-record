@@ -16,7 +16,7 @@ const header = app.slice(app.indexOf('<header class="top"'), app.indexOf('</head
 
 describe('"Get help now" in the header (D88)', () => {
   it('is hidden on the help page only, so it stays on every other screen', () => {
-    expect(header).toMatch(/\{view !== 'help' && \(\s*<button type="button" class="top-button help-button" onClick=\{\(\) => setView\('help'\)\}>\s*Get help now\s*<\/button>\s*\)\}/)
+    expect(header).toMatch(/\{view !== 'help' && \(\s*<button type="button" class="top-button help-button" onClick=\{\(\) => toPage\('help'\)\}>\s*Get help now\s*<\/button>\s*\)\}/)
     expect(app.match(/class="top-button help-button"/g)).toHaveLength(1)
   })
 
@@ -33,15 +33,15 @@ describe('"Get help now" in the header (D88)', () => {
   })
 
   it('a double-tap cannot open "Question file" through the TEST banner', () => {
-    expect(app).toMatch(/banner-link" onClick=\{\(\) => bannerGuard\.answer\(\(\) => setView\('setup'\)\)\}/)
+    expect(app).toMatch(/banner-link" onClick=\{\(\) => bannerGuard\.answer\(\(\) => toPage\('setup'\)\)\}/)
     expect(app).toMatch(/bannerGuard\.screenOpened\(\)\s*\}, \[bannerGuard, view, pastDay\]\)/)
   })
 
-  it('the help page keeps its own way back, to the check-in left open underneath', () => {
+  it('the help page keeps its own way back, to where it was opened (D190)', () => {
     expect(help.match(/<button/g)).toHaveLength(1)
-    expect(help).toContain('<button type="button" onClick={onClose}>Back to check-in</button>')
-    expect(app).toContain("<HelpPage onClose={() => setView('checkin')} />")
-    expect(app).toContain('<div hidden={!onCheckIn}>') // hidden, not closed
+    expect(help).toContain('<button type="button" onClick={onClose}>Back</button>')
+    expect(app).toContain('<HelpPage onClose={back} />') // the tested rule, goBack
+    expect(app).toContain('<div hidden={!onToday}>') // hidden, not closed
   })
 
   it('opening help moves keyboards and screen readers to its heading', () => {
@@ -51,7 +51,7 @@ describe('"Get help now" in the header (D88)', () => {
 
   it('the help page wording and phone links are unchanged (D70)', () => {
     const text = help.slice(help.indexOf('<section')).replace(/\{' '\}/g, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ')
-    expect(text).toContain("Get help now If you're in danger or might act on thoughts of harming yourself, call 999 or go to A&amp;E. To talk to someone now: Samaritans, call 116 123 (free, any time). Back to check-in")
+    expect(text).toContain("Get help now If you're in danger or might act on thoughts of harming yourself, call 999 or go to A&amp;E. To talk to someone now: Samaritans, call 116 123 (free, any time). Back")
     expect(help.match(/href="[^"]*"/g)).toEqual(['href="tel:999"', 'href="tel:116123"'])
   })
 })

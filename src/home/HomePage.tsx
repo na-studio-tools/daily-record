@@ -1,0 +1,104 @@
+// Home (D190): the greeting, then a list of blocks. The three pieces are separate:
+// the greeting is src/Greeting.tsx, and each block has its own file. To change
+// which blocks show, or their order, edit the list in this file.
+//
+// It is drawn once, when everything it shows has been read, so nothing appears or
+// moves under a finger (D193). It never shows a rating (hard rule 4).
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { dayHeading, dayLabel, type CheckInDay } from '../checkin/day.ts'
+import { createTapGuard } from '../checkin/tapGuard.ts'
+import { GreetingPanel } from '../Greeting.tsx'
+import type { Questionnaire } from '../questions/types.ts'
+import type { Scope, TrackerDatabase } from '../storage/db.ts'
+import type { Watch } from '../storage/stuck.ts'
+import { homeGreeting } from './greeting.ts'
+import { loadHome, type HomeRecord } from './loadHome.ts'
+
+interface Props {
+  db: TrackerDatabase
+  questionnaire: Questionnaire
+  scope: Scope
+  watch: Watch // notices a read that never finishes (D147)
+  onCannotRead: () => void
+  today: CheckInDay // a new object each time the person comes back to the app
+  saving: boolean // a save for today is still running
+  saveFailed: boolean // an answer for today wasn't saved (D187)
+  takesFocus: boolean // false when the app has just started
+  onQuestions: () => void // "Start" and "Carry on"
+  onChangeAnswer: () => void
+}
+
+interface Shown extends HomeRecord {
+  date: string
+  label: ReturnType<typeof dayLabel>
+  saveFailed: boolean
+}
+
+export function HomePage(props: Props) {
+  const { db, questionnaire, scope, watch, onCannotRead, today, saving, saveFailed, takesFocus } = props
+  const [shown, setShown] = useState<Shown | null>(null)
+
+  // Read when Home opens, after any save in progress, and again on coming back to
+  // the app. Meanwhile an open Home stays as it is, but ignores taps (D194).
+  const isReading = useRef(true)
+  useLayoutEffect(() => {
+    isReading.current = true
+    if (saving) return // it reads once the save has ended; the save has its own 5 seconds
+    let current = true
+    const label = dayLabel(today.date, new Date())
+    const reading = loadHome(db, questionnaire, scope, today.date)
+    const stopWatching = watch(reading)
+    reading.then(
+      (record) => {
+        if (!current) return
+        isReading.current = false
+        const next = { ...record, date: today.date, label, saveFailed }
+        setShown((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
+      },
+      () => current && onCannotRead(),
+    )
+    return () => {
+      current = false
+      stopWatching()
+    }
+  }, [db, questionnaire, scope, today, saving, saveFailed])
+
+  // D193: everything on Home ignores taps for a moment after it appears or changes:
+  // its main button is where "Back to Home" was. The top row is outside it, so
+  // "Get help now" and the menu are never blocked.
+  const [guard] = useState(() => createTapGuard())
+  useLayoutEffect(() => {
+    if (shown) guard.screenOpened()
+  }, [guard, shown])
+  const ignoreEarlyTaps = (event: MouseEvent) => {
+    if (!isReading.current && guard.answer(() => {})) return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  // What opened Home is gone, so keyboards and screen readers move to its greeting.
+  const heading = useRef<HTMLHeadingElement>(null)
+  const isShown = shown !== null
+  useEffect(() => {
+    if (isShown && takesFocus) heading.current?.focus({ preventScroll: true })
+  }, [isShown])
+
+  if (!shown) return <p class="loading">Loading…</p>
+
+  const words = homeGreeting({
+    status: shown.todayStatus, afterGap: shown.afterGap, saveFailed: shown.saveFailed, isToday: shown.label === 'Today',
+  })
+  return (
+    <section class="screen" onClickCapture={ignoreEarlyTaps}>
+      <GreetingPanel
+        label={shown.label}
+        day={dayHeading(shown.date)}
+        words={words}
+        heading={heading}
+        onButton={words.button.goesTo === 'list' ? props.onChangeAnswer : props.onQuestions}
+      />
+      <div class="sheet home-sheet" />
+    </section>
+  )
+}

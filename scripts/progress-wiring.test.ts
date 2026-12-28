@@ -62,7 +62,7 @@ describe('progress on the question screen (D63, D94, D186)', () => {
 
   it('the note is drawn once, through its rule, first below the panel', () => {
     expect(checkIn.match(/\{openingNote\}/g)).toHaveLength(1)
-    expect(screen).toMatch(/^return \(\n\s*<section class="screen">\n\s*\{dayTab\}\n\s*<SectionPanel [^\n]*\n\s*<QuestionSheet [^\n]*\n\s*<div class="above-question">\n\s*\{showsSavesNote\(steps, currentKey\) && /)
+    expect(screen).toMatch(/^return \(\n\s*<section class="screen">\n\s*<DayTab [^\n]*\n\s*<SectionPanel [^\n]*\n\s*<QuestionSheet [^\n]*\n\s*<div class="above-question">\n\s*\{showsSavesNote\(steps, currentKey\) && /)
   })
 
   it('the current section is bold, not colour alone', () => {
@@ -158,17 +158,17 @@ describe('the bottom bar (D186, D187)', () => {
     // The line about an earlier answer: once for each failed answer, only while a question shows.
     expect(checkIn).toContain('if (earlier === null || showList || !onScreen) return')
     expect(checkIn).toContain('if (others.every((key) => toldEarlier.current.includes(key))) return')
-    expect(checkIn).toMatch(/const goTo = \(key: string\) => \{\s*setCurrentKey\(key\)\s*saves\.opened\(key\)\s*tell\(''\)/)
+    expect(checkIn).toMatch(/function goTo\(key: string\) \{\s*setCurrentKey\(key\)\s*saves\.opened\(key\)\s*tell\(''\)/)
   })
 })
 
 it('new styles use relative text sizes and colour variables only (D75)', () => {
   const names = ['saves-note', 'above-question', 'words', 'panel', 'sections', 'section', 'section-bar', 'section-fill', 'section-name', 'section-current',
-    'answer-state', 'answer-saved', 'question', 'bottom-bar', 'bottom-buttons', 'bottom-side', 'not-saved', 'not-saved-earlier', 'greeting', 'greeting-large']
+    'answer-state', 'answer-saved', 'question', 'bottom-bar', 'bottom-buttons', 'bottom-side', 'not-saved', 'not-saved-earlier', 'greeting', 'greeting-large', 'handwritten', 'greeting-button', 'greeting-small']
   for (const name of names) {
     const body = css.match(new RegExp(`\\n\\.${name} \\{([^}]*)\\}`))?.[1]
     expect(body, name).toBeDefined()
-    for (const size of body!.match(/font-size:[^;]*/g) ?? []) expect(size, name).toMatch(/^font-size:\s*[\d.]+r?em$/)
+    for (const size of body!.match(/font-size:[^;]*/g) ?? []) expect(size, name).toMatch(/^font-size:\s*([\d.]+r?em|(min|clamp)\([^)]*rem\))$/)
     expect(body, name).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
   }
 })

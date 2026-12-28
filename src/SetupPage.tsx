@@ -114,7 +114,7 @@ export function SetupPage({ db, current, onChanged, onClose }: Props) {
       )}
 
       <nav class="nav">
-        <button type="button" onClick={onClose}>Back to check-in</button>
+        <button type="button" onClick={onClose}>Back</button>
       </nav>
     </section>
   )

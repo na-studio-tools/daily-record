@@ -33,7 +33,7 @@ describe('"All questions" close button (D65)', () => {
     expect(closeButtons).toHaveLength(1)
     expect(closeButtons[0]).toContain('class="close-button"')
     expect(closeButtons[0]).toContain('onClick={closeList}')
-    expect(checkIn).toMatch(/const closeList = \(\) => \{\s*onListClosed\(\)/)
+    expect(checkIn).toMatch(/const closeList = \(\) => \{\s*onCloseList\(\)/)
     // The × itself is hidden from screen readers; the label says what it does.
     expect(list).toContain('<span aria-hidden="true">×</span>')
   })

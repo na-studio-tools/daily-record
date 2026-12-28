@@ -98,35 +98,25 @@ export function reminderPlace(steps: Step[], currentKey: string, onPastDay: bool
   return currentKey === steps[0]?.key ? 'first' : null
 }
 
-// D186, D187: the words on "Done". It never says answers are saved when nothing
-// is answered, or when a save failed, and never "All done" with anything missing.
+// D186, D187, D190: what "Done" is about. Never "all done" with anything missing, or
+// when a save failed. The words of its greeting are in src/home/greeting.ts.
 export interface DoneScreen {
-  greeting: string
-  allDone: boolean // the larger greeting, with the small book
-  line: string | null // null: the "not saved" box takes its place
-  notSaved: Step[]
+  allDone: boolean
+  nothingAnswered: boolean
+  notSaved: Step[] // questions with a failed save, in the amber box
   notSavedLine: string | null
   empty: Step[] // still empty, without the ones already in the box
   emptyHeading: string | null
 }
 
 // notSavedKeys: questions with a failed save (see saveState.ts).
-export function doneScreen(steps: Step[], answers: DayAnswers, notSavedKeys: string[], onPastDay: boolean): DoneScreen {
-  const day = onPastDay ? 'this day' : 'today'
+export function doneScreen(steps: Step[], answers: DayAnswers, notSavedKeys: string[]): DoneScreen {
   const missing = emptySteps(steps, answers)
   const notSaved = steps.filter((step) => notSavedKeys.includes(step.key))
   const empty = missing.filter((step) => !notSaved.includes(step))
-  const allDone = missing.length === 0 && notSaved.length === 0
-
-  let line: string | null = 'Your answers are saved. Partial days still count.'
-  if (notSaved.length > 0) line = null
-  else if (allDone) line = `Your answers for ${day} are saved.`
-  else if (missing.length === steps.length) line = "Nothing is answered yet. It's fine to leave this day empty."
-
   return {
-    greeting: allDone ? 'All done' : `That's it for ${day}`,
-    allDone,
-    line,
+    allDone: missing.length === 0 && notSaved.length === 0,
+    nothingAnswered: missing.length === steps.length,
     notSaved,
     notSavedLine: notSaved.length === 0 ? null
       : notSaved.length === 1 ? "An answer wasn't saved. Tap the question to check it."
@@ -136,6 +126,14 @@ export function doneScreen(steps: Step[], answers: DayAnswers, notSavedKeys: str
       : empty.length === 1 ? 'One question is still empty'
       : `${empty.length} questions are still empty`,
   }
+}
+
+// D190: where "Start" and "Carry on" on Home lead: a question whose save failed,
+// or the question that was last on screen, or after "Done" the first empty one.
+export function carryOnKey(steps: Step[], answers: DayAnswers, currentKey: string, notSavedKeys: string[]): string {
+  const failed = steps.find((step) => notSavedKeys.includes(step.key))
+  if (failed) return failed.key
+  return steps.some((step) => step.key === currentKey) ? currentKey : firstUnansweredKey(steps, answers)
 }
 
 // D63: the three sections shown above the question. Our own names, from the

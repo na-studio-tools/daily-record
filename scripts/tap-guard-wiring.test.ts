@@ -25,9 +25,11 @@ describe('navigation buttons are never blocked (D52)', () => {
     ])
     // Back, Next, All questions and "Close list" (D65) are not guarded.
     expect(clickLines.length).toBeGreaterThan(guarded.length)
-    const free = clickLines.filter((line) => /onClick=\{(back|next|openList|closeList|\(\) => goTo\(steps)/.test(line))
-    expect(free).toHaveLength(6) // three in the bottom bar, two on "Done", and the list's ×
+    const free = clickLines.filter((line) => /onClick=\{(back|next|openList|closeList)/.test(line))
+    expect(free).toHaveLength(4) // three in the bottom bar, and the list's ×
     for (const line of free) expect(line).not.toContain('guard')
+    // "Back to Home" can be where Next was, below a long list of unsaved answers (D193).
+    expect(checkIn).toContain('onButton={() => guard.answer(onHome)}')
   })
 
   it('Get help now (in app.tsx) never uses the guard', () => {

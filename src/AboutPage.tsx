@@ -27,7 +27,7 @@ export function AboutPage({ onUpdateNow, onClose }: { onUpdateNow: () => void; o
       <p>Version: {runningVersion()}</p>
       <UpdateMessage giveWayToBackupReminder={null} onUpdateNow={onUpdateNow} />
       <nav class="nav">
-        <button type="button" onClick={onClose}>Back to check-in</button>
+        <button type="button" onClick={onClose}>Back</button>
       </nav>
     </section>
   )

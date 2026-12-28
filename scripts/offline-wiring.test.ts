@@ -27,7 +27,7 @@ describe('the update message (D105 rule 6, D118)', () => {
   })
 
   it('there, gives way to the backup reminder, using the same rule for the same screen (D106)', () => {
-    expect(app).toMatch(/updateMessage=\{\(place\) => <UpdateMessage key=\{view\} giveWayToBackupReminder=\{ready\.db\} place=\{place\}/)
+    expect(app).toMatch(/updateMessage=\{\(where\) => <UpdateMessage key=\{view\} giveWayToBackupReminder=\{ready\.db\} place=\{where\}/)
     expect(message).toMatch(/isBackupReminderDue\(db, place\)\s*\.then\(\(due\) => current && setMayShow\(!due\)\)/)
     expect(read('../src/export/BackupReminder.tsx')).toMatch(/isBackupReminderDue\(db, place\)\s*\.then\(\(isDue\) => current && setDue\(isDue\)\)/)
     for (const file of [message, read('../src/export/BackupReminder.tsx')]) {
@@ -58,7 +58,7 @@ describe('"About this app" (D105 rule 8, D189)', () => {
     expect(about).toContain('Ready to open without a connection:')
     expect(about).toContain("'Yes' : 'Not yet'")
     expect(about).toContain('Version: {runningVersion()}')
-    expect(app).toContain("{ready && view === 'about' && <AboutPage onUpdateNow={updateNow} onClose={() => setView('checkin')} />}")
+    expect(app).toContain("{ready && view === 'about' && <AboutPage onUpdateNow={updateNow} onClose={back} />}")
     expect(read('../src/export/BackupPage.tsx')).not.toMatch(/This app|thisApp|UpdateMessage|runningVersion/)
   })
 })

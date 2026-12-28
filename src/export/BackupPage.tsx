@@ -350,7 +350,7 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
       {sheetMessage && <MessageBox message={sheetMessage} />}
 
       <nav class="nav">
-        <button type="button" onClick={onClose}>Back to check-in</button>
+        <button type="button" onClick={onClose}>Back</button>
       </nav>
     </section>
   )

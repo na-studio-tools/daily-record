@@ -5,7 +5,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadDayAnswers } from './checkin/loadDay.ts'
 import { isBackupReminderDue } from './export/reminderDue.ts'
-import { addMadeUpBackup, clockNote, readHandTestOptions, startPretendClock, withTrouble, type HandTestOptions } from './devHandTest.ts'
+import { addMadeUpBackup, addMadeUpRecord, clockNote, readHandTestOptions, startPretendClock, withTrouble, type HandTestOptions } from './devHandTest.ts'
 import { DB_NAME, openTrackerDB, TEST_SCOPE, type TrackerDatabase } from './storage/db.ts'
 import { saveRating } from './storage/records.ts'
 import { getStoredQuestionnaire } from './storage/settings.ts'
@@ -91,6 +91,29 @@ describe('pretend trouble: two good saves, then', () => {
     const db = {} as TrackerDatabase
     expect(() => withTrouble(db, { ...options('?handtest=c1&stuck'), dbName: DB_NAME })).toThrow('Only for a hand test database.')
     expect(withTrouble(db, options('?handtest=c1'))).toBe(db)
+  })
+})
+
+describe('the made-up long record (D190)', () => {
+  it('fills an empty hand test database once, only with TEST answers, and leaves the gap empty', async () => {
+    const NOW = new RealDate(2026, 11, 18, 20)
+    const switches = options('?handtest=e1&record=30&gap=4')
+    const db = await openTrackerDB(switches.dbName)
+    await addMadeUpRecord(db, switches, NOW)
+    const dates = [...new Set((await db.getAll('ratings')).map((r) => r.date))].sort()
+    expect(dates[0]).toBe('2026-11-18')
+    expect(dates.at(-1)).toBe('2026-12-13')
+    expect(new Set((await db.getAll('history')).map((h) => h.dataset))).toEqual(new Set(['test']))
+    expect((await db.getAll('cycleStarts')).map((s) => s.date)).toEqual(['2026-12-06'])
+    const before = await db.count('history')
+    await addMadeUpRecord(db, switches, NOW)
+    expect(await db.count('history')).toBe(before)
+    db.close()
+
+    const real = await openTrackerDB()
+    await expect(addMadeUpRecord(real, switches, NOW)).rejects.toThrow('Only for a hand test database.')
+    expect(await real.count('ratings')).toBe(0)
+    real.close()
   })
 })
 

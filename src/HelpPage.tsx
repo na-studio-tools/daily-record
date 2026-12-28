@@ -23,7 +23,7 @@ export function HelpPage({ onClose }: { onClose: () => void }) {
         To talk to someone now: Samaritans, call <a href="tel:116123">116 123</a> (free, any time).
       </p>
       <nav class="nav">
-        <button type="button" onClick={onClose}>Back to check-in</button>
+        <button type="button" onClick={onClose}>Back</button>
       </nav>
     </section>
   )

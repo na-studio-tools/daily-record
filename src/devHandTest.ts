@@ -9,6 +9,10 @@
 //   &newer         act as a NEWER version of the app (database version + 1).
 //   &pastdays      fill that made-up database with a few past days (D96), once.
 //                  Edits to them survive a reload.
+//   &record=70     fill it with that many days up to yesterday (1 to 199), once: most
+//                  answered in full, some in part, some not at all, and a period
+//                  start 12, 40, 68… days ago (D190).
+//   &gap=4         leave the last 4 of those days empty (1 to 99).
 //   &stubborn      act as an OLD copy from before D42 that never gives way.
 //   &clock=2200    a pretend clock that starts at 22:00 today, on each load.
 //   &away=3        each time you come back to this tab, the pretend clock has
@@ -32,6 +36,8 @@ export interface HandTestOptions {
   newer: boolean
   stubborn: boolean
   pastDays: boolean
+  recordDays: number // 0 = no made-up long record
+  gapDays: number
   clock: string | null // "2200", or null for the real time
   awayHours: number // 0 = the clock doesn't jump
   trouble: 'stuck' | 'failing' | 'broken' | null
@@ -46,11 +52,15 @@ export function readHandTestOptions(search: string): HandTestOptions | null {
   const clock = params.get('clock') ?? ''
   const away = params.get('away') ?? ''
   const backedUp = params.get('backedup') ?? ''
+  const record = params.get('record') ?? ''
+  const gap = params.get('gap') ?? ''
   return {
     dbName: `${DB_NAME}-handtest-${id}`,
     newer: params.has('newer'),
     stubborn: params.has('stubborn'),
     pastDays: params.has('pastdays'),
+    recordDays: /^([1-9]\d?|1\d\d)$/.test(record) ? Number(record) : 0,
+    gapDays: /^[1-9]\d?$/.test(gap) ? Number(gap) : 0,
     clock: /^([01]\d|2[0-3])[0-5]\d$/.test(clock) ? clock : null,
     awayHours: /^[1-9]\d?$/.test(away) ? Number(away) : 0,
     trouble: (['stuck', 'failing', 'broken'] as const).find((name) => params.has(name)) ?? null,
@@ -127,6 +137,29 @@ export async function addMadeUpPastDays(db: TrackerDatabase, now: Date): Promise
     for (const item of EXPECTED_ITEMS.slice(0, items)) {
       await saveRating(db, TEST_SCOPE, date, item.id, 2 as RatingValue, at)
     }
+  }
+}
+
+// MOCK long record for Home and the calendar, all in the TEST set. Only ever fills an
+// empty hand-test database.
+export async function addMadeUpRecord(db: TrackerDatabase, { recordDays, gapDays }: HandTestOptions, now: Date): Promise<void> {
+  if (recordDays === 0) return
+  if (!db.name.startsWith(`${DB_NAME}-handtest-`)) throw new Error('Only for a hand test database.')
+  if ((await db.count('ratings')) + (await db.count('bleeding')) > 0) return
+
+  const today = now.getDate() - (now.getHours() < 3 ? 1 : 0)
+  for (let ago = recordDays; ago > gapDays; ago--) {
+    const isStart = ago % 28 === 12
+    if (ago % 9 === 0 && !isStart && ago !== recordDays) continue // not recorded
+    const at = new Date(now.getFullYear(), now.getMonth(), today - ago, 21)
+    const date = [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+    await answerAnyBleeding(db, 'test', date, isStart, at)
+    if (isStart) {
+      await answerBleedingKind(db, 'test', date, 'bleeding', at)
+      await answerPeriodStart(db, 'test', date, true, at)
+    }
+    const items = EXPECTED_ITEMS.slice(0, ago % 5 === 0 ? 6 : 14) // every fifth day in part
+    await Promise.all(items.map((item) => saveRating(db, TEST_SCOPE, date, item.id, 2, at)))
   }
 }
 

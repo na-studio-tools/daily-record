@@ -16,7 +16,7 @@ const css = read('../src/index.css')
 
 describe('where the menu is', () => {
   it('on every screen but "Get help now", and only while the database can be used (D88)', () => {
-    expect(app).toContain("{ready && view !== 'help' && <MenuButton button={menuButton} onOpen={() => setMenuOpen(true)} />}")
+    expect(app).toContain("{ready && view !== 'help' && <MenuButton button={menuButton} onOpen={() => setPlace((p) => ({ ...p, menuOpen: true }))} />}")
     expect(app).toContain("const showsMenu = menuOpen && status.kind === 'ready' && view !== 'help'")
     expect(app).toMatch(/\{showsMenu && \(\s*<Menu\s/)
     expect(app.match(/<Menu\b/g)).toHaveLength(1)
@@ -34,9 +34,11 @@ describe('where the menu is', () => {
   })
 
   it('each leads to its page, from the top of the page, and closes the menu', () => {
-    const choose = app.slice(app.indexOf('const chooseFromMenu'), app.indexOf('return (\n    <main'))
-    expect(choose).toMatch(/=> \{\s*setMenuOpen\(false\)\n/)
-    expect(choose).toContain("else if (item === 'pastdays') openPastDays()\n    else goToTop(item)")
+    // Closing the menu, and where each page goes back to, are tested in comingBack.test.ts.
+    expect(app).toContain("const chooseFromMenu = (item: MenuItem) => (item === 'home' ? toHome() : toPage(item))")
+    expect(app).toContain('const toHome = () => move((p) => goHome(p, new Date()))')
+    expect(app).toContain('const toPage = (page: Page) => move((p) => openPage(p, page))')
+    expect(app).toMatch(/const move = [^{]*\{\s*hasMoved\.current = true\s*setPlace\(change\)\s*window\.scrollTo\(0, 0\)\s*\}/)
     for (const view of ['setup', 'backup', 'about']) expect(app).toContain(`{ready && view === '${view}' && `)
     expect(read('../src/SetupPage.tsx')).toContain('Question file</h2>')
   })
@@ -67,33 +69,44 @@ describe('while it is open', () => {
   })
 
   it('never touches the check-in underneath, so no save is interrupted', () => {
-    expect(app).toContain('<div hidden={!onCheckIn}>')
+    expect(app).toContain('<div hidden={!onToday}>')
     expect(app).toContain("const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')")
-    const key = app.match(/<CheckIn\s+key=\{([^\n]*)\}\n/)![1]
-    expect(key).not.toMatch(/menu/i)
+    const keys = [...app.matchAll(/<CheckIn\s+key=\{([^\n]*)\}\n/g)].map((m) => m[1])
+    expect(keys).toHaveLength(2)
+    expect(keys.join()).not.toMatch(/menu/i)
     expect(menu).not.toMatch(/appWriteGate|openDay/)
   })
 
   it('what screen readers should hear about a save is kept until it closes', () => {
-    expect(app).toContain('behindMenu={showsMenu}')
-    expect(checkIn).toMatch(/if \(isBehindMenu\.current\) \{\s*untold\.current = text\s*return\s*\}/)
-    expect(checkIn).toMatch(/if \(behindMenu \|\| untold\.current === null\) return[\s\S]{0,90}tell\(text\)\s*\}, \[behindMenu\]\)/)
+    expect(app).toContain('behindMenu: showsMenu,')
+    expect(checkIn).toMatch(/if \(isUnheard\.current\) \{\s*untold\.current = text\s*return\s*\}/)
+    expect(checkIn).toMatch(/if \(cannotBeHeard \|\| untold\.current === null\) return[\s\S]{0,90}tell\(text\)\s*\}, \[cannotBeHeard\]\)/)
   })
 })
 
 describe('after it closes, however it closes', () => {
-  const closed = app.slice(app.indexOf('if (!showsMenu) return'), app.indexOf('}, [menuClosedGuard, showsMenu])'))
+  const closed = app.slice(app.indexOf('if (!showsMenu) return'), app.indexOf('}, [pageGuard, showsMenu])'))
 
   it('the page is free again, and the focus is back on the three lines', () => {
     expect(menu).toMatch(/return \(\) => \{\s*window\.removeEventListener\('resize', place\)\s*menu\.close\(\)\s*\}/)
-    expect(closed).toMatch(/return \(\) => \{\s*menuClosedGuard\.screenOpened\(\)\s*menuButton\.current\?\.focus\(\{ preventScroll: true \}\)/)
+    expect(closed).toMatch(/return \(\) => \{\s*pageGuard\.screenOpened\(\)\s*menuButton\.current\?\.focus\(\{ preventScroll: true \}\)/)
   })
 
   it('the whole page ignores taps for 0.4 seconds, except "Get help now" and the help page', () => {
-    expect(app).toContain(' onClickCapture={ignoreAfterMenu}>') // on <main>, before any button hears of the tap
-    const ignore = app.slice(app.indexOf('const ignoreAfterMenu'), app.indexOf('// Every way of leaving'))
-    expect(ignore).toMatch(/closest\('\.help-button, \.help'\)\) return\s*if \(menuClosedGuard\.answer\(\(\) => \{\}\)\) return\s*event\.preventDefault\(\)\s*event\.stopPropagation\(\)/)
-    expect(app.match(/menuClosedGuard\.screenOpened\(\)/g)).toHaveLength(1)
+    expect(app).toContain(' onClickCapture={ignoreEarlyTaps}>') // on <main>, before any button hears of the tap
+    const ignore = app.slice(app.indexOf('const ignoreEarlyTaps'), app.indexOf('// Every way of leaving'))
+    expect(ignore).toMatch(/closest\('\.help-button, \.help'\)\) return\s*if \(pageGuard\.answer\(\(\) => \{\}\)\) return\s*event\.preventDefault\(\)\s*event\.stopPropagation\(\)/)
+  })
+
+  it('the same after a tap that opens another screen from Home, a page\'s "Back", or a day in "Past days" (D194)', () => {
+    const starts = [...app.matchAll(/\n( *)([^\n]*)\n *pageGuard\.screenOpened\(\)/g)].map((m) => m[2])
+    expect(starts).toEqual(['return () => {', 'const back = () => {', 'const fromHome = (change: (place: Place) => Place) => {', 'onQuestions={() => {'])
+    expect(app.match(/onClose=\{back\}/g)).toHaveLength(4) // help, "Question file", "Back up and export", "About this app"
+    expect(app).toContain('const openDay = (day: string) => fromHome((p) => openPastDay(p, day, new Date()))')
+    expect(app).toContain('onOpen={openDay}') // "Past days"
+    expect(app).toContain('onChangeAnswer={() => fromHome(changeAnAnswer)}')
+    // Not when only the question changes.
+    expect(checkIn).not.toContain('pageGuard')
   })
 
   it('the page that opens moves keyboards and screen readers to its heading', () => {

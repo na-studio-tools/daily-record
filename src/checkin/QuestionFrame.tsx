@@ -4,15 +4,17 @@
 // changed here and in the "Question frame" part of index.css, without touching
 // what the check-in does (CheckIn.tsx).
 
-import type { ComponentChildren } from 'preact'
+import type { ComponentChildren, RefObject } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
 import { EARLIER_NOT_SAVED, EARLIER_NOT_SAVED_NAME, NOT_SAVED, type SectionBar } from './flow.ts'
 import type { FailedLine } from './saveState.ts'
 import { closeUp } from './spacing.ts'
 
 // A tab joined to the panel below it: "Today", "Check-in for" or "Past day", and the date.
-export function DayTab({ label, day }: { label: string; day: string }) {
-  return <p class="day-tab"><span class="day-word">{label}</span> {day}</p>
+// Keyboards and screen readers are moved to it when a check-in opens from Home or
+// "Past days", so the "Section" line and the opening note come next (D194).
+export function DayTab({ label, day, tab }: { label: string; day: string; tab?: RefObject<HTMLParagraphElement | null> }) {
+  return <p class="day-tab" ref={tab} tabIndex={-1}><span class="day-word">{label}</span> {day}</p>
 }
 
 // Symptoms has the most questions, so its bar is twice as wide.
@@ -79,15 +81,17 @@ function fitAnswers(sheet: HTMLElement, isSix: boolean) {
 // Fixed to the bottom of the screen. failed: a save failed, on this question or on
 // another one; the line sits above the buttons, so they don't move. heard: what screen readers are told
 // after a tap (a new count means "say it again").
-export function BottomBar({ screenKey, failed, onCheckEarlier, heard, children }: {
+// isShown: false while something covers the check-in. Then it leaves the page's end alone.
+export function BottomBar({ screenKey, isShown, failed, onCheckEarlier, heard, children }: {
   screenKey: string
+  isShown: boolean
   failed: FailedLine | null
   onCheckEarlier: () => void
   heard: { text: string; count: number }
   children: ComponentChildren
 }) {
   const bar = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => keepClearOfBar(bar.current!), [screenKey])
+  useLayoutEffect(() => (isShown ? keepClearOfBar(bar.current!) : undefined), [screenKey, isShown])
   return (
     <div class="bottom-bar" ref={bar}>
       <p class="visually-hidden" role="status"><span key={heard.count}>{heard.text}</span></p>
@@ -102,6 +106,10 @@ export function BottomBar({ screenKey, failed, onCheckEarlier, heard, children }
   )
 }
 
+// Two check-ins can be open, today's and a past day's (D194). Only the bar on screen
+// may set the room, and only that one may take it away again.
+let roomFor: HTMLElement | null = null
+
 // D187: the page leaves as much room at its end as the bar is tall (--bar-room,
 // used in index.css), so everything can be scrolled into view above it. The bar
 // is measured, because its height depends on the text size and on "Not saved".
@@ -111,7 +119,9 @@ function keepClearOfBar(bar: HTMLElement): () => void {
   const page = document.documentElement
   let width = 0
   let room = 0
+  roomFor = bar
   const measure = () => {
+    if (roomFor !== bar || bar.offsetHeight === 0) return
     const box = bar.getBoundingClientRect()
     room = box.width === width ? Math.max(room, box.height) : box.height
     width = box.width
@@ -132,6 +142,8 @@ function keepClearOfBar(bar: HTMLElement): () => void {
   return () => {
     watcher.disconnect()
     document.removeEventListener('focusin', onFocus)
+    if (roomFor !== bar) return
+    roomFor = null
     page.style.removeProperty('--bar-room')
   }
 }

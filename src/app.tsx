@@ -1,8 +1,9 @@
-// The app: today's check-in, with the menu (D189) and "Get help now" at the top of
+// The app: Home and today's check-in, with the menu (D189) and "Get help now" at the top of
 // every screen but the help page (D88), and a banner whenever the TEST items are
 // in use. The menu leads to the other pages: "Past days" (D96), which opens an
 // earlier day in the same check-in screens, "Back up and export" (R1), "Question
-// file" (called 'setup' in the code) and "About this app".
+// file" (called 'setup' in the code) and "About this app". Where each way back leads
+// is worked out in checkin/comingBack.ts.
 // A reminder to back up shows, when one is due, at the bottom of the first
 // check-in screen and on "Done for today" (D69).
 //
@@ -14,16 +15,18 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { AboutPage } from './AboutPage.tsx'
-import { CheckIn } from './checkin/CheckIn.tsx'
-import { comeBack, type View } from './checkin/comingBack.ts'
-import { checkInDay } from './checkin/day.ts'
+import { CheckIn, type CheckInControls } from './checkin/CheckIn.tsx'
+import {
+  answersReplaced, appOpened, changeAnAnswer, comeBack, goBack, goHome, openPage, openPastDay, openToday, type Page, type Place,
+} from './checkin/comingBack.ts'
 import { PastDaysPage } from './checkin/PastDaysPage.tsx'
 import { createTapGuard } from './checkin/tapGuard.ts'
-import { addMadeUpBackup, addMadeUpPastDays, clockNote, readHandTestOptions, startPretendClock, withTrouble } from './devHandTest.ts'
+import { addMadeUpBackup, addMadeUpPastDays, addMadeUpRecord, clockNote, readHandTestOptions, startPretendClock, withTrouble } from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
 import { chooseFonts } from './fonts.ts'
 import { HelpPage } from './HelpPage.tsx'
+import { HomePage } from './home/HomePage.tsx'
 import { Menu, MenuButton, type MenuItem } from './Menu.tsx'
 import { UpdateMessage } from './offline/UpdateMessage.tsx'
 import { moveToNewVersion, offline, tidyAddress } from './offline/updates.ts'
@@ -51,21 +54,22 @@ const HAND_TEST = import.meta.env.DEV ? readHandTestOptions(window.location.sear
 if (import.meta.env.DEV && HAND_TEST) startPretendClock(HAND_TEST, document)
 
 export function App() {
-  // The day is worked out when the app opens, so a check-in started at 02:50
-  // and finished at 03:10 all goes to the same day. It is worked out again
-  // when you come back to the app, because a phone can keep the app open in
-  // the background for days. D147: kept as text, never as the moment.
-  const [today, setToday] = useState(() => checkInDay(new Date()))
+  // Where the person is: the day, the screen, and where each way back leads. The
+  // day is worked out when the app opens, so a check-in started at 02:50 and finished
+  // at 03:10 all goes to the same day. It is worked out again on coming back to
+  // the app, because a phone can keep the app open in the background for days.
+  // D147: kept as text, never as the moment.
+  const [place, setPlace] = useState<Place>(() => appOpened(new Date()))
+  const { today, pastDay, view, menuOpen } = place
   const [status, setStatus] = useState<DbStatus>({ kind: 'opening' })
-  const [view, setView] = useState<View>('checkin')
-  // The past day that is open (D96), or null for today. It stays open only
-  // until the check-in day changes (D147, see comingBack.ts).
-  const [pastDay, setPastDay] = useState<string | null>(null)
-  // Where the "Past days" list was opened from. Closing it goes back there (D104).
-  const [pastDaysFrom, setPastDaysFrom] = useState<View>('checkin')
-  const [menuOpen, setMenuOpen] = useState(false)
-  // Goes up after a restore, so the check-in reloads today's answers.
-  const [restoreCount, setRestoreCount] = useState(0)
+  // Goes up after a restore, or when a question file is loaded or unloaded, so
+  // every open check-in is replaced (D194).
+  const [replaced, setReplaced] = useState(0)
+  // Today's check-in stays open underneath Home and a past day. What Home needs from it:
+  const todayControls = useRef<CheckInControls>(null)
+  const [todaySaves, setTodaySaves] = useState({ saving: false, failed: false })
+  // When the app has just started, Home doesn't take the focus.
+  const hasMoved = useRef(false)
 
   // D88: opening help from further down a page makes the page jump up, which
   // can put the banner's link under a double-tap on "Get help now". So that
@@ -75,25 +79,27 @@ export function App() {
     bannerGuard.screenOpened()
   }, [bannerGuard, view, pastDay])
 
+  // D189, D194: the page ignores taps for a moment after the menu closes, for whatever
+  // reason, and after a tap that opens another screen from Home, a page's "Back"
+  // or a day in "Past days". So the second tap of a double tap can't land on it: not
+  // on the three lines, an answer, Next, or a button of the page that has just opened.
+  const [pageGuard] = useState(() => createTapGuard())
   // D189: the menu is over any page but "Get help now", and only while the
-  // database can be used. After it closes, for whatever reason, the page ignores
-  // taps for a moment, so the second tap of a double tap can't land on it: not on
-  // the three lines, an answer, or a button of the page that has just opened.
+  // database can be used.
   const topRow = useRef<HTMLElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
-  const [menuClosedGuard] = useState(() => createTapGuard())
   const showsMenu = menuOpen && status.kind === 'ready' && view !== 'help'
   useLayoutEffect(() => {
     if (!showsMenu) return
     return () => {
-      menuClosedGuard.screenOpened()
+      pageGuard.screenOpened()
       menuButton.current?.focus({ preventScroll: true })
     }
-  }, [menuClosedGuard, showsMenu])
+  }, [pageGuard, showsMenu])
   // "Get help now" and the help page are never blocked.
-  const ignoreAfterMenu = (event: MouseEvent) => {
+  const ignoreEarlyTaps = (event: MouseEvent) => {
     if ((event.target as Element).closest('.help-button, .help')) return
-    if (menuClosedGuard.answer(() => {})) return
+    if (pageGuard.answer(() => {})) return
     event.preventDefault()
     event.stopPropagation()
   }
@@ -152,6 +158,7 @@ export function App() {
       async (openedDb) => {
         opened = openedDb
         if (import.meta.env.DEV && HAND_TEST?.pastDays) await addMadeUpPastDays(openedDb, new Date())
+        if (import.meta.env.DEV && HAND_TEST) await addMadeUpRecord(openedDb, HAND_TEST, new Date())
         if (import.meta.env.DEV && HAND_TEST) await addMadeUpBackup(openedDb, HAND_TEST, new Date())
         const db = import.meta.env.DEV && HAND_TEST ? withTrouble(openedDb, HAND_TEST) : openedDb
         const stored = await getStoredQuestionnaire(db).catch(() => null)
@@ -186,25 +193,22 @@ export function App() {
     return () => navigator.serviceWorker.removeEventListener('message', onMessage)
   }, [openDb])
 
-  // Coming back to the app (D147). A new day opens a fresh check-in and closes a
-  // past day and the menu. On the same day nothing moves, but the before-03:00 line may
-  // appear or go. A layout effect, so it always knows the screen that is showing.
+  // Coming back to the app (D147). A new day opens Home and closes a past day and the
+  // menu. On the same day nothing moves, but the before-03:00 line may appear or go.
+  // A layout effect, so it always knows the screen that is showing.
   useLayoutEffect(() => {
     const onReturn = () => {
       if (document.visibilityState !== 'visible') return
       offline.lookAgain()
-      const next = comeBack({ today, pastDay, view, pastDaysFrom, menuOpen }, new Date())
-      setToday(next.today)
+      const next = comeBack(place, new Date())
+      setPlace(next)
       if (next.today.date === today.date) return
-      setPastDay(next.pastDay)
-      setView(next.view)
-      setPastDaysFrom(next.pastDaysFrom)
-      setMenuOpen(next.menuOpen)
-      if (next.view === 'checkin' || next.view === 'pastdays') window.scrollTo(0, 0)
+      hasMoved.current = true
+      if (next.view === 'home' || next.view === 'pastdays') window.scrollTo(0, 0)
     }
     document.addEventListener('visibilitychange', onReturn)
     return () => document.removeEventListener('visibilitychange', onReturn)
-  }, [today, pastDay, view, pastDaysFrom, menuOpen])
+  }, [place])
 
   // Worked out once per questionnaire, not on every screen update: a new
   // scope would make the check-in reload and jump back to its first gap.
@@ -226,9 +230,9 @@ export function App() {
   if (status.kind === 'opening') return <main><p class="loading">Loading…</p></main>
 
   const ready = status.kind === 'ready' ? status : null
-  const date = pastDay ?? today.date
   const outcome = 'outcome' in status ? status.outcome : null // did the saves in progress succeed?
   const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')
+  const onToday = onCheckIn && pastDay === null
 
   // "Update now" (D105 rule 6): finish saving, let the new version take over, reload.
   const updateNow = () => {
@@ -245,39 +249,57 @@ export function App() {
     window.location.reload()
   }
 
-  // Going back to today works out today's date again (D96).
-  const backToToday = () => {
-    setPastDay(null)
-    setToday(checkInDay(new Date()))
-  }
-  // A different question file or a restored backup changes which days exist,
-  // so an open past day is left (D103).
-  const leavePastDay = () => {
-    if (pastDay !== null) backToToday()
-  }
-  const goToTop = (next: View) => {
-    setView(next)
+  // Every change of screen, except from one question to the next.
+  const move = (change: (place: Place) => Place) => {
+    hasMoved.current = true
+    setPlace(change)
     window.scrollTo(0, 0)
   }
-  const openPastDays = () => {
-    // Already on the list: it still closes to where it was first opened from.
-    if (view !== 'pastdays') setPastDaysFrom(view)
-    goToTop('pastdays')
+  const toHome = () => move((p) => goHome(p, new Date()))
+  const toPage = (page: Page) => move((p) => openPage(p, page))
+  const toPastDays = () => toPage('pastdays')
+  // × on "Past days", and on "All questions".
+  const closeList = () => move((p) => goBack(p, new Date()))
+  // These also start the 0.4 seconds in which the whole page ignores taps (D194).
+  const back = () => {
+    pageGuard.screenOpened()
+    closeList()
+  }
+  const fromHome = (change: (place: Place) => Place) => {
+    pageGuard.screenOpened()
+    move(change)
+  }
+  const openDay = (day: string) => fromHome((p) => openPastDay(p, day, new Date()))
+  // Loading or unloading a question file, or a restore. The page itself stays open.
+  const replaceCheckIns = () => {
+    setPlace((p) => answersReplaced(p, new Date()))
+    setReplaced((n) => n + 1)
   }
 
-  // Home is today's check-in until the Home screen is built. If today is
-  // already open, it stays on its question.
-  const chooseFromMenu = (item: MenuItem) => {
-    setMenuOpen(false)
-    if (item === 'home') {
-      backToToday()
-      goToTop('checkin')
-    } else if (item === 'pastdays') openPastDays()
-    else goToTop(item)
+  // Today's check-in stays on its question. "Home" in the menu closes a past day.
+  const chooseFromMenu = (item: MenuItem) => (item === 'home' ? toHome() : toPage(item))
+
+  // Everything two open check-ins share. Each has its own day in its key, so an answer
+  // always goes to the day it was given on (D194).
+  const checkIn = ready && scope && {
+    db: ready.db,
+    questionnaire: ready.questionnaire,
+    scope,
+    watch,
+    onCannotRead: cannotGoOn,
+    visit: today,
+    behindMenu: showsMenu,
+    onQuestion: () => setPlace((p) => ({ ...p, view: 'checkin' as const })),
+    onCloseList: closeList,
+    onShowList: () => setPlace((p) => ({ ...p, view: 'list' as const, listFrom: 'checkin' as const })),
+    onOpenedAnswered: () => setPlace((p) => (p.view === 'checkin' ? { ...p, view: 'list' as const } : p)),
+    onPastDays: toPastDays,
+    onHome: toHome,
   }
+  const answerSet = scope && `${scope.dataset}|${scope.instrumentId}|${replaced}`
 
   return (
-    <main class={onCheckIn && pastDay !== null ? 'past-day' : undefined} onClickCapture={ignoreAfterMenu}>
+    <main class={onCheckIn && pastDay !== null ? 'past-day' : undefined} onClickCapture={ignoreEarlyTaps}>
       {HAND_TEST && (
         <p class="dev-note">
           HAND TEST (dev only): made-up database "{HAND_TEST.dbName}"
@@ -292,7 +314,7 @@ export function App() {
           {view !== 'setup' && (
             <>
               <br />
-              <button type="button" class="link-button banner-link" onClick={() => bannerGuard.answer(() => setView('setup'))}>
+              <button type="button" class="link-button banner-link" onClick={() => bannerGuard.answer(() => toPage('setup'))}>
                 Load the real questionnaire
               </button>
             </>
@@ -302,15 +324,15 @@ export function App() {
       {/* D88: empty on the help page. The row keeps its height, so nothing jumps
           and a double-tap on "Get help now" lands on nothing. */}
       <header class="top" ref={topRow}>
-        {ready && view !== 'help' && <MenuButton button={menuButton} onOpen={() => setMenuOpen(true)} />}
+        {ready && view !== 'help' && <MenuButton button={menuButton} onOpen={() => setPlace((p) => ({ ...p, menuOpen: true }))} />}
         {view !== 'help' && (
-          <button type="button" class="top-button help-button" onClick={() => setView('help')}>
+          <button type="button" class="top-button help-button" onClick={() => toPage('help')}>
             Get help now
           </button>
         )}
       </header>
 
-      {view === 'help' && <HelpPage onClose={() => setView('checkin')} />}
+      {view === 'help' && <HelpPage onClose={back} />}
 
       {/* The database isn't usable: say why, in place of the check-in. */}
       {status.kind !== 'ready' && view !== 'help' && (
@@ -329,10 +351,10 @@ export function App() {
           db={ready.db}
           current={ready.questionnaire}
           onChanged={(loaded) => {
-            leavePastDay()
+            replaceCheckIns()
             setStatus((s) => (s.kind === 'ready' ? { ...s, questionnaire: loaded ?? placeholderQuestionnaire } : s))
           }}
-          onClose={() => setView('checkin')}
+          onClose={back}
         />
       )}
 
@@ -340,15 +362,12 @@ export function App() {
         <BackupPage
           db={ready.db}
           current={ready.questionnaire}
-          onRestored={() => {
-            leavePastDay()
-            setRestoreCount((n) => n + 1)
-          }}
-          onClose={() => setView('checkin')}
+          onRestored={replaceCheckIns}
+          onClose={back}
         />
       )}
 
-      {ready && view === 'about' && <AboutPage onUpdateNow={updateNow} onClose={() => setView('checkin')} />}
+      {ready && view === 'about' && <AboutPage onUpdateNow={updateNow} onClose={back} />}
 
       {ready && scope && view === 'pastdays' && (
         <PastDaysPage
@@ -356,39 +375,63 @@ export function App() {
           db={ready.db}
           questionnaire={ready.questionnaire}
           scope={scope}
-          onOpen={(day) => {
-            setToday(checkInDay(new Date())) // the past day stays open until this day changes (D147)
-            setPastDay(day)
-            goToTop('checkin')
-          }}
-          onClose={() => goToTop(pastDaysFrom)}
+          onOpen={openDay}
+          onClose={closeList}
         />
       )}
 
-      {/* The check-in stays open underneath, so closing help returns to the same question. */}
-      {ready && scope && (
-        <div hidden={!onCheckIn}>
+      {ready && scope && view === 'home' && (
+        <HomePage
+          key={answerSet}
+          db={ready.db}
+          questionnaire={ready.questionnaire}
+          scope={scope}
+          watch={watch}
+          onCannotRead={cannotGoOn}
+          today={today}
+          saving={todaySaves.saving}
+          saveFailed={todaySaves.failed}
+          takesFocus={hasMoved.current}
+          onQuestions={() => {
+            pageGuard.screenOpened()
+            hasMoved.current = true
+            setPlace(openToday)
+            todayControls.current?.carryOn()
+          }}
+          onChangeAnswer={() => fromHome(changeAnAnswer)}
+        />
+      )}
+
+      {/* Today's check-in stays open underneath everything, on its question. */}
+      {checkIn && (
+        <div hidden={!onToday}>
           <CheckIn
-            key={`${scope.dataset}|${scope.instrumentId}|${pastDay ? 'past' : 'today'}|${date}|${restoreCount}`}
-            db={ready.db}
-            questionnaire={ready.questionnaire}
-            scope={scope}
-            watch={watch}
-            onCannotRead={cannotGoOn}
-            date={date}
-            isPast={pastDay !== null}
-            visit={today}
-            afterMidnightNote={pastDay === null ? today.afterMidnightNote : null}
-            showList={view === 'list'}
-            onScreen={onCheckIn}
-            behindMenu={showsMenu}
-            onListClosed={() => setView('checkin')}
-            onShowList={() => setView((v) => (v === 'checkin' ? 'list' : v))}
-            onPastDays={openPastDays}
+            key={`${answerSet}|today|${today.date}`}
+            {...checkIn}
+            date={today.date}
+            isPast={false}
+            afterMidnightNote={today.afterMidnightNote}
+            showList={onToday && view === 'list'}
+            onScreen={onToday}
+            controls={todayControls}
+            onSaves={(saving, failed) => setTodaySaves({ saving, failed })}
             // key={view}: the check-in stays open underneath other screens, so the
             // reminder looks again on coming back (e.g. hidden after a backup).
-            backupReminder={(place) => <BackupReminder key={view} db={ready.db} place={place} onBackUp={() => setView('backup')} />}
-            updateMessage={(place) => <UpdateMessage key={view} giveWayToBackupReminder={ready.db} place={place} onUpdateNow={updateNow} />}
+            backupReminder={(where) => <BackupReminder key={view} db={ready.db} place={where} onBackUp={() => toPage('backup')} />}
+            updateMessage={(where) => <UpdateMessage key={view} giveWayToBackupReminder={ready.db} place={where} onUpdateNow={updateNow} />}
+          />
+        </div>
+      )}
+      {checkIn && pastDay !== null && (
+        <div hidden={!onCheckIn}>
+          <CheckIn
+            key={`${answerSet}|past|${pastDay}`}
+            {...checkIn}
+            date={pastDay}
+            isPast={true}
+            afterMidnightNote={null}
+            showList={view === 'list'}
+            onScreen={onCheckIn}
           />
         </div>
       )}
@@ -396,12 +439,9 @@ export function App() {
       {showsMenu && (
         <Menu
           topRow={topRow}
-          onClose={() => setMenuOpen(false)}
+          onClose={() => setPlace((p) => ({ ...p, menuOpen: false }))}
           onChoose={chooseFromMenu}
-          onHelp={() => {
-            setMenuOpen(false)
-            goToTop('help')
-          }}
+          onHelp={() => toPage('help')}
         />
       )}
     </main>

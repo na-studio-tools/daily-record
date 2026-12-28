@@ -17,7 +17,7 @@ const checkIn = read('../src/checkin/CheckIn.tsx')
 describe('backup reminder placement (D69)', () => {
   it('app.tsx draws the reminder only by handing it to the check-in', () => {
     expect(app.match(/<BackupReminder\b/g)).toHaveLength(1)
-    expect(app).toMatch(/backupReminder=\{\(place\) => <BackupReminder key=\{view\} db=\{ready\.db\} place=\{place\}/)
+    expect(app).toMatch(/backupReminder=\{\(where\) => <BackupReminder key=\{view\} db=\{ready\.db\} place=\{where\}/)
   })
 
   it('the check-in decides where, using the D69 rule', () => {

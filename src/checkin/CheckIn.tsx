@@ -1,10 +1,15 @@
 // The check-in for one day: one question per screen, Back and Next,
 // saved on every tap. Only this day's answers, in this set (test or real),
 // are ever loaded (D6, D16). The day is today or an open past day (D96).
+//
+// Two of these can be open at once: today's stays open underneath a past day, so its
+// question and any failed save are kept (D194). Each has its own day, answers and
+// saves. onScreen says which one is showing: the other changes nothing outside itself.
 
-import type { ComponentChildren } from 'preact'
+import type { ComponentChildren, RefObject } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { Book, Greeting } from '../Greeting.tsx'
+import { GreetingPanel } from '../Greeting.tsx'
+import { doneGreeting } from '../home/greeting.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { appWriteGate } from '../storage/connection.ts'
 import type { BleedingRecord, RatingValue, Scope, TrackerDatabase } from '../storage/db.ts'
@@ -13,7 +18,7 @@ import {
 } from '../storage/records.ts'
 import type { Watch } from '../storage/stuck.ts'
 import {
-  BLEEDING_QUESTIONS, EARLIER_NOT_SAVED_NAME, NOT_SAVED, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, buildSteps, dayWording, doneScreen,
+  BLEEDING_QUESTIONS, EARLIER_NOT_SAVED_NAME, NOT_SAVED, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, buildSteps, carryOnKey, dayWording, doneScreen,
   firstUnansweredKey, isAnswered, questionList, reminderPlace, sectionBars,
   showsSavesNote, stepTitle,
   type DayAnswers, type ReminderPlace, type Step,
@@ -26,6 +31,11 @@ import { BottomBar, DayTab, QuestionSheet, SectionPanel } from './QuestionFrame.
 import { createSaveState, takeStored } from './saveState.ts'
 import { createRepeatTapRule, createTapGuard } from './tapGuard.ts'
 
+// What Home can ask of today's check-in: carryOn makes its question ready to show.
+export interface CheckInControls {
+  carryOn: () => void
+}
+
 interface Props {
   db: TrackerDatabase
   questionnaire: Questionnaire
@@ -37,11 +47,16 @@ interface Props {
   visit: unknown // a new value each time the person comes back to the app
   afterMidnightNote: string | null // shown under the first bleeding question before 03:00
   showList: boolean // the "All questions" list (D41)
-  onScreen: boolean // false while help or another page covers the check-in
+  onScreen: boolean // false while Home, help, another page or the other check-in is showing
   behindMenu: boolean // the menu is open over it (D189)
-  onListClosed: () => void
-  onShowList: () => void // a fully answered past day opens on its list (D96)
+  onQuestion: () => void // a question or "Done" is opened: the list isn't showing any more
+  onCloseList: () => void // × on the list: to the question, or to Home (D193)
+  onShowList: () => void
+  onOpenedAnswered: () => void // a fully answered past day opens on its list (D96)
   onPastDays: () => void
+  onHome: () => void // "Back to Home" on "Done"
+  controls?: RefObject<CheckInControls | null>
+  onSaves?: (saving: boolean, failed: boolean) => void // Home shows a failed save too (D190)
   // The backup reminder (R1). Shown only where reminderPlace says (D69, D106).
   backupReminder?: (place: ReminderPlace) => ComponentChildren
   // "A new version is ready" (D105 rule 6). Same two places, never with the reminder.
@@ -50,7 +65,7 @@ interface Props {
 
 export function CheckIn({
   db, questionnaire, scope, watch, onCannotRead, date, isPast, visit, afterMidnightNote, showList, onScreen, behindMenu,
-  onListClosed, onShowList, onPastDays, backupReminder, updateMessage,
+  onQuestion, onCloseList, onShowList, onOpenedAnswered, onPastDays, onHome, controls, onSaves, backupReminder, updateMessage,
 }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
   const [currentKey, setCurrentKey] = useState<string>('')
@@ -86,7 +101,7 @@ export function CheckIn({
       if (isPast) {
         const status = dayStatus(questionnaire, loaded)
         setOpeningNote(status === 'Not recorded' ? RECALL_NOTE : SAVES_NOTE)
-        if (status === 'All answered') onShowList()
+        if (status === 'All answered') onOpenedAnswered()
       }
     })
     return () => openDay.close()
@@ -124,17 +139,19 @@ export function CheckIn({
     tell(EARLIER_NOT_SAVED_NAME)
   })
 
-  // Screen readers can't hear the page behind the menu, so what they should be
-  // told meanwhile, such as a failed save, is kept until the menu closes (D189).
-  const isBehindMenu = useRef(behindMenu)
-  isBehindMenu.current = behindMenu
+  // Screen readers can't hear the page behind the menu, or a check-in that isn't
+  // showing. What they should be told meanwhile, such as a failed save, is kept
+  // until it can be heard (D189, D194).
+  const cannotBeHeard = behindMenu || !onScreen
+  const isUnheard = useRef(cannotBeHeard)
+  isUnheard.current = cannotBeHeard
   const untold = useRef<string | null>(null)
   useEffect(() => {
-    if (behindMenu || untold.current === null) return
+    if (cannotBeHeard || untold.current === null) return
     const text = untold.current
     untold.current = null
     tell(text)
-  }, [behindMenu])
+  }, [cannotBeHeard])
 
   // The button that opened the list is gone, so keyboards and screen readers
   // move to its heading, as on the help page (D95).
@@ -143,6 +160,31 @@ export function CheckIn({
     if (!showList) return
     listHeading.current?.focus({ preventScroll: true })
   }, [showList, loaded])
+
+  // D194: opened from Home or "Past days", keyboards and screen readers move to the tab
+  // with the day, once the question or "Done" is on screen. (A list has its heading.)
+  const tab = useRef<HTMLParagraphElement>(null)
+  const goesToTab = useRef(isPast) // a past day is only ever opened from one of the two
+  useEffect(() => {
+    if (!goesToTab.current || !onScreen || !loaded || (!showList && !tab.current)) return
+    goesToTab.current = false
+    if (!showList) tab.current!.focus({ preventScroll: true })
+  })
+
+  // Home waits for a save that is still running, and never says "saved" after a failed one.
+  const saving = saves.isRunning()
+  const hasFailed = saves.notSaved().length > 0
+  useLayoutEffect(() => onSaves?.(saving, hasFailed), [saves, saving, hasFailed])
+
+  if (controls) {
+    controls.current = {
+      carryOn() {
+        goesToTab.current = true
+        if (answers) goTo(carryOnKey(buildSteps(questionnaire, answers), answers, currentKey, saves.notSaved()))
+        else onQuestion() // still loading: it opens at the first empty question
+      },
+    }
+  }
 
   // D108: a very fast second tap on the answer just chosen does nothing.
   // Every answer goes through this rule before it is saved.
@@ -158,12 +200,12 @@ export function CheckIn({
   const place = reminderPlace(steps, currentKey, isPast)
   const reminder = place && backupReminder?.(place)
   const update = place && updateMessage?.(place)
-  const dayTab = <DayTab label={isPast ? 'Past day' : label} day={dayHeading(date)} />
+  const tabLabel = isPast ? 'Past day' : label
 
   // Told to screen readers once, and cleared soon after, so it isn't read again
   // next to the same words on screen. (On screen, NOT_SAVED is hidden from them.)
   function tell(text: string) {
-    if (isBehindMenu.current) {
+    if (isUnheard.current) {
       untold.current = text
       return
     }
@@ -237,11 +279,11 @@ export function CheckIn({
     })
   }
 
-  const goTo = (key: string) => {
+  function goTo(key: string) {
     setCurrentKey(key)
     saves.opened(key)
     tell('')
-    onListClosed()
+    onQuestion()
     window.scrollTo(0, 0)
   }
   const back = () => goTo(index > 0 ? steps[index - 1].key : steps[0].key)
@@ -254,10 +296,11 @@ export function CheckIn({
   }
 
   // Closing the list (D65) returns to the question that was open when the
-  // list was opened: currentKey doesn't change while the list is open.
-  // Scrolls to the top so the question is seen from its start.
+  // list was opened: currentKey doesn't change while the list is open. Opened
+  // from Home, it closes back to Home (D193).
+  // Scrolls to the top so the screen is seen from its start.
   const closeList = () => {
-    onListClosed()
+    onCloseList()
     window.scrollTo(0, 0)
   }
 
@@ -295,7 +338,7 @@ export function CheckIn({
   // what is really saved. First it waits for any save still running (D187).
   if (!step) {
     if (saves.isRunning()) return <p class="loading">Loading…</p>
-    const done = doneScreen(steps, answers, saves.notSaved(), isPast)
+    const done = doneScreen(steps, answers, saves.notSaved())
     // These buttons can appear where Next was, so they use the tap guard (D187).
     const questionButtons = (list: Step[]) => (
       <ul class="question-list">
@@ -311,17 +354,17 @@ export function CheckIn({
     return (
       <ReadAgain key={String(onScreen)} openDay={openDay} onRead={setAnswers} onShown={() => guard.screenOpened()}>
         <section class="screen">
-          {dayTab}
-          <div class="panel done-panel">
-            <Greeting text={done.greeting} large={done.allDone}>{done.allDone && <Book />}</Greeting>
-            {done.line && <p>{done.line}</p>}
-            {done.notSavedLine && <p class="message message-problem">{done.notSavedLine}</p>}
+          {/* D193: with a long list in the amber box, the button can be where Next was, so it
+              uses the tap guard. */}
+          <GreetingPanel
+            label={tabLabel}
+            day={dayHeading(date)}
+            words={doneGreeting(done, isPast, !isPast && label === 'Today')}
+            tab={tab}
+            onButton={() => guard.answer(onHome)}
+          >
             {done.notSaved.length > 0 && questionButtons(done.notSaved)}
-            <nav class="nav">
-              <button type="button" onClick={() => goTo(steps[steps.length - 1].key)}>Back</button>
-              <button type="button" onClick={openList}>All questions</button>
-            </nav>
-          </div>
+          </GreetingPanel>
           <div class="sheet done-sheet">
             {done.emptyHeading && (
               <>
@@ -389,7 +432,7 @@ export function CheckIn({
 
   return (
     <section class="screen">
-      {dayTab}
+      <DayTab label={tabLabel} day={dayHeading(date)} tab={tab} />
       <SectionPanel bars={sectionBars(questionnaire, currentKey) ?? []} />
       <QuestionSheet screenKey={currentKey} isShown={onScreen} answers={choices.length}>
         <div class="above-question">
@@ -421,6 +464,7 @@ export function CheckIn({
         <p class="hint">Tap a chosen answer again to clear it. You can skip any question.</p>
         <BottomBar
           screenKey={currentKey}
+          isShown={onScreen}
           failed={failed}
           onCheckEarlier={() => earlierGuard.answer(() => earlier !== null && goTo(earlier))}
           heard={heard}

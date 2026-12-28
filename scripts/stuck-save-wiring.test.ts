@@ -41,13 +41,13 @@ describe('"Done"', () => {
 
   it('is all inside the part that reads the day again, each time it appears', () => {
     expect(done).toMatch(/return \(\s*<ReadAgain key=\{String\(onScreen\)\} openDay=\{openDay\} onRead=\{setAnswers\} onShown=\{\(\) => guard\.screenOpened\(\)\}>\s*<section[\s\S]*<\/section>\s*<\/ReadAgain>\s*\)/)
-    expect(checkIn.match(/<Greeting /g)).toHaveLength(1)
-    expect(done).toContain('<Greeting ')
+    expect(checkIn.match(/<GreetingPanel\b/g)).toHaveLength(1)
+    expect(done).toContain('<GreetingPanel')
   })
 
   it('first waits for any save still running, so a failed one is never hidden (D187)', () => {
     expect(done).toMatch(/^if \(!step\) \{\s*if \(saves\.isRunning\(\)\) return <p class="loading">Loading…<\/p>/)
-    expect(done).toContain('doneScreen(steps, answers, saves.notSaved(), isPast)')
+    expect(done).toContain('doneScreen(steps, answers, saves.notSaved())')
   })
 
   it('shows only "Loading…" until then, not the heading (D181)', () => {
@@ -71,7 +71,8 @@ describe('the app', () => {
 
   it('does so for a stuck save or read, and for a day that cannot be read', () => {
     expect(app).toContain('createStuckWatch(document, appWriteGate, cannotGoOn)')
-    expect(app).toContain('onCannotRead={cannotGoOn}')
+    expect(app).toContain('onCannotRead: cannotGoOn,') // the two check-ins
+    expect(app).toContain('onCannotRead={cannotGoOn}') // Home
   })
 
   it('nothing takes the reload screen away except leaving for another version, or Reload', () => {

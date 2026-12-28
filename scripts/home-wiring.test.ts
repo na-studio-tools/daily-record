@@ -1,0 +1,77 @@
+// D190, D193, D194: how Home is wired. Its rules are tested in src/home/ and in
+// src/checkin/comingBack.test.ts.
+//
+// There is no screen-testing set-up (it would need a new package), so this checks
+// the code itself, like the other wiring tests.
+
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
+const app = read('../src/app.tsx')
+const home = read('../src/home/HomePage.tsx')
+const greeting = read('../src/Greeting.tsx')
+const css = read('../src/index.css')
+
+describe('reading what Home shows', () => {
+  it('happens once for everything, after any save in progress, and is watched (D147)', () => {
+    expect(home.match(/\bloadHome\(/g)).toHaveLength(1)
+    expect(home).toMatch(/isReading\.current = true\s*if \(saving\) return/)
+    expect(home).toContain('const stopWatching = watch(reading)')
+    expect(home).toContain('() => current && onCannotRead(),')
+    expect(home).toContain('}, [db, questionnaire, scope, today, saving, saveFailed])')
+  })
+
+  it('shows only "Loading…" until then, so nothing appears or moves afterwards (D193)', () => {
+    expect(home).toContain('if (!shown) return <p class="loading">Loading…</p>')
+    expect(home.match(/useState</g)).toHaveLength(1) // everything it shows changes together
+  })
+})
+
+describe('taps on Home (D193, D194)', () => {
+  it('are ignored while it reads, and for 0.4 seconds after it appears or changes', () => {
+    expect(home).toMatch(/if \(!isReading\.current && guard\.answer\(\(\) => \{\}\)\) return\s*event\.preventDefault\(\)\s*event\.stopPropagation\(\)/)
+    expect(home).toContain('<section class="screen" onClickCapture={ignoreEarlyTaps}>')
+    expect(home).toMatch(/if \(shown\) guard\.screenOpened\(\)\s*\}, \[guard, shown\]\)/)
+  })
+
+  it('"Get help now" and the menu are outside that part, so they are never blocked by it', () => {
+    expect(home).not.toMatch(/help-button|MenuButton/)
+  })
+})
+
+it('"Start", "Carry on" and "Change an answer" lead where the tested rules say', () => {
+  expect(home).toContain("onButton={words.button.goesTo === 'list' ? props.onChangeAnswer : props.onQuestions}")
+  expect(app).toMatch(/onQuestions=\{\(\) => \{\s*pageGuard\.screenOpened\(\)\s*hasMoved\.current = true\s*setPlace\(openToday\)\s*todayControls\.current\?\.carryOn\(\)/)
+})
+
+it('keyboards and screen readers go to its greeting when it opens, but not when the app starts', () => {
+  expect(home).toMatch(/if \(isShown && takesFocus\) heading\.current\?\.focus\(\{ preventScroll: true \}\)\s*\}, \[isShown\]\)/)
+  expect(app).toContain('takesFocus={hasMoved.current}')
+  expect(app).toContain('const hasMoved = useRef(false)')
+})
+
+it('Home never handles a rating (hard rule 4)', () => {
+  expect(home + read('../src/home/loadHome.ts')).not.toMatch(/ratings|getRating|loadDayAnswers/)
+})
+
+describe('the greeting panel', () => {
+  it('is the same on Home and "Done", and its words come from the tested rules', () => {
+    expect(home).toContain('const words = homeGreeting({')
+    expect(read('../src/checkin/CheckIn.tsx')).toContain("words={doneGreeting(done, isPast, !isPast && label === 'Today')}")
+  })
+
+  it('the drawings are hidden from screen readers, and use named colours', () => {
+    expect(greeting.match(/<svg/g)).toHaveLength(1)
+    expect(greeting).toContain('<svg class="drawing" viewBox="0 0 80 80" aria-hidden="true">')
+    expect(greeting).not.toMatch(/fill="|stroke="/)
+  })
+
+  it('handwritten lines never wrap, and never get smaller than 26px (40px for the large ones)', () => {
+    const smallest = (name: string) => Number(css.match(new RegExp(`\\n\\.${name} \\{[^}]*font-size: clamp\\(([\\d.]+)rem`))![1]) * 18
+    expect(smallest('handwritten')).toBeCloseTo(26, 1)
+    expect(smallest('greeting-wide')).toBeCloseTo(40, 1)
+    for (const name of ['handwritten', 'greeting']) expect(css).toMatch(new RegExp(`\\n\\.${name} \\{[^}]*white-space: nowrap`))
+  })
+})

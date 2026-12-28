@@ -8,7 +8,7 @@
 :root {
   /* The page */
   --bg: #fbf5e9;
-  --line: #ebdfca; /* the ruled lines on the question and "Done" screens */
+  --line: #ebdfca; /* the ruled lines on Home, the questions and "Done" */
   --card: #fffdf7; /* cards, and buttons that aren't chosen */
   --edge: #dccdb3; /* the edges of cards and pinned bars */
   --text: #1d1b20;
@@ -44,10 +44,10 @@
   --tab-backup: #b3d0ba;
   --tab-other: #ead9b9;
 
-  /* The small book on "All done" */
-  --book-cover: #b9a6dc;
-  --book-label: #ffffff;
-  --book-ribbon: #a9c9b2;
+  /* The drawings beside a greeting */
+  --drawing-lavender: #b9a6dc;
+  --drawing-white: #ffffff;
+  --drawing-green: #a9c9b2;
 }
 
 /* The one switch for a past day (its question, list and "Done" screens). */
