@@ -142,7 +142,6 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - Before the next period starts, show only a plain fact, such as "You've recorded 5 of the last 7 days". No forecast (D141).
 - Calendar of recorded and not-recorded days, with no severity colours.
 - Partial days count for the items answered, and are shown as partial.
-- A "pick up with today" screen after gaps.
 - No scores, streaks, forecasts, summaries or good/bad colours.
 - Hard rule 4 (D16) still applies.
 
@@ -246,7 +245,7 @@ How to test it: `node scripts/offline-hand-test.mjs` (laptop only, placeholder q
 
 Can only be checked on an iPhone, in the Home Screen app (still to do unless marked done):
 - Done (D121): Opening in airplane mode, after opening once with a connection and seeing "Ready to open without a connection: Yes".
-- "Update now". Still to do on a phone, with the next push.
+- Done (28 Dec, version 7e41504e): "Update now".
 - Done (28 Dec): fully closing the app (swiping it away) and reopening it brings in a waiting version.
 - Whether coming back to the app after a long time looks for a new version.
 - Whether iOS keeps the app's saved files over time, and whether the app opens normally if it has cleared them.
@@ -277,16 +276,15 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 
 ## Planned, not built (D8, D110, D111, Home build)
 - Home build (D128, D129, D160, D162, D178; replaces D109), its own session: cream background, lavender accent, two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "your record is looked after", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
+  - The design is final (D182): "Welcome back. Start with today." after 3 or more missed days; "✓ Saved" above the question; no cycle day or band before the first period start; "5 of 7 days recorded" hidden while that welcome shows; the week starts on Monday.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses.
 - D110: deleting all data comes after the Home build, in its own session.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D182 onwards. D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
-Build order (D89, D181; this order wins over any other in this file): D147, D148, D106, the Home build, the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
-- D147 (D180): three data-safety fixes: the app remembers the check-in day, a past day left open, and answers that look saved but aren't.
-  - All three built 28 Dec; laptop hand test, push and phone check still to do.
-- D148 and D106 (with the D152 wording): built 28 Dec; laptop hand test, push and phone check still to do.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D185 onwards (D183 is covered). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Build order (D89, D181; this order wins over any other in this file): the Home build (next), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
+- D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
 - D93: offline support is its own session, never combined with other work.

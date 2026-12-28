@@ -50,6 +50,9 @@ Drop any idea that fails one:
 - Short sentences, common words, literal language, no double negatives.
 - One instruction at a time. Extra explanation is optional, behind a clear link.
 - Nothing has to be remembered from an earlier screen.
+- There is clear space between lines, between columns and between words. Check tables, labels and headings at full size, not only the gaps between rows.
+- Every subtitle has clear space below it, and slightly more above it, so it's plain which rows it belongs to.
+- Row and group titles stay in their own column and never run into the data.
 
 **Hard to get wrong**
 - Every answer saves at once, and the app says so honestly.
