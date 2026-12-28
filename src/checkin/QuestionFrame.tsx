@@ -10,20 +10,9 @@ import { EARLIER_NOT_SAVED, EARLIER_NOT_SAVED_NAME, NOT_SAVED, type SectionBar }
 import type { FailedLine } from './saveState.ts'
 import { closeUp } from './spacing.ts'
 
-// Today: a tab joined to the panel below it.
+// A tab joined to the panel below it: "Today", "Check-in for" or "Past day", and the date.
 export function DayTab({ label, day }: { label: string; day: string }) {
   return <p class="day-tab"><span class="day-word">{label}</span> {day}</p>
-}
-
-// D96: a past day. Always in view, in place of the tab. The button is on the
-// left, so its own second tap can't land on "Get help now".
-export function PastBar({ day, onBackToToday }: { day: string; onBackToToday: () => void }) {
-  return (
-    <div class="past-bar">
-      <button type="button" class="past-bar-button" onClick={onBackToToday}>Back to today</button>
-      <p><span class="day-word">Past day:</span> <strong>{day}</strong></p>
-    </div>
-  )
 }
 
 // Symptoms has the most questions, so its bar is twice as wide.
@@ -129,9 +118,10 @@ function keepClearOfBar(bar: HTMLElement): () => void {
     page.style.setProperty('--bar-room', `${room}px`)
   }
   // Moving with a keyboard: if the browser left the item behind the bar, bring it out.
+  // Not for the menu, which is over the bar: the page behind it must not move.
   const onFocus = () => requestAnimationFrame(() => {
     const item = document.activeElement
-    if (!item?.matches(':focus-visible') || bar.contains(item) || bar.offsetHeight === 0) return
+    if (!item?.matches(':focus-visible') || bar.contains(item) || item.closest('dialog') || bar.offsetHeight === 0) return
     const hidden = item.getBoundingClientRect().bottom + 8 - bar.getBoundingClientRect().top
     if (hidden > 0) window.scrollBy(0, hidden)
   })

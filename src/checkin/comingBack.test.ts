@@ -15,14 +15,16 @@ const nextEvening = new Date(2026, 11, 19, 20)
 const PAST = '2026-12-16'
 
 const place = (changes: Partial<Place> = {}): Place => ({
-  today: checkInDay(evening), pastDay: PAST, view: 'checkin', pastDaysFrom: 'checkin', ...changes,
+  today: checkInDay(evening), pastDay: PAST, view: 'checkin', pastDaysFrom: 'checkin', menuOpen: false, ...changes,
 })
 
 describe('coming back on the same check-in day', () => {
   it('leaves an open past day, and every screen, where they were', () => {
-    for (const view of ['checkin', 'list', 'help', 'setup', 'backup', 'pastdays'] as View[]) {
-      const before = place({ view, pastDaysFrom: 'list' })
-      expect(comeBack(before, new Date(2026, 11, 18, 23, 59))).toEqual(before)
+    for (const view of ['checkin', 'list', 'help', 'setup', 'backup', 'pastdays', 'about'] as View[]) {
+      for (const menuOpen of [false, true]) {
+        const before = place({ view, pastDaysFrom: 'list', menuOpen })
+        expect(comeBack(before, new Date(2026, 11, 18, 23, 59))).toEqual(before)
+      }
     }
   })
 
@@ -36,7 +38,7 @@ describe('coming back on the same check-in day', () => {
 describe('coming back on another check-in day', () => {
   it('closes the past day and opens today', () => {
     expect(comeBack(place(), nextEvening)).toEqual({
-      today: { date: '2026-12-19', afterMidnightNote: null }, pastDay: null, view: 'checkin', pastDaysFrom: 'checkin',
+      today: { date: '2026-12-19', afterMidnightNote: null }, pastDay: null, view: 'checkin', pastDaysFrom: 'checkin', menuOpen: false,
     })
   })
 
@@ -51,8 +53,14 @@ describe('coming back on another check-in day', () => {
     expect(after.pastDay).toBeNull()
   })
 
-  it('Help, Back up, Setup and "Past days" stay open, with today underneath', () => {
-    for (const view of ['help', 'setup', 'backup', 'pastdays'] as View[]) {
+  it('an open menu closes and leads to today, whatever it was over (D189)', () => {
+    for (const view of ['checkin', 'list', 'setup', 'backup', 'pastdays', 'about'] as View[]) {
+      expect(comeBack(place({ view, menuOpen: true }), nextEvening)).toMatchObject({ view: 'checkin', pastDay: null, menuOpen: false })
+    }
+  })
+
+  it('the other pages stay open, with today underneath', () => {
+    for (const view of ['help', 'setup', 'backup', 'pastdays', 'about'] as View[]) {
       const after = comeBack(place({ view }), nextEvening)
       expect(after.view).toBe(view)
       expect(after.pastDay).toBeNull()

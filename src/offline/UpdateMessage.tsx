@@ -4,7 +4,7 @@
 // while the screen is open, so it never appears under someone's finger.
 // On the check-in it gives way to the backup reminder, by the rule of the screen
 // it is on (D106): never both.
-// On "Back up and export" it shows even then.
+// On "About this app" it shows even then.
 
 import { useLayoutEffect, useEffect, useState } from 'preact/hooks'
 import { createTapGuard } from '../checkin/tapGuard.ts'

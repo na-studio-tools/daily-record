@@ -10,7 +10,6 @@
 // Spreadsheet: real answers only, item ids only (D68, D72). It can't be
 // restored from, so saving it never counts as a backup.
 
-import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { backupFileName, backupText, parseBackup, summarizeBackup, type Backup, type BackupSummary } from './backup.ts'
 import { countRealRecords, hasAnyRealRecord, hasRealAnswers, makeBackup, readSnapshot, restoreBackup } from './restore.ts'
@@ -27,7 +26,6 @@ interface Props {
   current: Questionnaire
   onRestored: () => void
   onClose: () => void
-  thisApp: ComponentChildren // the "This app" section (src/offline/ThisApp.tsx)
 }
 
 // A backup file made ready before the tap (see saveFile.ts).
@@ -59,7 +57,7 @@ interface Message {
 const WHERE_TO_SAVE =
   "Choose where to save it. On My iPhone keeps it on this phone, so it's lost if the phone is lost. For a safer copy, use AirDrop to send it to your own computer. iCloud Drive or another app sends a copy to your own account."
 
-export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props) {
+export function BackupPage({ db, current, onRestored, onClose }: Props) {
   const [prepared, setPrepared] = useState<Prepared | null>(null)
   const [prepareFailed, setPrepareFailed] = useState(false)
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(null)
@@ -71,6 +69,10 @@ export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props)
   const [sheetMessage, setSheetMessage] = useState<Message | null>(null)
   const [refresh, setRefresh] = useState(0) // make fresh files after a restore
   const picker = useRef<HTMLInputElement>(null)
+
+  // As on the help page (D95): what opened this page is gone.
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus({ preventScroll: true }), [])
 
   // Make the backup file ready as soon as the page opens, so that tapping
   // "Save backup" opens the share sheet straight away.
@@ -171,7 +173,7 @@ export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props)
       const lines = [`Restored: answers for ${days(summary.dayCount)}.`]
       const loadedId = current.mode === 'licensed' ? current.instrumentId : null
       if (summary.instrumentIds.length > 0 && (loadedId === null || !summary.instrumentIds.includes(loadedId))) {
-        lines.push('Load your question file on Setup to see these answers in the check-in.')
+        lines.push('To see these answers in the check-in, open the menu, choose "Question file" and load your file.')
       }
       setRestoreMessage({ kind: 'ok', lines })
       setRefresh((n) => n + 1)
@@ -216,7 +218,7 @@ export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props)
 
   return (
     <section class="screen backup">
-      <h2>Back up and export</h2>
+      <h2 ref={heading} tabIndex={-1}>Back up and export</h2>
 
       <h3>Back up</h3>
       <p class="note">
@@ -346,8 +348,6 @@ export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props)
         </>
       )}
       {sheetMessage && <MessageBox message={sheetMessage} />}
-
-      {thisApp}
 
       <nav class="nav">
         <button type="button" onClick={onClose}>Back to check-in</button>

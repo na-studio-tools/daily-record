@@ -2,7 +2,7 @@
    index.css and the screens use the names.
 
    Each colour has one meaning, and none of them ever judges a rating:
-   lavender = today, pale blue = a past day (and nothing else), green = your
+   lavender = today, pale blue = a past day, or the list of them (and nothing else), green = your
    record is looked after, amber with a border = something went wrong. */
 
 :root {
@@ -35,6 +35,14 @@
   /* The main button. Each screen has at most one. */
   --main-bg: #1d1b20;
   --main-text: #ffffff;
+
+  /* The menu: the dimmed page beside it, and the small tabs at its edge.
+     The tabs are only decoration. */
+  --dimmed: rgba(29, 27, 32, 0.5);
+  --tab-home: #cfc2e6;
+  --tab-list: #b7cfe9;
+  --tab-backup: #b3d0ba;
+  --tab-other: #ead9b9;
 
   /* The small book on "All done" */
   --book-cover: #b9a6dc;

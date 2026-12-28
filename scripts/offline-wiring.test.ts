@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.m
 const app = read('../src/app.tsx')
 const checkIn = read('../src/checkin/CheckIn.tsx')
 const message = read('../src/offline/UpdateMessage.tsx')
-const thisApp = read('../src/offline/ThisApp.tsx')
+const about = read('../src/AboutPage.tsx')
 const updates = read('../src/offline/updates.ts')
 
 describe('the update message (D105 rule 6, D118)', () => {
@@ -36,8 +36,8 @@ describe('the update message (D105 rule 6, D118)', () => {
     }
   })
 
-  it('in "This app" it shows even when the backup reminder is due', () => {
-    expect(thisApp).toContain('<UpdateMessage giveWayToBackupReminder={null}')
+  it('on "About this app" it shows even when the backup reminder is due', () => {
+    expect(about).toContain('<UpdateMessage giveWayToBackupReminder={null}')
     expect(message).toContain('useState(db === null)')
   })
 
@@ -52,12 +52,14 @@ describe('the update message (D105 rule 6, D118)', () => {
   })
 })
 
-describe('"This app" on "Back up and export" (D105 rule 8)', () => {
-  it('shows the two lines, last on the page', () => {
-    expect(thisApp).toContain('<h3>This app</h3>')
-    expect(thisApp).toContain('Ready to open without a connection:')
-    expect(thisApp).toContain("'Yes' : 'Not yet'")
-    expect(read('../src/export/BackupPage.tsx')).toMatch(/\{thisApp\}\s*\n\s*<nav class="nav">/)
+describe('"About this app" (D105 rule 8, D189)', () => {
+  it('has the two lines and "Update now", which are no longer on "Back up and export"', () => {
+    expect(about).toContain('About this app</h2>')
+    expect(about).toContain('Ready to open without a connection:')
+    expect(about).toContain("'Yes' : 'Not yet'")
+    expect(about).toContain('Version: {runningVersion()}')
+    expect(app).toContain("{ready && view === 'about' && <AboutPage onUpdateNow={updateNow} onClose={() => setView('checkin')} />}")
+    expect(read('../src/export/BackupPage.tsx')).not.toMatch(/This app|thisApp|UpdateMessage|runningVersion/)
   })
 })
 
@@ -108,6 +110,6 @@ describe('the offline worker', () => {
 
   it('only takeOver ever tells a new version to take over', () => {
     expect(updates.match(/postMessage\('take-over'\)/g)).toHaveLength(1)
-    expect(app + message + thisApp).not.toContain('take-over')
+    expect(app + message + about).not.toContain('take-over')
   })
 })

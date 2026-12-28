@@ -46,10 +46,8 @@ describe('"All questions" close button (D65)', () => {
   })
 
   it('the close button is never blocked by the double-tap guard (D52)', () => {
-    // Only the questions (D186) and the "Past days" link (D104) are guarded.
-    expect(list.match(/guard\.[^\n]*/g)).toEqual([
-      'guard.answer(() => goTo(entry.key))}>', 'guard.answer(onPastDays)}>Past days</button>',
-    ])
+    // Only the questions are guarded (D186).
+    expect(list.match(/guard\.[^\n]*/g)).toEqual(['guard.answer(() => goTo(entry.key))}>'])
     expect(checkIn.slice(checkIn.indexOf('const closeList'), checkIn.indexOf('if (showList)'))).not.toContain('guard')
   })
 
@@ -99,13 +97,17 @@ describe('"All questions" close button (D65)', () => {
   })
 
   it('no parent of the list sets an overflow that would stop the bar sticking', () => {
-    // On .visually-hidden, and "clip" on <main> for the ruled lines (D186): the
-    // one kind of overflow that leaves sticky bars alone.
+    // On .visually-hidden, "clip" on <main> for the ruled lines (D186), the one kind
+    // of overflow that leaves sticky bars alone, and the menu (D189): in it, and on
+    // the page behind it only while it is open.
     const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
     const overflowRules = withoutComments.split('\n').map((line) => line.trim()).filter((line) => /overflow/.test(line))
     expect(overflowRules).toEqual([
       '@supports (overflow: clip) {',
       'main { position: relative; isolation: isolate; overflow: clip; }',
+      'overflow: hidden;', // .menu
+      'html:has(.menu[open]) { overflow: hidden; }',
+      'overflow-y: auto;', // .menu-scroll
       expect.stringMatching(/^\.visually-hidden/),
     ])
   })

@@ -7,7 +7,7 @@
 //
 // It never holds the question file's wording or scale labels (D4, D36): only
 // the loaded file's instrumentId and when it was loaded. After a restore,
-// the question file is loaded again on Setup.
+// the question file is loaded again on "Question file".
 //
 // Settings are copied from an allowlist, so a setting added later is left
 // out until someone decides it belongs in a backup.

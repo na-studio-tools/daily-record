@@ -62,7 +62,7 @@ describe('progress on the question screen (D63, D94, D186)', () => {
 
   it('the note is drawn once, through its rule, first below the panel', () => {
     expect(checkIn.match(/\{openingNote\}/g)).toHaveLength(1)
-    expect(screen).toMatch(/^return \(\n\s*<section class="screen">\n\s*\{dayTop\}\n\s*<SectionPanel [^\n]*\n\s*<QuestionSheet [^\n]*\n\s*<div class="above-question">\n\s*\{showsSavesNote\(steps, currentKey\) && /)
+    expect(screen).toMatch(/^return \(\n\s*<section class="screen">\n\s*\{dayTab\}\n\s*<SectionPanel [^\n]*\n\s*<QuestionSheet [^\n]*\n\s*<div class="above-question">\n\s*\{showsSavesNote\(steps, currentKey\) && /)
   })
 
   it('the current section is bold, not colour alone', () => {
@@ -154,7 +154,7 @@ describe('the bottom bar (D186, D187)', () => {
   it('screen readers are told once after a tap, and nothing when only the question changes', () => {
     expect(frame).toContain('<p class="visually-hidden" role="status"><span key={heard.count}>{heard.text}</span></p>')
     expect((checkIn + frame).match(/role="status"/g)).toHaveLength(1)
-    expect([...checkIn.matchAll(/(?<!function )\btell\(([^)]*)\)/g)].map((m) => m[1]).sort()).toEqual(["''", "''", "''", "'Saved'", 'EARLIER_NOT_SAVED_NAME', 'NOT_SAVED'])
+    expect([...checkIn.matchAll(/(?<!function )\btell\(([^)]*)\)/g)].map((m) => m[1]).sort()).toEqual(["''", "''", "''", "'Saved'", 'EARLIER_NOT_SAVED_NAME', 'NOT_SAVED', 'text'])
     // The line about an earlier answer: once for each failed answer, only while a question shows.
     expect(checkIn).toContain('if (earlier === null || showList || !onScreen) return')
     expect(checkIn).toContain('if (others.every((key) => toldEarlier.current.includes(key))) return')

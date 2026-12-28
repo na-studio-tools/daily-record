@@ -99,9 +99,26 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   text-align: center;
 }
 
-/* The top row: "Get help now" on the right. It keeps its height when empty (D88). */
+/* The top row: the menu on the left, "Get help now" on the right. It keeps its
+   height when empty (D88). */
 .top { display: flex; align-items: center; justify-content: flex-end; min-height: 2.6rem; margin-bottom: 0.4rem; }
 .top-button { min-height: 2.6rem; padding: 0.3rem 1rem; font-size: 0.95rem; font-weight: 600; }
+
+/* 48px each way. The three lines start level with the page's text, and the button
+   is a little taller than the row without making it taller. */
+.menu-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6667rem;
+  height: 2.6667rem;
+  min-height: 0;
+  margin: -0.05rem auto -0.05rem -0.6111rem;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.menu-lines { width: 1.4444rem; fill: currentColor; }
 
 .day-note { margin: 0; line-height: var(--row); color: var(--muted); }
 
@@ -134,6 +151,81 @@ a { color: var(--accent); font-weight: 700; }
   font-weight: 700;
 }
 
+/* ----- Menu (Menu.tsx) -----
+   --menu-left and --menu-top: where the page's top row is, so × is exactly where
+   the three lines were. */
+.menu {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  outline: none; /* it gets the focus when it opens; every button in it shows its own */
+  color: inherit;
+  background: none;
+}
+.menu::backdrop { background: none; }
+html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled */
+.menu-beside { position: absolute; inset: 0; background: var(--dimmed); touch-action: none; }
+/* 326px wide, with at least 44px of the page beside it. */
+.menu-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--menu-left, 1rem) - 1rem);
+  width: min(18.1111rem, 100% - max(2.4444rem, 44px));
+  border-radius: 0 1.2222rem 1.2222rem 0;
+  background: var(--bg);
+  animation: menu-in 0.22s ease-out;
+}
+@keyframes menu-in { from { transform: translateX(calc(-100% - 1.1111rem)); } }
+@media (prefers-reduced-motion: reduce) { .menu-panel { animation: none; } }
+/* Wider than the panel by the small tabs, which would be cut off otherwise. That
+   strip lets taps through to the area beside the menu. */
+.menu-scroll {
+  position: absolute;
+  inset: 0 -1.1111rem 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: none;
+  padding: max(var(--menu-top, 0px), 0.5rem, env(safe-area-inset-top)) 2.1111rem max(1rem, env(safe-area-inset-bottom)) 1rem;
+}
+.menu-scroll button { pointer-events: auto; }
+.menu-top { margin-bottom: 1rem; }
+.menu-close { font-size: 1.75rem; line-height: 1; font-weight: 700; }
+.menu-items { list-style: none; margin: 0; padding: 0; }
+.menu-items li { position: relative; }
+.menu-item {
+  display: block;
+  width: 100%;
+  min-height: 4.1112rem; /* 74px */
+  padding: 0.6111rem 0;
+  border: none;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.menu-title { display: block; font-family: var(--font-title); font-size: 1.0556rem; font-weight: 600; line-height: 1.4; }
+.menu-line { display: block; color: var(--muted); font-size: 0.8889rem; line-height: 1.4; }
+.menu-tab {
+  position: absolute;
+  top: calc(50% - 1.2222rem);
+  right: -2.1111rem;
+  width: 1.1111rem;
+  height: 2.4444rem;
+  border-radius: 0 0.5556rem 0.5556rem 0;
+}
+.tab-home { background: var(--tab-home); }
+.tab-list { background: var(--tab-list); }
+.tab-backup { background: var(--tab-backup); }
+.tab-other { background: var(--tab-other); }
+
 /* ----- Question frame (QuestionFrame.tsx): the tab, the panel with the section
    bars, and the bottom bar ----- */
 
@@ -147,32 +239,8 @@ a { color: var(--accent); font-weight: 700; }
 }
 .day-word { margin-right: 0.15em; font-family: var(--font-title); font-weight: 600; }
 
-/* D96: which past day is open, always in view, in place of the tab. The text
-   comes after the button and wraps beside it. */
-.past-bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0 -1rem;
-  padding: 0.5rem 1rem;
-  background: var(--panel);
-}
-.past-bar p { margin: 0; }
-.past-bar .day-word { margin-right: 0; }
-.past-bar-button { flex-shrink: 0; min-height: 2.75rem; padding: 0.4rem 0.8rem; font-size: 0.95rem; font-weight: 600; }
-
-/* D103: on a past day's list, both bars are pinned together as one block, one
-   under the other, however many lines the date takes. */
-.pinned-bars { position: sticky; top: 0; z-index: 1; margin: 0 -1rem 0.75rem; background: var(--bg); }
-.pinned-bars .past-bar, .pinned-bars .list-head { position: static; }
-.pinned-bars .past-bar, .pinned-bars .list-head { margin: 0; }
-/* Moving backwards with a keyboard: stop below the pinned bars. */
-.past-day .choice { scroll-margin-top: 6rem; }
+/* Moving backwards with a keyboard: stop below the pinned bar. */
 .list-head + .question-list .list-entry { scroll-margin-top: 6rem; }
-.pinned-bars + .question-list .list-entry { scroll-margin-top: 12rem; }
 
 .past-days-link { margin: 1rem 0 0; text-align: center; }
 .day-status { flex-shrink: 0; color: var(--muted); font-size: 0.9rem; }
@@ -193,9 +261,8 @@ a { color: var(--accent); font-weight: 700; }
 .mark-answered { color: var(--accent); background: var(--panel); }
 .mark-empty { color: var(--muted); border: 1px dashed var(--border); }
 
-/* Joined to the tab above it, or on a past day to the bar. */
+/* Joined to the tab above it. */
 .panel { padding: 0.75rem 1rem 0.5rem; border-radius: 0 1.2rem 1.2rem 1.2rem; background: var(--panel); }
-.past-bar + .panel { margin: 0 -1rem; border-radius: 0 0 1.2rem 1.2rem; }
 
 /* D63, D94: the place in the check-in, not how much is answered. The current
    section is bold, so it doesn't rely on colour. */
@@ -348,7 +415,7 @@ a { color: var(--accent); font-weight: 700; }
 
 .loading { margin-top: 2rem; color: var(--muted); }
 
-/* Setup screen */
+/* "Question file" */
 h3 { font-size: 1.1rem; margin: 1.5rem 0 0.25rem; }
 .wide { width: 100%; min-height: 3.25rem; font-weight: 600; margin-top: 0.5rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -357,7 +424,6 @@ h3 { font-size: 1.1rem; margin: 1.5rem 0 0.25rem; }
 .message-ok { background: var(--good); }
 .message-problem { border: 2px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-text); }
 .banner-link { color: var(--warn-text); font-weight: 700; min-height: 2.5rem; }
-.page-foot { text-align: center; margin-top: 1.5rem; }
 
 /* D42: shown in place of the check-in when the database isn't usable. */
 .status-screen { font-size: 1.1rem; }

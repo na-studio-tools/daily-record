@@ -14,7 +14,7 @@ import {
 import type { Watch } from '../storage/stuck.ts'
 import {
   BLEEDING_QUESTIONS, EARLIER_NOT_SAVED_NAME, NOT_SAVED, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, buildSteps, dayWording, doneScreen,
-  firstUnansweredKey, isAnswered, questionList, reminderPlace, sectionBars, showsPastDaysLink,
+  firstUnansweredKey, isAnswered, questionList, reminderPlace, sectionBars,
   showsSavesNote, stepTitle,
   type DayAnswers, type ReminderPlace, type Step,
 } from './flow.ts'
@@ -22,7 +22,7 @@ import { dayHeading, dayLabel } from './day.ts'
 import { loadDayAnswers } from './loadDay.ts'
 import { createOpenDay, type OpenDay } from './openDay.ts'
 import { dayStatus } from './pastDays.ts'
-import { BottomBar, DayTab, PastBar, QuestionSheet, SectionPanel } from './QuestionFrame.tsx'
+import { BottomBar, DayTab, QuestionSheet, SectionPanel } from './QuestionFrame.tsx'
 import { createSaveState, takeStored } from './saveState.ts'
 import { createRepeatTapRule, createTapGuard } from './tapGuard.ts'
 
@@ -37,10 +37,10 @@ interface Props {
   visit: unknown // a new value each time the person comes back to the app
   afterMidnightNote: string | null // shown under the first bleeding question before 03:00
   showList: boolean // the "All questions" list (D41)
-  onScreen: boolean // false while help or Setup covers the check-in
+  onScreen: boolean // false while help or another page covers the check-in
+  behindMenu: boolean // the menu is open over it (D189)
   onListClosed: () => void
   onShowList: () => void // a fully answered past day opens on its list (D96)
-  onBackToToday: () => void
   onPastDays: () => void
   // The backup reminder (R1). Shown only where reminderPlace says (D69, D106).
   backupReminder?: (place: ReminderPlace) => ComponentChildren
@@ -49,8 +49,8 @@ interface Props {
 }
 
 export function CheckIn({
-  db, questionnaire, scope, watch, onCannotRead, date, isPast, visit, afterMidnightNote, showList, onScreen,
-  onListClosed, onShowList, onBackToToday, onPastDays, backupReminder, updateMessage,
+  db, questionnaire, scope, watch, onCannotRead, date, isPast, visit, afterMidnightNote, showList, onScreen, behindMenu,
+  onListClosed, onShowList, onPastDays, backupReminder, updateMessage,
 }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
   const [currentKey, setCurrentKey] = useState<string>('')
@@ -93,7 +93,7 @@ export function CheckIn({
   }, [db, scope, date, questionnaire])
 
   // D52: answer buttons ignore taps for a moment after a screen opens:
-  // a new question, closing the list, coming back from help or Setup, or
+  // a new question, closing the list, coming back from help or another page, or
   // the first load. Also when the before-03:00 line comes or goes, or the tab
   // changes, because the answer buttons may move (D147, D187). Runs before the screen is drawn.
   const [guard] = useState(() => createTapGuard())
@@ -124,6 +124,18 @@ export function CheckIn({
     tell(EARLIER_NOT_SAVED_NAME)
   })
 
+  // Screen readers can't hear the page behind the menu, so what they should be
+  // told meanwhile, such as a failed save, is kept until the menu closes (D189).
+  const isBehindMenu = useRef(behindMenu)
+  isBehindMenu.current = behindMenu
+  const untold = useRef<string | null>(null)
+  useEffect(() => {
+    if (behindMenu || untold.current === null) return
+    const text = untold.current
+    untold.current = null
+    tell(text)
+  }, [behindMenu])
+
   // The button that opened the list is gone, so keyboards and screen readers
   // move to its heading, as on the help page (D95).
   const listHeading = useRef<HTMLHeadingElement>(null)
@@ -146,22 +158,15 @@ export function CheckIn({
   const place = reminderPlace(steps, currentKey, isPast)
   const reminder = place && backupReminder?.(place)
   const update = place && updateMessage?.(place)
-  const pastDaysLink = showsPastDaysLink(steps, currentKey, isPast) && (
-    <p class="past-days-link">
-      {/* On "Done" it can appear where Next was, so it uses the tap guard there (D187). */}
-      <button type="button" class="link-button" onClick={() => (step ? onPastDays() : guard.answer(onPastDays))}>
-        Past days
-      </button>
-    </p>
-  )
-  // D96: always in view on a past day, in place of the tab. "Back to today" uses
-  // the tap guard, so a double-tap that opens a screen can't leave the day (D103).
-  const pastBar = isPast && <PastBar day={dayHeading(date)} onBackToToday={() => guard.answer(onBackToToday)} />
-  const dayTop = pastBar || <DayTab label={label} day={dayHeading(date)} />
+  const dayTab = <DayTab label={isPast ? 'Past day' : label} day={dayHeading(date)} />
 
   // Told to screen readers once, and cleared soon after, so it isn't read again
   // next to the same words on screen. (On screen, NOT_SAVED is hidden from them.)
   function tell(text: string) {
+    if (isBehindMenu.current) {
+      untold.current = text
+      return
+    }
     setHeard(({ count }) => ({ text, count: count + 1 }))
     window.clearTimeout(timer.current)
     if (text !== '' && text !== NOT_SAVED) timer.current = window.setTimeout(() => tell(''), 2000)
@@ -260,18 +265,14 @@ export function CheckIn({
   // D65: the close button sits in a bar pinned to the top of the list, so it
   // never scrolls away. There is no button at the bottom.
   if (showList) {
-    const head = (
-      <div class="list-head">
-        <h2 ref={listHeading} tabIndex={-1}>{wording.listHeading}</h2>
-        <button type="button" class="close-button" aria-label="Close list" onClick={closeList}>
-          <span aria-hidden="true">×</span>
-        </button>
-      </div>
-    )
     return (
       <section class="screen">
-        {/* On a past day both bars are pinned as one block, so they can't overlap (D103). */}
-        {isPast ? <div class="pinned-bars">{pastBar}{head}</div> : head}
+        <div class="list-head">
+          <h2 ref={listHeading} tabIndex={-1}>{wording.listHeading}</h2>
+          <button type="button" class="close-button" aria-label="Close list" onClick={closeList}>
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
         <ol class="question-list">
           {questionList(steps, answers, wording).map((entry) => (
             <li key={entry.key}>
@@ -285,10 +286,6 @@ export function CheckIn({
             </li>
           ))}
         </ol>
-        {/* D104: guarded, because this list can open under a double-tap. */}
-        <p class="past-days-link">
-          <button type="button" class="link-button" onClick={() => guard.answer(onPastDays)}>Past days</button>
-        </p>
       </section>
     )
   }
@@ -314,7 +311,7 @@ export function CheckIn({
     return (
       <ReadAgain key={String(onScreen)} openDay={openDay} onRead={setAnswers} onShown={() => guard.screenOpened()}>
         <section class="screen">
-          {dayTop}
+          {dayTab}
           <div class="panel done-panel">
             <Greeting text={done.greeting} large={done.allDone}>{done.allDone && <Book />}</Greeting>
             {done.line && <p>{done.line}</p>}
@@ -333,7 +330,12 @@ export function CheckIn({
                 {questionButtons(done.empty)}
               </>
             )}
-            {pastDaysLink}
+            {/* D189: on a past day only. It can appear where Next was, so it uses the tap guard (D187). */}
+            {isPast && (
+              <p class="past-days-link">
+                <button type="button" class="link-button" onClick={() => guard.answer(onPastDays)}>Past days</button>
+              </p>
+            )}
             {update}
             {reminder}
           </div>
@@ -387,7 +389,7 @@ export function CheckIn({
 
   return (
     <section class="screen">
-      {dayTop}
+      {dayTab}
       <SectionPanel bars={sectionBars(questionnaire, currentKey) ?? []} />
       <QuestionSheet screenKey={currentKey} isShown={onScreen} answers={choices.length}>
         <div class="above-question">
@@ -427,7 +429,6 @@ export function CheckIn({
           <button type="button" class="bottom-middle" onClick={openList}>All questions</button>
           <button type="button" class="bottom-side main-button" onClick={next}>Next</button>
         </BottomBar>
-        {pastDaysLink}
         {update}
         {reminder}
       </QuestionSheet>

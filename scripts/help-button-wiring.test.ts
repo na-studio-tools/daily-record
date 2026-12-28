@@ -12,17 +12,17 @@ const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.m
 const app = read('../src/app.tsx')
 const help = read('../src/HelpPage.tsx')
 const css = read('../src/index.css')
-const header = app.slice(app.indexOf('<header class="top">'), app.indexOf('</header>'))
+const header = app.slice(app.indexOf('<header class="top"'), app.indexOf('</header>'))
 
 describe('"Get help now" in the header (D88)', () => {
   it('is hidden on the help page only, so it stays on every other screen', () => {
     expect(header).toMatch(/\{view !== 'help' && \(\s*<button type="button" class="top-button help-button" onClick=\{\(\) => setView\('help'\)\}>\s*Get help now\s*<\/button>\s*\)\}/)
-    expect(app.match(/help-button/g)).toHaveLength(1)
+    expect(app.match(/class="top-button help-button"/g)).toHaveLength(1)
   })
 
-  it('is the only button in the header, so nothing beside it can be tapped by mistake (D186)', () => {
-    expect(header.match(/<button/g)).toHaveLength(1)
-    expect(header).not.toMatch(/All questions|Check-in for/)
+  it('shares the header only with the menu, which is at the other end of the row (D189)', () => {
+    expect(header.match(/<(button|[A-Z]\w*)/g)).toEqual(['<MenuButton', '<button'])
+    expect(css).toMatch(/\.menu-button \{[^}]*margin: -0\.05rem auto -0\.05rem -0\.6111rem;/)
     expect(app).toContain("const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')")
   })
 
@@ -32,7 +32,7 @@ describe('"Get help now" in the header (D88)', () => {
     expect(css).toMatch(/\.top-button \{[^}]*min-height: 2\.6rem/)
   })
 
-  it('a double-tap cannot open Setup through the TEST banner', () => {
+  it('a double-tap cannot open "Question file" through the TEST banner', () => {
     expect(app).toMatch(/banner-link" onClick=\{\(\) => bannerGuard\.answer\(\(\) => setView\('setup'\)\)\}/)
     expect(app).toMatch(/bannerGuard\.screenOpened\(\)\s*\}, \[bannerGuard, view, pastDay\]\)/)
   })

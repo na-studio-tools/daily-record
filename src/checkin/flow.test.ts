@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import {
   buildSteps, dayWording, doneScreen, emptySteps, EMPTY_DAY, firstUnansweredKey, isAnswered, SAVES_NOTE, sectionBars, sectionOf,
-  questionList, RECALL_NOTE, reminderPlace, showsPastDaysLink, showsSavesNote, tapAnswer,
+  questionList, RECALL_NOTE, reminderPlace, showsSavesNote, tapAnswer,
   type DayAnswers,
 } from './flow.ts'
 
@@ -178,7 +178,7 @@ describe('progress: the three section bars (D63, D94, D186)', () => {
   })
 })
 
-describe('past days: wording and link (D96)', () => {
+describe('past days: wording (D96)', () => {
   const steps = buildSteps(q, day())
 
   it('today keeps its wording', () => {
@@ -203,11 +203,6 @@ describe('past days: wording and link (D96)', () => {
     expect(RECALL_NOTE).toBe("Only fill in what you remember. It's fine to leave this day empty.")
   })
 
-  it('the "Past days" link is on today\'s first screen and on both "Done" screens only', () => {
-    const shown = (past: boolean) => [...steps.map((s) => s.key), 'done'].filter((k) => showsPastDaysLink(steps, k, past))
-    expect(shown(false)).toEqual(['anyBleeding', 'done'])
-    expect(shown(true)).toEqual(['done'])
-  })
 })
 
 describe('the words on "Done" (D186, D187)', () => {

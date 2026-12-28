@@ -1,8 +1,8 @@
-// Setup: load or unload the real question file.
+// "Question file": load or unload the real question file.
 // The file is chosen from the device and read on the device only. It is
 // never uploaded anywhere.
 
-import { useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { readQuestionFile } from './questions/questionFile.ts'
 import type { Questionnaire } from './questions/types.ts'
 import { appWriteGate } from './storage/connection.ts'
@@ -22,6 +22,10 @@ export function SetupPage({ db, current, onChanged, onClose }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<Message>(null)
   const usingRealFile = current.mode === 'licensed'
+
+  // As on the help page (D95): what opened this page is gone.
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus({ preventScroll: true }), [])
 
   async function onFileChosen(event: Event) {
     const input = event.currentTarget as HTMLInputElement
@@ -68,7 +72,7 @@ export function SetupPage({ db, current, onChanged, onClose }: Props) {
 
   return (
     <section class="screen setup">
-      <h2>Setup</h2>
+      <h2 ref={heading} tabIndex={-1}>Question file</h2>
       <p>
         {usingRealFile
           ? 'Using the questionnaire file loaded on this device.'

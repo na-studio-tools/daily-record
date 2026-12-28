@@ -196,13 +196,6 @@ export function showsSavesNote(steps: Step[], currentKey: string): boolean {
 // D96: shown instead of that note when a past day with no record is opened.
 export const RECALL_NOTE = "Only fill in what you remember. It's fine to leave this day empty."
 
-// D96: the "Past days" link is on today's first screen, and on "Done for
-// today" and "Done for <date>".
-export function showsPastDaysLink(steps: Step[], currentKey: string, onPastDay: boolean): boolean {
-  const onDone = !steps.some((step) => step.key === currentKey)
-  return onDone || (!onPastDay && currentKey === steps[0]?.key)
-}
-
 // Every screen still empty, in order (for the list on "Done").
 export function emptySteps(steps: Step[], answers: DayAnswers): Step[] {
   return steps.filter((step) => !isAnswered(step, answers))

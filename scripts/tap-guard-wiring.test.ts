@@ -14,18 +14,15 @@ describe('navigation buttons are never blocked (D52)', () => {
   const checkIn = read('../src/checkin/CheckIn.tsx')
   const app = read('../src/app.tsx')
 
-  it('in the check-in, only the answers, "Back to today" (D103), and what can appear under the button just tapped use the guard (D104, D186, D187)', () => {
+  it('in the check-in, only the answers and what can appear under the button just tapped use the guard (D104, D186, D187)', () => {
     const clickLines = checkIn.split('\n').filter((line) => line.includes('onClick='))
     const guarded = clickLines.filter((line) => line.includes('guard'))
     expect(guarded.map((line) => line.match(/guard\.answer\((\(\) => \w+\([^)]*\)|[^)]*)\)/)?.[0])).toEqual([
-      'guard.answer(onPastDays)', // on "Done" only: on a question it goes straight through
       'guard.answer(() => goTo(entry.key))', // the questions in the list
-      'guard.answer(onPastDays)', // below them
       'guard.answer(() => goTo(s.key))', // the questions on "Done"
+      'guard.answer(onPastDays)', // on "Done" of a past day
       'guard.answer(c.onTap)',
     ])
-    expect(checkIn).toContain('onClick={() => (step ? onPastDays() : guard.answer(onPastDays))}')
-    expect(checkIn).toContain('onBackToToday={() => guard.answer(onBackToToday)}')
     // Back, Next, All questions and "Close list" (D65) are not guarded.
     expect(clickLines.length).toBeGreaterThan(guarded.length)
     const free = clickLines.filter((line) => /onClick=\{(back|next|openList|closeList|\(\) => goTo\(steps)/.test(line))
