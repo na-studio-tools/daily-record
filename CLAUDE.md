@@ -87,7 +87,9 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 - D52: for 400 ms after a check-in screen opens (a new question, closing the list, coming back from help or Setup, the first load), the answer buttons (Yes/No, Spotting/Bleeding, period start, 1–6) ignore taps, so a double-tap can't land on an answer. Next, Back, All questions and Get help now are never blocked. No message (`src/checkin/tapGuard.ts`).
 - D108 (published, version 7216bfea; phone check passed 28 Dec; retested on the public code, D150): a second tap on the answer just chosen does nothing if it comes less than 0.4 seconds after the tap that chose it. It saves nothing, adds no history and leaves the "Saved" message alone. Ignored taps don't restart the time. A fast tap on a different answer still changes it, and a later tap still clears it. If a save failed and the answer went back to empty, a fast tap still saves. Two quick taps on an answer chosen earlier clear it, then choose it again. It applies to every answer button, and later to the D64 tap bar. The D52 guard doesn't change (`createRepeatTapRule` in `src/checkin/tapGuard.ts`).
 - D42/D47: the app never hangs on "Loading…". An older open copy gives way to a newer version: no new saves, wait for saves in progress, close, reload. It says "Your answers are saved" only if every save in progress succeeded. Plain messages for blocked, can't open, newer version open and connection lost (`src/storage/connection.ts`).
-- D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`, `&pastdays`, and a pretend clock: `&clock=2200`, `&away=3`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
+- D147: an answer never just looks saved. If a save, or reading the day, hasn't finished after 5 seconds, or the day can't be read, no new saves start and the reload screen shows (`src/storage/stuck.ts`, `src/checkin/openDay.ts`). The 5 seconds count only on screen, and from zero again after leaving the app. A restore has no limit, and work that waits for one starts its 5 seconds when it ends. A page already leaving for another version is never interrupted. If the save finishes after all, the reload screen stays. A save that fails while the day can be read still says "Not saved. Please tap your answer again."
+  - "Done for today" and "Done for <date>" read the day again each time they appear, showing only "Loading…" meanwhile. Once a check-in has been replaced, its late results do nothing; only a save still in progress stays watched.
+- D48: dev-only hand-test switches (`?handtest`, `&newer`, `&stubborn`, `&pastdays`, a pretend clock: `&clock=2200`, `&away=3`, and saves in trouble: `&stuck`, `&failing`, `&broken`) in `src/devHandTest.ts`, only under `npm run dev`, always on separate made-up databases. Never in the build (checked by the built-app scan).
 
 ## Check-in changes (D63 and D88 built, D64 planned)
 - D63 (D87, option C, with the D94 corrections): built 23 Dec, laptop hand test and phone check passed. It replaces the "N of M" counter with section progress and a progress bar with no total count. Item wording and order don't change (D4, D40). No minimum number of questions per day.
@@ -274,7 +276,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 ## Planned, not built (D8, D106, D110, D111, Home build)
 - D106: "Done for today" shows the backup reminder from the third day after the last backup, counted by date, and only if real answers have been added or changed since. If there has never been a backup, it shows as it does now. The first check-in screen stays at 7 days. The wording doesn't change. If the update message is due too, only the reminder shows (D105 rule 6).
   - "Changed since" compares with the time the backup file was made, not the time Save was tapped. D152 (new "Why?" text and a change to D68 rule 7) is built with it; its wording comes then.
-- Home build (D128, D129, D160, D162, D178; replaces D109), its own session: cream background, lavender accent, two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "your record is looked after", never how a day felt. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
+- Home build (D128, D129, D160, D162, D178; replaces D109), its own session: cream background, lavender accent, two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "your record is looked after", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses.
 - D110: deleting all data comes after the Home build, in its own session.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
@@ -283,8 +285,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 Every session still starts with the sync check. Decisions to expect at the next sync check: D182 onwards. D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
 Build order (D89, D181; this order wins over any other in this file): D147, D148, D106, the Home build, the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D147 (D180): three data-safety fixes: the app remembers the check-in day, a past day left open, and answers that look saved but aren't.
-  - First and second fixes built 28 Dec; laptop hand test still to do.
-  - Third fix, not built: a save or a day read not finished after 5 seconds on screen, or a day that can't be read, shows the reload screen. No limit on a restore. "Done" reads the day again, showing only "Loading…" meanwhile, not its heading (D181).
+  - All three built 28 Dec; laptop hand test, push and phone check still to do.
 - D148: choosing Yes again on the same day brings back the follow-up answers.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
@@ -318,7 +319,7 @@ Build order (D89, D181; this order wins over any other in this file): D147, D148
 - Before any record passes a year: show the year in dates.
 - Parked: a very long list of past days if a phone's clock was once set years back.
 - D56: consider pushing with a fine-grained token limited to this repository instead of the browser sign-in. (Branch protection and two-factor sign-in moved to D60.)
-- D153: the future privacy page says a phone's own backup may include the answers, but we can't promise that it does or that they would come back.
+- D153: the future privacy page says a phone's own backup may include the answers and the question file, but we can't promise that it does or that they would come back.
 
 ## Still open (ask, don't decide)
 A rule for very short cycles (open research task 6).

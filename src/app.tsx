@@ -18,7 +18,7 @@ import { comeBack, type View } from './checkin/comingBack.ts'
 import { checkInDay, dayHeading } from './checkin/day.ts'
 import { PastDaysPage } from './checkin/PastDaysPage.tsx'
 import { createTapGuard } from './checkin/tapGuard.ts'
-import { addMadeUpPastDays, clockNote, readHandTestOptions, startPretendClock } from './devHandTest.ts'
+import { addMadeUpPastDays, clockNote, readHandTestOptions, startPretendClock, withTrouble } from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
 import { HelpPage } from './HelpPage.tsx'
@@ -35,6 +35,7 @@ import {
 import { DB_NAME, DB_VERSION, openTrackerDB, type TrackerDatabase } from './storage/db.ts'
 import { scopeFor, showsTestBanner } from './storage/scope.ts'
 import { getStoredQuestionnaire, requestPersistenceOnce } from './storage/settings.ts'
+import { createStuckWatch } from './storage/stuck.ts'
 
 type DbStatus =
   | { kind: 'opening' }
@@ -88,6 +89,16 @@ export function App() {
     })
   }
 
+  // D147: a save or a day's answers got stuck, or the day can't be read. No new
+  // saves, and the reload screen. Never in the way of a reload that has begun.
+  const cannotGoOn = () => {
+    if (leaving.current) return
+    void appWriteGate.close()
+    setStatus((s) => (s.kind === 'ready' ? { kind: 'lost' } : s))
+  }
+  // One watch for the whole app, so a save is still watched after its day closed.
+  const [watch] = useState(() => createStuckWatch(document, appWriteGate, cannotGoOn))
+
   useEffect(() => {
     let opened: TrackerDatabase | undefined
     // D118: is a new version already waiting? Asked while the database opens,
@@ -111,9 +122,10 @@ export function App() {
         setStatus({ kind: 'lost' })
       },
     }).then(
-      async (db) => {
-        opened = db
-        if (import.meta.env.DEV && HAND_TEST?.pastDays) await addMadeUpPastDays(db, new Date())
+      async (openedDb) => {
+        opened = openedDb
+        if (import.meta.env.DEV && HAND_TEST?.pastDays) await addMadeUpPastDays(openedDb, new Date())
+        const db = import.meta.env.DEV && HAND_TEST ? withTrouble(openedDb, HAND_TEST) : openedDb
         const stored = await getStoredQuestionnaire(db).catch(() => null)
         const questionnaire = stored ? stored.questionnaire : placeholderQuestionnaire
         await lookedEarly
@@ -323,6 +335,8 @@ export function App() {
             db={ready.db}
             questionnaire={ready.questionnaire}
             scope={scope}
+            watch={watch}
+            onCannotRead={cannotGoOn}
             date={date}
             isPast={pastDay !== null}
             afterMidnightNote={pastDay === null ? today.afterMidnightNote : null}

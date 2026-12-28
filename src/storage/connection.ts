@@ -14,7 +14,10 @@ import type { TrackerDatabase } from './db.ts'
 // no new save starts.
 export interface WriteGate {
   // Runs one save. Refused (rejected, without running) once the gate is closed.
-  run<T>(write: () => Promise<T>): Promise<T>
+  // 'long': a restore, which may take longer than the 5 second limit (D147).
+  run<T>(write: () => Promise<T>, kind?: 'long'): Promise<T>
+  // Resolves once the long jobs in progress now have ended. null = there are none.
+  longJobs(): Promise<unknown> | null
   // Closes the gate and waits for the saves already in progress.
   // Resolves true if every one of them succeeded.
   close(): Promise<boolean>
@@ -23,18 +26,24 @@ export interface WriteGate {
 export function createWriteGate(): WriteGate {
   let isOpen = true
   const inProgress = new Set<Promise<unknown>>()
+  const long = new Set<Promise<unknown>>()
 
   return {
-    run<T>(write: () => Promise<T>): Promise<T> {
+    run<T>(write: () => Promise<T>, kind?: 'long'): Promise<T> {
       if (!isOpen) {
         return Promise.reject(new Error('The app is closing its database, so this was not saved.'))
       }
       const saving = (async () => write())()
       inProgress.add(saving)
-      const done = () => inProgress.delete(saving)
+      if (kind === 'long') long.add(saving)
+      const done = () => {
+        inProgress.delete(saving)
+        long.delete(saving)
+      }
       saving.then(done, done)
       return saving
     },
+    longJobs: () => (long.size === 0 ? null : Promise.allSettled([...long])),
     async close(): Promise<boolean> {
       isOpen = false
       const results = await Promise.allSettled([...inProgress])
@@ -70,10 +79,12 @@ export function openProblem(error: unknown): OpenProblem {
 
 // The screens shown instead of the check-in while the database isn't usable.
 // 'updating': a newer version has opened, and this copy gives way to it (D42).
+// 'lost': the browser closed the database, or a save or a day's answers got
+// stuck or couldn't be read (D147).
 // 'update-now': someone tapped "Update now", or Reload on 'newer-version' (D118).
 export type StatusKind = 'blocked' | 'updating' | 'update-now' | 'newer-version' | 'cannot-open' | 'lost'
 
-// Wording approved in D42/D47 and D118. Plain words, no technical terms.
+// Wording approved in D42/D47, D118 and D147 ('lost'). Plain words, no technical terms.
 export function statusMessage(kind: StatusKind, outcome: GiveWayOutcome | null = null): string {
   switch (kind) {
     case 'blocked':
@@ -93,7 +104,7 @@ export function statusMessage(kind: StatusKind, outcome: GiveWayOutcome | null =
     case 'cannot-open':
       return "This app can't open its saved answers on this device, so nothing can be saved right now. Try closing the app and opening it again."
     case 'lost':
-      return 'The app needs to reload before it can save again. Answers you saved before this are not affected.'
+      return 'The app needs to reload before it can save again. Answers you saved earlier are not affected. After it opens, please check your last answers.'
   }
 }
 

@@ -13,6 +13,10 @@
 //   &clock=2200    a pretend clock that starts at 22:00 today, on each load.
 //   &away=3        each time you come back to this tab, the pretend clock has
 //                  moved on 3 hours (1 to 99).
+// The next three work normally for two saves after each load, then:
+//   &stuck         no save or read ever finishes.
+//   &failing       every save fails, but the day can still be read.
+//   &broken        every save and every read fails.
 
 import { EXPECTED_ITEMS } from './questions/loadQuestions.ts'
 import { DB_NAME, TEST_SCOPE, type RatingValue, type TrackerDatabase } from './storage/db.ts'
@@ -25,6 +29,7 @@ export interface HandTestOptions {
   pastDays: boolean
   clock: string | null // "2200", or null for the real time
   awayHours: number // 0 = the clock doesn't jump
+  trouble: 'stuck' | 'failing' | 'broken' | null
 }
 
 export function readHandTestOptions(search: string): HandTestOptions | null {
@@ -41,6 +46,7 @@ export function readHandTestOptions(search: string): HandTestOptions | null {
     pastDays: params.has('pastdays'),
     clock: /^([01]\d|2[0-3])[0-5]\d$/.test(clock) ? clock : null,
     awayHours: /^[1-9]\d?$/.test(away) ? Number(away) : 0,
+    trouble: (['stuck', 'failing', 'broken'] as const).find((name) => params.has(name)) ?? null,
   }
 }
 
@@ -114,4 +120,40 @@ export async function addMadeUpPastDays(db: TrackerDatabase, now: Date): Promise
       await saveRating(db, TEST_SCOPE, date, item.id, 2 as RatingValue, at)
     }
   }
+}
+
+const GOOD_SAVES = 2
+
+// The database as the app sees it, with the trouble asked for (D147).
+export function withTrouble(db: TrackerDatabase, { dbName, trouble }: HandTestOptions): TrackerDatabase {
+  if (!dbName.startsWith(`${DB_NAME}-handtest-`)) throw new Error('Only for a hand test database.')
+  if (trouble === null) return db
+
+  let saves = 0
+  const refuse = () => { throw new Error('Hand test: a made-up failure.') }
+  // A step on every store that never ends, so everything after it has to wait,
+  // as it would behind a save that is really stuck.
+  const holdForEver = () => {
+    const settings = db.transaction(['ratings', 'bleeding', 'cycleStarts', 'history', 'settings'], 'readwrite').objectStore('settings')
+    const again = (): Promise<void> => settings.get('none').then(again, () => {})
+    void again()
+  }
+  return new Proxy(db, {
+    get(target, name) {
+      const value = Reflect.get(target, name, target)
+      if (typeof value !== 'function') return value
+      if (name === 'transaction') {
+        return (stores: 'ratings', mode?: 'readwrite') => {
+          if (mode === 'readwrite') saves++
+          if (saves > GOOD_SAVES && (trouble === 'broken' || (trouble === 'failing' && mode === 'readwrite'))) refuse()
+          if (saves === GOOD_SAVES + 1 && trouble === 'stuck' && mode === 'readwrite') holdForEver()
+          return target.transaction(stores, mode)
+        }
+      }
+      if (trouble === 'broken' && typeof name === 'string' && name.startsWith('get')) {
+        return async (...given: unknown[]) => (saves > GOOD_SAVES ? refuse() : value.apply(target, given))
+      }
+      return value.bind(target)
+    },
+  })
 }

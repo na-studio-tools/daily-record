@@ -155,7 +155,7 @@ describe('status wording (D42/D47)', () => {
       "This app can't open its saved answers on this device, so nothing can be saved right now. Try closing the app and opening it again.",
     )
     expect(statusMessage('lost')).toBe(
-      'The app needs to reload before it can save again. Answers you saved before this are not affected.',
+      'The app needs to reload before it can save again. Answers you saved earlier are not affected. After it opens, please check your last answers.',
     )
   })
 
@@ -197,8 +197,8 @@ describe('dev-only hand-test switches', () => {
 
   it('always use a separate made-up database, never the normal one', () => {
     const plain = readHandTestOptions('?handtest')
-    expect(plain).toEqual({ dbName: `${DB_NAME}-handtest-1`, newer: false, stubborn: false, pastDays: false, clock: null, awayHours: 0 })
-    expect(readHandTestOptions('?handtest=2&newer')).toEqual({ dbName: `${DB_NAME}-handtest-2`, newer: true, stubborn: false, pastDays: false, clock: null, awayHours: 0 })
+    expect(plain).toEqual({ dbName: `${DB_NAME}-handtest-1`, newer: false, stubborn: false, pastDays: false, clock: null, awayHours: 0, trouble: null })
+    expect(readHandTestOptions('?handtest=2&newer')).toEqual({ dbName: `${DB_NAME}-handtest-2`, newer: true, stubborn: false, pastDays: false, clock: null, awayHours: 0, trouble: null })
     expect(readHandTestOptions('?handtest=1&stubborn')?.stubborn).toBe(true)
     expect(readHandTestOptions('?handtest=../x')).toBeNull()
   })

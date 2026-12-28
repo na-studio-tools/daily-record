@@ -272,6 +272,27 @@ describe('with the clock under control', () => {
   })
 })
 
+describe('leaving for another version with a stuck save (D147)', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('still ends in one reload when the reload screen was already showing', async () => {
+    const gate = createWriteGate()
+    void gate.run(() => new Promise(() => {}))
+    void gate.close() // what the reload screen does first
+    const steps: string[] = []
+    void moveToNewVersion({
+      db: { close: () => {} } as TrackerDatabase,
+      gate,
+      show: (outcome) => steps.push(`show ${outcome}`),
+      takeOver: async () => {},
+      reload: () => steps.push('reload'),
+    })
+    await vi.advanceTimersByTimeAsync(SAVES_MS + 5000)
+    expect(steps).toEqual(['show null', 'show check', 'reload'])
+  })
+})
+
 describe('an address ending in ?direct (D119)', () => {
   afterEach(() => { vi.unstubAllGlobals() })
 

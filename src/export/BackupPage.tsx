@@ -160,7 +160,7 @@ export function BackupPage({ db, current, onRestored, onClose, thisApp }: Props)
 
   async function doRestore(backup: Backup, summary: BackupSummary, replace: boolean) {
     try {
-      const result = await appWriteGate.run(() => restoreBackup(db, backup, { replace }))
+      const result = await appWriteGate.run(() => restoreBackup(db, backup, { replace }), 'long')
       if (result === 'blocked') {
         setRestore({ step: 'checked', backup, summary, phoneHasRecords: true })
         setRestoreMessage({ kind: 'problem', lines: ['This phone now has answers, so nothing was restored.'] })

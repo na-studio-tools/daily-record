@@ -3,13 +3,14 @@
 // are ever loaded (D6, D16). The day is today or an open past day (D96).
 
 import type { ComponentChildren } from 'preact'
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Questionnaire } from '../questions/types.ts'
 import { appWriteGate } from '../storage/connection.ts'
 import type { RatingValue, Scope, TrackerDatabase } from '../storage/db.ts'
 import {
   applyBleedingChange, answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating,
 } from '../storage/records.ts'
+import type { Watch } from '../storage/stuck.ts'
 import {
   BLEEDING_QUESTIONS, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, barFill, buildSteps, dayWording, emptySteps,
   firstUnansweredKey, isAnswered, questionList, sectionNames, sectionOf, showsBackupReminder, showsPastDaysLink,
@@ -18,6 +19,7 @@ import {
 } from './flow.ts'
 import { dayHeading } from './day.ts'
 import { loadDayAnswers } from './loadDay.ts'
+import { createOpenDay, type OpenDay } from './openDay.ts'
 import { dayStatus } from './pastDays.ts'
 import { createRepeatTapRule, createTapGuard } from './tapGuard.ts'
 
@@ -25,6 +27,8 @@ interface Props {
   db: TrackerDatabase
   questionnaire: Questionnaire
   scope: Scope
+  watch: Watch // notices a save or a read that never finishes (D147)
+  onCannotRead: () => void // this day's answers can't be read
   date: string // fixed while this check-in is open: every save goes to this day
   isPast: boolean // a past day is open, not today (D96)
   afterMidnightNote: string | null // shown under the first bleeding question before 03:00
@@ -43,7 +47,7 @@ interface Props {
 type SaveStatus = 'idle' | 'saved' | 'failed'
 
 export function CheckIn({
-  db, questionnaire, scope, date, isPast, afterMidnightNote, showList, onScreen,
+  db, questionnaire, scope, watch, onCannotRead, date, isPast, afterMidnightNote, showList, onScreen,
   onListClosed, onShowList, onBackToToday, onPastDays, backupReminder, updateMessage,
 }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
@@ -55,9 +59,16 @@ export function CheckIn({
   const [openingNote, setOpeningNote] = useState(SAVES_NOTE)
   const timer = useRef<number | undefined>(undefined)
 
+  // This day's reads and saves. Closed when this check-in is replaced, so a
+  // late result can't touch the next one (D147).
+  const openDay = useMemo(
+    () => createOpenDay({ read: () => loadDayAnswers(db, scope, date), gate: appWriteGate, watch, cannotRead: onCannotRead }),
+    [db, scope, date, questionnaire],
+  )
+
   // On opening (and after a reload): load this day, go to the first gap.
   useEffect(() => {
-    loadDayAnswers(db, scope, date).then((loaded) => {
+    openDay.load((loaded) => {
       setAnswers(loaded)
       setCurrentKey(firstUnansweredKey(buildSteps(questionnaire, loaded), loaded))
       if (isPast) {
@@ -66,6 +77,7 @@ export function CheckIn({
         if (status === 'All answered') onShowList()
       }
     })
+    return () => openDay.close()
   }, [db, scope, date, questionnaire])
 
   // D52: answer buttons ignore taps for a moment after a screen opens:
@@ -114,20 +126,14 @@ export function CheckIn({
   }
 
   // Show the new answer straight away, then save it. If saving fails,
-  // say so and reload what is really saved.
-  // Every save goes through the app's write gate, so that if a newer version
-  // of the app takes over, this copy waits for the save to finish (D42).
-  async function save(update: DayAnswers, write: () => Promise<unknown>) {
+  // say so and show what is really saved.
+  function save(update: DayAnswers, write: () => Promise<unknown>) {
     setAnswers(update)
-    try {
-      await appWriteGate.run(write)
-      showStatus('saved')
-    } catch {
-      showStatus('failed')
-      // The database may already be closed (D42); then the message stays as is.
-      const saved = await loadDayAnswers(db, scope, date).catch(() => null)
-      if (saved) setAnswers(saved)
-    }
+    openDay.saveAnswer(write, {
+      saved: () => showStatus('saved'),
+      failed: () => showStatus('failed'),
+      stored: setAnswers,
+    })
   }
 
   function tapRating(itemId: string, value: RatingValue) {
@@ -222,41 +228,45 @@ export function CheckIn({
   )
 
   // ----- "Done for today" -----
+  // D147: it reads the day again each time it appears, so it only ever says
+  // what is really saved.
   if (!step) {
     const empty = emptySteps(steps, answers)
     return (
-      <section class="screen">
-        {pastBar}
-        <h2>{wording.doneHeading}</h2>
-        {empty.length === 0 ? (
-          <p>{wording.allAnswered}</p>
-        ) : (
-          <>
-            <p>
-              {empty.length === 1 ? 'One question is' : `${empty.length} questions are`} still empty.
-              Tap one to go back to it, or leave it empty.
-            </p>
-            <ul class="empty-list">
-              {empty.map((s) => (
-                <li key={s.key}>
-                  <button type="button" class="link-button" onClick={() => goTo(s.key)}>
-                    {stepTitle(s, wording)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p>
-              Partial days still count. A day with empty answers is kept, and will show as partial.
-            </p>
-          </>
-        )}
-        <nav class="nav">
-          <button type="button" onClick={() => goTo(steps[steps.length - 1].key)}>Back</button>
-        </nav>
-        {pastDaysLink}
-        {update}
-        {reminder}
-      </section>
+      <ReadAgain key={String(onScreen)} openDay={openDay} onRead={setAnswers}>
+        <section class="screen">
+          {pastBar}
+          <h2>{wording.doneHeading}</h2>
+          {empty.length === 0 ? (
+            <p>{wording.allAnswered}</p>
+          ) : (
+            <>
+              <p>
+                {empty.length === 1 ? 'One question is' : `${empty.length} questions are`} still empty.
+                Tap one to go back to it, or leave it empty.
+              </p>
+              <ul class="empty-list">
+                {empty.map((s) => (
+                  <li key={s.key}>
+                    <button type="button" class="link-button" onClick={() => goTo(s.key)}>
+                      {stepTitle(s, wording)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Partial days still count. A day with empty answers is kept, and will show as partial.
+              </p>
+            </>
+          )}
+          <nav class="nav">
+            <button type="button" onClick={() => goTo(steps[steps.length - 1].key)}>Back</button>
+          </nav>
+          {pastDaysLink}
+          {update}
+          {reminder}
+        </section>
+      </ReadAgain>
     )
   }
 
@@ -353,4 +363,23 @@ export function CheckIn({
       {reminder}
     </section>
   )
+}
+
+// Shows only "Loading…" until the day has been read from storage again, then
+// everything at once, so nothing moves under a finger (D147, D181).
+function ReadAgain({ openDay, onRead, children }: {
+  openDay: OpenDay
+  onRead: (stored: DayAnswers) => void
+  children: ComponentChildren
+}) {
+  const [isRead, setIsRead] = useState(false)
+  // A layout effect: the read starts at once, without waiting for the screen.
+  useLayoutEffect(
+    () => openDay.load((stored) => {
+      onRead(stored)
+      setIsRead(true)
+    }),
+    [openDay],
+  )
+  return isRead ? <>{children}</> : <p class="loading">Loading…</p>
 }
