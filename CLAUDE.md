@@ -131,8 +131,8 @@ Published 28 Dec (version 11d0ca88), laptop hand test and phone check passed, in
 - "Done" (words: D190, see "Home"): it never says answers are saved when nothing is answered. D187: if a save failed, an amber box takes the place of the handwritten line and the small line: "An answer wasn't saved. Tap the question to check it." (or "2 answers weren't saved. Tap each question to check it."), with those questions below it and not again under "still empty". Never "All done" then. A question leaves the box once it has been opened again, or a newer save for it has worked. D190: no "Back" or "All questions" here, only "Back to Home", which has the 0.4 second guard, because a long box can put it where Next was.
 - D186, D187, named exceptions to D52: the questions in the "All questions" list and, on "Done", the listed questions, "Past days" (a past day only, D189) and "Back up now" ignore taps for 0.4 seconds after they appear. "Get help now", Back, Next and "All questions" are never blocked, except just after the menu closes (D189) or another screen opens (D194).
 
-## The menu (D160, D189): Home build, part 2, step 1. Built 28 Dec, not published
-It goes online together with Home. Laptop hand test passed 28 Dec; phone check still to do.
+## The menu (D160, D189): Home build, part 2, step 1
+Published 28 Dec together with Home (version e851f7b2). Laptop hand test and phone check passed, airplane mode included.
 - Three lines (screen readers: "Menu") at the left of the top row, on every screen except "Get help now" (D88), and never while the database can't be used. The row keeps its height.
 - The menu (`src/Menu.tsx`) is the browser's own modal dialog, named "Menu". It slides in from the left in 0.22 seconds, or appears at once if the phone asks for less motion. 326px wide, always leaving at least 44px of the page, which is dimmed. × is exactly where the three lines were; "Get help now" is on the right. The coloured tabs at its edge are decoration only.
 - It closes with ×, a tap beside it, or Escape, and leads back to the same question, day and scroll position. While it is open, the page behind can't be scrolled, tapped or reached by keyboard or screen reader. Closing it moves the focus back to the three lines; a page opened from it moves the focus to its heading.
@@ -150,8 +150,8 @@ It goes online together with Home. Laptop hand test passed 28 Dec; phone check s
 - Removed, because the menu has them: "Setup · Back up" at the bottom of the page; the "Past days" links on the first question, in "All questions" and on "Done" for today; the pinned past-day bar and "Back to today".
 - After a restore without the question file, the message says: "To see these answers in the check-in, open the menu, choose "Question file" and load your file."
 
-## Home (D190, D193, D194): Home build, part 2, step 2. Built 28 Dec, not published
-Goes online together with the menu. Laptop hand test passed 28 Dec; phone check still to do. Three separate pieces, so a designer can change one alone: the greeting (`src/Greeting.tsx`, its words in `src/home/greeting.ts`), the list of blocks (`src/home/HomePage.tsx`) and the calendar (`src/home/Calendar.tsx`, its rules in `src/home/calendar.ts`).
+## Home (D190, D193, D194): Home build, part 2, step 2
+Published 28 Dec together with the menu (version e851f7b2). Laptop hand test and phone check passed, airplane mode included. Three separate pieces, so a designer can change one alone: the greeting (`src/Greeting.tsx`, its words in `src/home/greeting.ts`), the list of blocks (`src/home/HomePage.tsx`) and the calendar (`src/home/Calendar.tsx`, its rules in `src/home/calendar.ts`).
 - The app opens on Home. It shows only how much was answered, never a rating (hard rule 4), from the set in use, test or real (D6). "Last backup" and the reminder are about real answers only.
 - Drawn once, when everything has been read, after any save in progress; until then "Loading…". The 5 second rule applies (D147). On coming back on the same day it stays as it is while it reads again, ignoring taps, and changes once if needed.
 - Where each way back leads is worked out in `src/checkin/comingBack.ts`. Help goes back to exactly where it was opened; the menu's pages go back to Home, the question, the list or the past day underneath.
@@ -172,7 +172,7 @@ Goes online together with the menu. Laptop hand test passed 28 Dec; phone check 
 - "Last backup": hidden without real answers, or when the reminder is due.
 
 ## Editing past days (D96, D103, D104), built 23 Dec, laptop hand tests and phone check passed
-D189 replaced the pinned past-day bar, "Back to today" and most "Past days" links (28 Dec, not published).
+D189 replaced the pinned past-day bar, "Back to today" and most "Past days" links (published 28 Dec).
 - Hard rule 4 applies. A past day shows only its own saved answers.
 - Days run from the first recorded day up to yesterday (D28 days). Missed days in that range can be filled in, with no time limit. No earlier days, no future dates. A day whose answers were all cleared still counts when finding the first recorded day.
 - Existing save times are kept, and history keeps the old value. No database change.
@@ -340,15 +340,15 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Planned, not built (D8, D110, D111, Home build)
-- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are built, see above. Not built: notes, feedback, customise, dark mode. The look: cream background, lavender accent, two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "your record is looked after", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
+- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. Not built: notes, feedback, "What's on Home" (next, D196), and "Look and feel" (colours, dark mode), which waits for the designer (D196). The look: cream background, lavender accent, two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "your record is looked after", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
   - The design is final (D182): "Welcome back. Start with today." after 3 or more missed days; "✓ Saved" above the question; no cycle day or band before the first period start; "5 of 7 days recorded" hidden while that welcome shows; the week starts on Monday.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses.
 - D110: deleting all data comes after the Home build, in its own session.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D196 onwards (D183 is covered; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
-Build order (D89, D181; this order wins over any other in this file): the Home build (part 1 published: D186 to D188; part 2 is the menu, Home and the calendar, built, laptop hand test passed, not published: D189, D190, D193, D194), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D198 onwards (D183 is covered; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Build order (D89, D181; this order wins over any other in this file): the Home build (published: D186 to D190, D193, D194), "What's on Home" (D196, D197), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
