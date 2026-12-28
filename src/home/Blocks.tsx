@@ -1,7 +1,7 @@
-// The two small green blocks on Home (D190): "Last 7 days" and "Last backup". Side by
+// The two small boxes on Home (D190): "Last 7 days" and "Last backup". Side by
 // side when they are next to each other; alone, each takes the full width (see
-// homeRows in homeBlocks.ts). Green means the record is looked after, never how a
-// day felt.
+// homeRows in homeBlocks.ts). Their colour is the theme's second one (D205): it never says
+// how a day felt.
 
 import { dayHeading } from '../checkin/day.ts'
 

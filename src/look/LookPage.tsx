@@ -10,7 +10,7 @@ import { appWriteGate } from '../storage/connection.ts'
 import type { TrackerDatabase } from '../storage/db.ts'
 import { getTheme, saveTheme } from '../storage/settings.ts'
 import type { Watch } from '../storage/stuck.ts'
-import { markOf, showTheme, THEME_NAMES, THEMES, type Theme } from './themes.ts'
+import { markOf, showTheme, THEME_COLOURS, THEME_NAMES, THEMES, type Theme } from './themes.ts'
 
 const NOT_SAVED = 'Not saved. Try again.'
 
@@ -87,8 +87,8 @@ export function LookPage({ db, watch, onCannotRead, onClose }: {
           <div class="colours">
             {THEMES.map((name) => (
               <button type="button" key={name} class={`colour ${markOf(name)}`} aria-pressed={name === theme} onClick={() => choose(name)}>
-                <span class="colour-discs" aria-hidden="true"><i /><i /></span>
-                <span class="colour-name">{THEME_NAMES[name]}</span>
+                <span class="colour-discs" aria-hidden="true"><i class="disc-strong" /><i class="disc-soft" /><i class="disc-second" /></span>
+                <span class="colour-name">{THEME_NAMES[name]}<span class="visually-hidden">, {THEME_COLOURS[name]}</span></span>
                 <span class="colour-tick" aria-hidden="true">✓</span>
               </button>
             ))}
@@ -119,6 +119,7 @@ function Preview() {
           <p class="preview-bar">Start today's check-in</p>
         </div>
         <p class="preview-days">{PREVIEW_DAYS.map((look, i) => <i key={i} class={`disc ${look}`} />)}</p>
+        <p class="preview-box">Last 7 days</p>
       </div>
     </div>
   )

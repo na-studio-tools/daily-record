@@ -97,16 +97,16 @@ describe('the colour (D199)', () => {
 
   it('is one entry, still there after opening again, and leaves "What\'s on Home" alone', async () => {
     await changeHomeLayout(db, { block: 'calendar', shown: false })
-    await Promise.all([saveTheme(db, 'rose'), saveTheme(db, 'stone')]) // the last one wins
+    await Promise.all([saveTheme(db, 'cocoa'), saveTheme(db, 'blueberry')]) // the last one wins
     db.close()
     db = await openTrackerDB()
-    expect(await getTheme(db)).toBe('stone')
+    expect(await getTheme(db)).toBe('blueberry')
     expect(await said()).toBe('(calendar) lastSevenDays lastBackup')
     expect([await db.count('settings'), db.version]).toEqual([2, DB_VERSION])
   })
 
   it('damaged: Lavender', async () => {
-    await db.put('settings', { key: 'colour', value: { name: 'rose' } })
+    await db.put('settings', { key: 'colour', value: { name: 'cocoa' } })
     expect(await getTheme(db)).toBe('lavender')
   })
 })
@@ -123,7 +123,7 @@ describe('the backup, the spreadsheet and a restore', () => {
     const before = await files()
     await changeHomeLayout(db, { block: 'calendar', shown: false })
     await changeHomeLayout(db, { block: 'lastBackup', move: 'up' })
-    await saveTheme(db, 'rose')
+    await saveTheme(db, 'cocoa')
     expect(await db.count('settings')).toBe(2)
     expect(await files()).toEqual(before)
     expect(before.backup).toContain('item01')
@@ -137,12 +137,12 @@ describe('the backup, the spreadsheet and a restore', () => {
     const parsed = parseBackup(OLD_FILE)
     if (!parsed.ok) throw new Error(parsed.errors.join(' '))
     await changeHomeLayout(db, { block: 'calendar', shown: false })
-    await saveTheme(db, 'rose')
+    await saveTheme(db, 'cocoa')
     await saveRating(db, REAL, '2026-12-01', 'item02', 6, AT)
 
     expect(await restoreBackup(db, parsed.backup, { replace: true })).toBe('restored')
     expect((await db.getAll('ratings')).map((r) => [r.date, r.itemId, r.value])).toEqual([['2026-12-18', 'item01', 4]])
-    expect(await getTheme(db)).toBe('rose')
+    expect(await getTheme(db)).toBe('cocoa')
     expect(await said()).toBe('(calendar) lastSevenDays lastBackup')
   })
 })

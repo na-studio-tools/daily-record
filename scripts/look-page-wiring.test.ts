@@ -46,11 +46,30 @@ describe('choosing a colour', () => {
     expect(page.match(/role="status"/g)).toHaveLength(1)
     expect(css).toContain('.colour-tick { visibility: hidden;')
     // Only colours change, so nothing can move.
-    expect(css).toContain(".colour[aria-pressed='true'] { border-color: var(--text); background: var(--theme-panel); }")
+    expect(css).toContain(".colour[aria-pressed='true'] { border-color: var(--text); background: var(--theme-soft); }")
+  })
+})
+
+describe('the colour buttons', () => {
+  it('show the theme\'s three colours, the strong one in front', () => {
+    expect(page).toContain('<span class="colour-discs" aria-hidden="true"><i class="disc-strong" /><i class="disc-soft" /><i class="disc-second" /></span>')
+    expect(css).toMatch(/\.disc-strong\.disc-strong \{ z-index: 2; width: 1\.2222rem; height: 1\.2222rem; margin-left: 0; border: none;/)
+    expect(css).toMatch(/\.colour-discs i \{[^}]*width: 0\.7778rem; height: 0\.7778rem; margin-left: -0\.3889rem; border: 0\.0556rem solid var\(--border\)/)
+  })
+
+  it('say the colours in words to screen readers; the message after choosing says only the name (D206)', () => {
+    expect(page).toContain('{THEME_NAMES[name]}<span class="visually-hidden">, {THEME_COLOURS[name]}</span></span>')
+    expect(page).toContain('tell(`${THEME_NAMES[next]} chosen`)')
+    expect(page.match(/THEME_COLOURS\[/g)).toHaveLength(1)
   })
 })
 
 describe('the picture', () => {
+  it('shows a day row, and a box in the second colour below it; a double click can\'t mark its words', () => {
+    expect(preview).toMatch(/preview-panel[\s\S]*preview-days[\s\S]*<p class="preview-box">Last 7 days<\/p>/)
+    expect(css).toMatch(/\.preview \{[^}]*user-select: none;/)
+  })
+
   it('can\'t be tapped, reached by keyboard or heard, and says it is a preview (D201)', () => {
     expect(preview).toContain('<div class="preview" aria-hidden="true">')
     expect(preview).not.toMatch(/<button|<a |<h\d|tabIndex|onClick/)

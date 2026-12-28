@@ -50,10 +50,10 @@ function Picture({ of }: { of: Drawing }) {
 const DRAWINGS: Record<Drawing, ComponentChildren> = {
   plant: (
     <>
-      <path class="fill-white" d="M29 48C29 58 30 66 32 73C39 75 48 75 55 72C57 65 58 56 57 47C48 50 37 50 29 48Z" />
-      <path class="fill-green" d="M41 33C33 33 27 28 26 20C35 20 41 25 41 33Z" />
-      <path class="fill-green" d="M43 41C52 41 58 35 59 27C50 27 44 33 43 41Z" />
-      <path class="fill-lavender" d="M41 4C46 4 47 9 45 11C50 10 52 15 49 18C46 20 43 18 42 17C42 21 38 23 35 21C32 18 34 14 37 14C33 13 32 8 36 6C38 5 40 6 41 8Z" />
+      <path class="fill-pot" d="M29 48C29 58 30 66 32 73C39 75 48 75 55 72C57 65 58 56 57 47C48 50 37 50 29 48Z" />
+      <path class="fill-leaf" d="M41 33C33 33 27 28 26 20C35 20 41 25 41 33Z" />
+      <path class="fill-leaf" d="M43 41C52 41 58 35 59 27C50 27 44 33 43 41Z" />
+      <path class="fill-flower" d="M41 4C46 4 47 9 45 11C50 10 52 15 49 18C46 20 43 18 42 17C42 21 38 23 35 21C32 18 34 14 37 14C33 13 32 8 36 6C38 5 40 6 41 8Z" />
       <path class="line" d="M27 46C26 56 27 65 29 71C36 74 46 74 53 71C55 64 56 55 55 45" />
       <path class="line" d="M25 46C34 43 48 42 57 45C48 49 34 49 25 46Z" />
       <path class="line" d="M40 45C39 37 41 29 40 20" />
@@ -65,7 +65,7 @@ const DRAWINGS: Record<Drawing, ComponentChildren> = {
   ),
   mug: (
     <>
-      <path class="fill-lavender" d="M19 38C19 53 21 65 27 73C35 75 45 75 52 72C58 65 60 53 59 38C46 42 32 42 19 38Z" />
+      <path class="fill-mug" d="M19 38C19 53 21 65 27 73C35 75 45 75 52 72C58 65 60 53 59 38C46 42 32 42 19 38Z" />
       <path class="line" d="M16 35C16 50 18 62 24 70C32 72 43 72 50 70C56 62 58 50 57 35" />
       <path class="line fill-card" d="M16 35C27 31 46 31 57 35C46 39 27 39 16 35Z" />
       <path class="line" d="M57 42C68 39 71 56 54 59" />
@@ -75,9 +75,9 @@ const DRAWINGS: Record<Drawing, ComponentChildren> = {
   ),
   book: (
     <>
-      <path class="fill-lavender" d="M17 17C29 15 42 14 53 15C55 31 55 49 54 65C42 67 29 68 18 67C16 51 16 33 17 17Z" />
-      <path class="fill-white" d="M32 28L47 27L47 38L32 39Z" />
-      <path class="fill-green" d="M40 66L40 77L44 73L48 77L48 65Z" />
+      <path class="fill-cover" d="M17 17C29 15 42 14 53 15C55 31 55 49 54 65C42 67 29 68 18 67C16 51 16 33 17 17Z" />
+      <path class="fill-label" d="M32 28L47 27L47 38L32 39Z" />
+      <path class="fill-ribbon" d="M40 66L40 77L44 73L48 77L48 65Z" />
       <path class="line" d="M15 14C27 12 40 11 51 12C53 28 53 46 52 62C40 64 27 65 16 64C14 48 14 30 15 14Z" />
       <path class="line" d="M22 14C21 30 21 48 23 64" />
       <path class="line" d="M30 25C35 24 40 24 45 24C46 28 46 32 45 36C40 36 35 37 30 37C29 33 29 29 30 25Z" />
@@ -88,8 +88,8 @@ const DRAWINGS: Record<Drawing, ComponentChildren> = {
   ),
   notebook: (
     <>
-      <path class="fill-lavender" d="M8 27C8 41 8 54 10 67C21 63 32 64 41 71C50 64 61 63 73 66C74 53 74 40 74 27Z" />
-      <path class="fill-green" d="M51 58L51 77L55 73L59 76L59 57Z" />
+      <path class="fill-cover" d="M8 27C8 41 8 54 10 67C21 63 32 64 41 71C50 64 61 63 73 66C74 53 74 40 74 27Z" />
+      <path class="fill-ribbon" d="M51 58L51 77L55 73L59 76L59 57Z" />
       <path class="line fill-card" d="M39 25C30 18 18 17 7 20C6 34 6 47 8 61C19 57 30 58 39 65C40 52 40 38 39 25Z" />
       <path class="line fill-card" d="M39 25C48 18 60 17 71 19C73 33 73 47 71 60C60 57 48 58 39 65C40 52 40 38 39 25Z" />
       <path class="line" d="M50 60L50 75L54 71L58 74L58 58" />

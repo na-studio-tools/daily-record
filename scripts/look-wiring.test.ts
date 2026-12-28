@@ -32,11 +32,33 @@ describe('colours', () => {
     expect(used.filter((name) => !names.has(name))).toEqual([])
   })
 
-  it('one switch changes the pair for a past day, and nothing else is pale blue', () => {
+  it('one switch changes the pair for a past day, and nothing else uses them (D204)', () => {
     expect(theme).toMatch(/\.past-day \{\s*--panel: var\(--past-panel\);\s*--accent: var\(--past-accent\);\s*\}/)
     expect(app.match(/past-day'/g)).toHaveLength(1)
     expect(app).toContain("<main class={onCheckIn && pastDay !== null ? 'past-day' : undefined} ")
     expect(css + screens.map(read).join('')).not.toMatch(/--(past|today)-/)
+  })
+
+  it('on a past day, "All questions" gets the outline of "Back", so grey doesn\'t look switched off (D204)', () => {
+    expect(css).toMatch(/\nbutton \{[^}]*border: 2px solid var\(--border\);/)
+    expect(css).toContain('.past-day .bottom-buttons .bottom-middle { border-color: var(--border); }')
+    // Only its colour: it always has an outline, so its size and place stay the same.
+    expect(css).toContain('.bottom-buttons .bottom-middle { border-color: transparent; background: var(--panel); }')
+  })
+
+  it('the boxes on Home and the reminder take the theme\'s second colour; "saved" and "it worked" stay green (D205)', () => {
+    const uses = (name: string) => css.split('}').filter((rule) => rule.includes(`var(${name})`)).map((rule) => rule.split('{')[0].trim())
+    expect(uses('--box')).toEqual(['.block', '.preview .preview-box', '.backup-reminder'])
+    expect([...uses('--good'), ...uses('--good-text')]).toEqual(['.message-ok', '.answer-saved'])
+    expect(css).toContain('.backup-reminder .link-button { color: var(--text); }') // "Why?"
+  })
+
+  it('the drawings: each part is named after what it is, not after a colour', () => {
+    const used = new Set([...read('Greeting.tsx').matchAll(/fill-(\w+)/g)].map((m) => m[1]))
+    expect([...used].sort()).toEqual(['card', 'cover', 'flower', 'label', 'leaf', 'mug', 'pot', 'ribbon'])
+    expect(css).toContain('.fill-mug, .fill-cover, .fill-leaf { fill: var(--drawing-main); }')
+    expect(css).toContain('.fill-flower, .fill-ribbon { fill: var(--drawing-second); }')
+    expect(css).toContain('.fill-pot, .fill-label { fill: var(--drawing-plain); }')
   })
 
   it('something going wrong always has a border, not colour alone', () => {

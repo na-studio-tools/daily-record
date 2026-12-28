@@ -307,6 +307,8 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
 .bottom-middle { flex: 1 1 0; min-width: min-content; }
 .bottom-buttons .main-button { margin-left: auto; }
 .bottom-buttons .bottom-middle { border-color: transparent; background: var(--panel); }
+/* A past day is grey, so there it gets the outline of "Back", or it would look switched off. */
+.past-day .bottom-buttons .bottom-middle { border-color: var(--border); }
 .not-saved {
   margin: -0.3333rem 0 0.3333rem; /* close to its neighbours, so it hides less of the last answer */
   padding: 0.3rem 0.4rem;
@@ -407,9 +409,9 @@ html:not(.has-nanum-pen) .handwritten { font-size: 1.4444rem; }
 /* Pulled in, because these two have empty space at their sides. */
 .row-mug .drawing { margin: 0 -0.4444rem 0 -0.2222rem; }
 .row-notebook .drawing { margin: 0 -0.2222rem; }
-.fill-lavender { fill: var(--drawing-lavender); }
-.fill-white { fill: var(--drawing-white); }
-.fill-green { fill: var(--drawing-green); }
+.fill-mug, .fill-cover, .fill-leaf { fill: var(--drawing-main); }
+.fill-flower, .fill-ribbon { fill: var(--drawing-second); }
+.fill-pot, .fill-label { fill: var(--drawing-plain); }
 .fill-card { fill: var(--card); }
 .line { stroke: var(--text); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .handwritten { margin: 0.2222rem 0 0; font-family: var(--font-greeting); font-size: clamp(1.4444rem, 8.4vw, 1.7222rem); line-height: 1.8889rem; white-space: nowrap; } /* 31px, never under 26px, 34px high */
@@ -490,9 +492,9 @@ html:not(.has-nanum-pen) .handwritten { font-size: 1.4444rem; }
 .done-sheet .past-days-link:first-child { margin-top: 0; }
 .empty-hint { margin: 0 0 0.6667rem; line-height: var(--row); } /* 12px below */
 
-/* ----- The green blocks on Home (home/Blocks.tsx) ----- */
+/* ----- The small boxes on Home (home/Blocks.tsx) ----- */
 .blocks { display: flex; gap: 0.6667rem; margin: 0 -0.3333rem; } /* 12px apart */
-.block { flex: 1 1 0; min-width: 0; min-height: 7.1111rem; padding: 0.8889rem; border-radius: 1.2222rem; background: var(--good); } /* 128px */
+.block { flex: 1 1 0; min-width: 0; min-height: 7.1111rem; padding: 0.8889rem; border-radius: 1.2222rem; background: var(--box); } /* 128px */
 .block h3 { margin: 0 0 0.3333rem; font-family: inherit; font-size: 0.8889rem; line-height: 1.3; }
 .block p { margin: 0; font-size: 0.9444rem; line-height: 1.3; }
 .block .block-main { font-family: var(--font-title); font-size: 1.1111rem; font-weight: 600; }
@@ -504,7 +506,7 @@ html:not(.has-nanum-pen) .handwritten { font-size: 1.4444rem; }
 
 /* ----- Look and feel (look/LookPage.tsx) ----- */
 .look h3 { margin: 1.1111rem 0 0.5556rem; font-size: 1.1111rem; line-height: 1.3; } /* 20px */
-.preview { margin: 0 -0.3333rem; } /* 12px from the screen's edges */
+.preview { margin: 0 -0.3333rem; -webkit-user-select: none; user-select: none; } /* 12px from the screen's edges */
 .preview p { margin: 0; }
 .preview .preview-word { margin: 0 0.3333rem 0.2222rem; color: var(--muted); font-size: 0.8889rem; line-height: 1.4; }
 .preview-card { padding: 0.7778rem; border: 0.0833rem solid var(--border); border-radius: 1.2222rem; background: var(--bg); }
@@ -513,16 +515,21 @@ html:not(.has-nanum-pen) .handwritten { font-size: 1.4444rem; }
 .preview-hello { font-size: 2.8889rem; line-height: 0.9; } /* 52px */
 .preview-ready { font-size: 1.3889rem; line-height: 1.2; } /* 25px */
 .preview .preview-bar { margin-top: 0.5556rem; padding: 0.4444rem; border-radius: 1.3rem; background: var(--main-bg); color: var(--main-text); font-size: 0.8889rem; font-weight: 700; }
-.preview-days { display: flex; justify-content: space-around; border-radius: 0 0 1.1rem 1.1rem; background: var(--ruled) 0 -1.3333rem / 100% var(--row); } /* the discs sit on a line */
-.preview .preview-days { margin: 0 -0.7778rem -0.7778rem; padding: 0.7778rem 1.1111rem 0.8889rem; }
+.preview-days { display: flex; justify-content: space-around; background: var(--ruled) 0 -1.5rem / 100% var(--row); } /* the discs sit on a line */
+.preview .preview-days { margin: 0 -0.7778rem; padding: 0.6111rem 1.1111rem; } /* 11px above and below the days, so that "Not saved" fits on a small phone */
 .preview-days .disc { width: 1.3333rem; height: 1.3333rem; } /* 24px */
+.preview .preview-box { padding: 0.3333rem 0.8889rem; border-radius: 0.8889rem; background: var(--box); font-size: 0.8889rem; font-weight: 700; line-height: 1.3; }
 /* Two columns, or one if a name wouldn't fit. */
 .colours { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5556rem; margin: 0 -0.3333rem; } /* 10px */
-.colour { display: flex; align-items: center; gap: 0.4444rem; min-height: 3rem; padding: 0.3rem 0.6667rem; text-align: left; } /* 54px */
-.colour[aria-pressed='true'] { border-color: var(--text); background: var(--theme-panel); }
+.colour { display: flex; align-items: center; gap: 0.3333rem; min-height: 3rem; padding: 0.3rem 0.6111rem; text-align: left; } /* 54px */
+.colour[aria-pressed='true'] { border-color: var(--text); background: var(--theme-soft); }
 .colour-discs, .look-discs { display: flex; flex-shrink: 0; align-items: center; }
-.colour-discs i { width: 1.3333rem; height: 1.3333rem; border-radius: 50%; background: var(--theme-solid); }
-.colour-discs i + i { width: 0.8889rem; height: 0.8889rem; margin-left: -0.3333rem; background: var(--theme-tint); }
+/* The strong colour in front (22px), then the soft one, and the second one behind it (14px). */
+.colour-discs { isolation: isolate; }
+.colour-discs i { position: relative; width: 0.7778rem; height: 0.7778rem; margin-left: -0.3889rem; border: 0.0556rem solid var(--border); border-radius: 50%; }
+.disc-strong.disc-strong { z-index: 2; width: 1.2222rem; height: 1.2222rem; margin-left: 0; border: none; background: var(--theme-strong); }
+.disc-soft { z-index: 1; background: var(--theme-soft); }
+.disc-second { background: var(--theme-second); }
 .colour-name { flex: 1; }
 .colour-tick { visibility: hidden; font-weight: 700; } /* its room is always kept, so nothing moves */
 .colour[aria-pressed='true'] .colour-tick { visibility: visible; }
@@ -544,7 +551,7 @@ html:not(.has-nanum-pen) .handwritten { font-size: 1.4444rem; }
   line-height: 1.4;
   text-align: left;
 }
-.look-discs i { width: 1.2222rem; height: 1.2222rem; border: 0.1111rem solid var(--main-text); border-radius: 50%; background: var(--theme-solid); } /* 22px */
+.look-discs i { width: 1.2222rem; height: 1.2222rem; border: 0.1111rem solid var(--main-text); border-radius: 50%; background: var(--theme-strong); } /* 22px */
 .look-discs i + i { margin-left: -0.4444rem; }
 .customise .note { margin: 0; line-height: 1.4; }
 .always-on { margin: 0.8889rem -0.3333rem; padding: 0.8889rem 1.1111rem; border-radius: 1.2222rem; background: var(--panel); } /* 16 and 20px */
@@ -589,7 +596,8 @@ h3 { font-size: 1.1rem; margin: 1.5rem 0 0.25rem; }
 
 /* Back up and restore (R1), and "A new version is ready" (D105) */
 .backup-reminder, .update-message { margin-top: 0.8889rem; padding: 1rem; border: 1px solid var(--edge); border-radius: 1.2rem; background: var(--card); }
-.backup-reminder { border-color: transparent; background: var(--good); }
+.backup-reminder { border-color: transparent; background: var(--box); }
+.backup-reminder .link-button { color: var(--text); } /* the accent is too faint on some of these */
 .backup-reminder p, .update-message p { margin: 0.6rem 0 0; }
 .backup-reminder p:first-child, .update-message p:first-child { margin-top: 0; }
 .backup-reminder-actions { display: flex; align-items: center; gap: 1rem; }

@@ -166,7 +166,7 @@ describe('status wording (D42/D47)', () => {
     expect(offersReload('update-now')).toBe(false)
   })
 
-  it('only "Updating…" with nothing wrong is in the calm blue box (D119)', () => {
+  it('only "Updating…" with nothing wrong is in the calm green box (D119)', () => {
     expect(isCalmMessage('update-now', null)).toBe(true)
     expect(isCalmMessage('update-now', 'saved')).toBe(true)
     expect(isCalmMessage('update-now', 'check')).toBe(false)

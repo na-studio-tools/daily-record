@@ -1,5 +1,5 @@
 // Home (D190): the greeting, then a list of blocks. The three pieces are separate:
-// the greeting is src/Greeting.tsx, the calendar is Calendar.tsx and the green blocks
+// the greeting is src/Greeting.tsx, the calendar is Calendar.tsx and the small boxes
 // are Blocks.tsx. Which blocks show, and their order, is the person's choice
 // (D196): the rules are in homeBlocks.ts.
 //

@@ -1,41 +1,42 @@
 /* Every colour in the app, by name. This is the only file with colours in it:
    index.css and the screens use the names.
 
-   Each colour has one meaning, and none of them ever judges a rating:
-   the chosen colour = today, the calendar, and what is switched on or chosen,
-   pale blue = a past day, or the list of them (and nothing else), green = your
-   record is looked after, amber with a border = something went wrong. */
+   Each colour has one meaning, and none of them, and no theme's name, ever says
+   anything about a rating or a mood:
+   the theme's three colours = today, the calendar, what is switched on or chosen,
+   the boxes on Home and the drawings, grey = a past day, green = saved, or it
+   worked, amber with a border = something went wrong. */
 
-/* ----- The four colours to choose from, on "Look and feel" (D199) -----
-   Each has the same four values, and nothing else in the app changes with them:
-   solid = the accent for today, and "all answered" on the calendar,
-   tint  = "partly" on the calendar, and the small menu tab beside "Home",
-   panel = today's panel, and a chosen answer,
-   band  = behind the days of the current cycle.
-   They must stay easy to read: scripts/theme-contrast.test.ts checks them. */
+/* ----- The four themes to choose from, on "Look and feel" (D199, D203 to D208) -----
+   Each has the same three colours, and nothing else in the app changes with them:
+   strong = the accent for today and "all answered" on the calendar, and in the drawings
+            the mug, the notebooks' covers and the leaves,
+   soft   = today's panel, a chosen answer, "partly" on the calendar, and the small menu
+            tab beside "Home",
+   second = the boxes "Last 7 days", "Last backup" and the reminder to back up, and in
+            the drawings the flower and the ribbons.
+   They must stay easy to read: scripts/theme-contrast.test.ts checks them.
+   If you change one, also check the words screen readers hear for it (THEME_COLOURS
+   in look/themes.ts). */
 :root, .theme-lavender {
-  --theme-solid: #5d4a8c;
-  --theme-tint: #cfc2e6;
-  --theme-panel: #e6dff2;
-  --theme-band: #ece4f5;
+  --theme-strong: #5d4a8c;
+  --theme-soft: #d6d4fc;
+  --theme-second: #ccd7c7;
 }
 .theme-matcha {
-  --theme-solid: #4a6644;
-  --theme-tint: #c9d4ae;
-  --theme-panel: #e3e9cf;
-  --theme-band: #eaefdb;
+  --theme-strong: #4a6644;
+  --theme-soft: #dcdeba;
+  --theme-second: #f4c7d0;
 }
-.theme-rose {
-  --theme-solid: #8c3f5f;
-  --theme-tint: #ecc3cf;
-  --theme-panel: #f7dfe5;
-  --theme-band: #f9e7ec;
+.theme-cocoa {
+  --theme-strong: #6b403b;
+  --theme-soft: #f7ddd5;
+  --theme-second: #d6cedb;
 }
-.theme-stone {
-  --theme-solid: #4f4a45;
-  --theme-tint: #d6cdbf;
-  --theme-panel: #ebe2d3;
-  --theme-band: #f0e9dd;
+.theme-blueberry {
+  --theme-strong: #334460;
+  --theme-soft: #d4ebfa;
+  --theme-second: #f8d3ca;
 }
 
 /* ----- Everything else: the same in all four ----- */
@@ -50,14 +51,17 @@
   --border: #8a8393; /* button outlines */
 
   /* Today, and a past day: the panel and chosen answer, and the accent */
-  --today-panel: var(--theme-panel);
-  --today-accent: var(--theme-solid);
-  --past-panel: #dbe8f6;
-  --past-accent: #3f5f86;
+  --today-panel: var(--theme-soft);
+  --today-accent: var(--theme-strong);
+  --past-panel: #e1e0de;
+  --past-accent: #55535a;
   --panel: var(--today-panel);
   --accent: var(--today-accent);
 
-  /* The record is looked after: saved, loaded, updating, backed up */
+  /* The boxes on Home, and the reminder to back up */
+  --box: var(--theme-second);
+
+  /* It worked: saved, loaded, updating */
   --good: #dce9dd;
   --good-text: #2f5f4f;
 
@@ -73,8 +77,8 @@
   /* The menu: the dimmed page beside it, and the small tabs at its edge.
      The tabs are only decoration. */
   --dimmed: rgba(29, 27, 32, 0.5);
-  --tab-home: var(--theme-tint);
-  --tab-list: #b7cfe9;
+  --tab-home: var(--theme-soft);
+  --tab-list: #cbc9c6;
   --tab-backup: #b3d0ba;
   --tab-other: #ead9b9;
 
@@ -82,14 +86,14 @@
      colours never say anything about the answers. */
   --day-all: var(--today-accent);
   --day-all-text: #ffffff;
-  --day-part: var(--theme-tint);
-  --cycle-band: var(--theme-band); /* behind the days of the current cycle */
+  --day-part: var(--theme-soft);
+  --cycle-band: #f4ead6; /* behind the days of the current cycle */
   --other-tab: #f0e5d0; /* "Week" or "Month", when it isn't chosen */
 
   /* The drawings beside a greeting */
-  --drawing-lavender: #b9a6dc;
-  --drawing-white: #ffffff;
-  --drawing-green: #a9c9b2;
+  --drawing-main: var(--theme-strong); /* the mug, the notebooks' covers, the leaves */
+  --drawing-second: var(--theme-second); /* the flower and the ribbons */
+  --drawing-plain: #ffffff; /* the pot and the label */
 }
 
 /* The one switch for a past day (its question, list and "Done" screens). */
