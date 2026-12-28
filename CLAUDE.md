@@ -206,6 +206,12 @@ Laptop hand test and phone check still to do. It changes D196: the four colours 
   - Rose: "all answered" days are dark pink, and many period apps mark period days that way.
   - Matcha: today's panel is close to the green of "looked after". They are equally light and differ only in shade.
 
+## Page titles (D200, D201). Built 28 Dec, not published
+Laptop hand test and phone check still to do.
+- Customise, "Look and feel", "Back up and export", "Question file", "About this app" and "Get help now": the title is 29px, starts at the same height on each page, and has 16px below it (24px on "Get help now"). One rule in `src/index.css` (`.screen > h2`). The fonts are as before: serif on the first five, the device's own on "Get help now" (D186).
+- "Get help now": its two lines are 20px, 24px apart, and "Back" is 60px high with bold 19px words. The words, links and order are unchanged (D70), and so is the empty top row (D88). It fits a 375 by 647 screen without scrolling.
+- "Past days" and "All questions" keep their smaller titles, because those sit in a pinned bar. The questions, Home and "Done" are unchanged.
+
 ## Editing past days (D96, D103, D104), built 23 Dec, laptop hand tests and phone check passed
 D189 replaced the pinned past-day bar, "Back to today" and most "Past days" links (published 28 Dec).
 - Hard rule 4 applies. A past day shows only its own saved answers.
@@ -386,6 +392,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 ## Next tasks (D66), by "done by" date
 Every session still starts with the sync check. Decisions to expect at the next sync check: D202 onwards (D183 is covered; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
 Build order (D89, D181; this order wins over any other in this file): the Home build (published: D186 to D190, D193, D194), "What's on Home" and the four colours (built, not published: D196 to D199, D201), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
+- D200: everything on the final mock-up is finished before the beta. The page titles are built, not published. Still to build, each in its own session and in this order: notes (the Customise choices, `homeBlocks` and `colour`, join the backup file then), text that follows the phone's text size, then light or dark. The beta version of Feedback comes just before the beta. How these fit between the steps above isn't decided yet: ask.
 - D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
@@ -400,10 +407,10 @@ Build order (D89, D181; this order wins over any other in this file): the Home b
 ## Not now
 - D25 "How I'd describe it" line (needs clinical review first).
 - D133, D170: no new daily items. One optional question about other conditions comes later, with no separate version of the app.
-- January: D138 (a gentle prompt on "Done for today" for a question left empty 3 days running) and D161 (one optional note a day; it changes the database and the backup file).
+- January: D138 (a gentle prompt on "Done for today" for a question left empty 3 days running) and D161 (one optional note a day; it changes the database and the backup file; before the beta, D200).
 - npm's 5 "moderate" security warnings. All come from Preact's build helper (`@preact/preset-vite`), which runs on the computer only and isn't shipped. npm's suggested fix (`--force`) makes breaking changes.
 - Network scanner gaps 3, 4, 7, 8 (later task; gap 6 moved into Stage 5, D44): bare `fetch` without a bracket; `//host` addresses without http; WebRTC and WebTransport; a narrow exception for the service worker.
-- D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size and dark mode is a candidate for the pre-beta accessibility pass, not scheduled yet.
+- D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size, then light or dark, are now planned before the beta (D200).
   - Accessibility pass: at very large text the header buttons, including "Get help now", run off the right edge. Fix this before or together with following the phone's text size.
 
 ## Not now / before wider release
