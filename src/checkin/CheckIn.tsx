@@ -70,12 +70,13 @@ export function CheckIn({
 
   // D52: answer buttons ignore taps for a moment after a screen opens:
   // a new question, closing the list, coming back from help or Setup, or
-  // the first load. Runs before the screen is drawn.
+  // the first load. Also when the before-03:00 line comes or goes, because the
+  // answer buttons move (D147). Runs before the screen is drawn.
   const [guard] = useState(() => createTapGuard())
   const loaded = answers !== null
   useLayoutEffect(() => {
     guard.screenOpened()
-  }, [guard, currentKey, showList, onScreen, loaded])
+  }, [guard, currentKey, showList, onScreen, loaded, afterMidnightNote])
 
   // D108: a very fast second tap on the answer just chosen does nothing.
   // Every answer goes through this rule before it is saved.

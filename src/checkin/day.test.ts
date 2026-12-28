@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { afterMidnightNote, checkInDate, dayHeading } from './day.ts'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { afterMidnightNote, checkInDate, checkInDay, dayHeading } from './day.ts'
 
 // new Date(year, monthIndex, day, hour, minute) uses the computer's own time
 // zone, just as the phone will. monthIndex 11 = December.
@@ -44,5 +44,43 @@ describe('dayHeading', () => {
   it('writes the day as "Friday 18 December"', () => {
     expect(dayHeading('2026-12-18')).toBe('Friday 18 December')
     expect(dayHeading('2027-01-01')).toBe('Friday 1 January')
+  })
+})
+
+// D147. The phone's time zone is changed in the middle of each test, as after a flight.
+describe('the check-in day is kept as text', () => {
+  const setZone = (zone: string) => vi.stubEnv('TZ', zone)
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('flying east: the day the app is on stays put, and the day now is seen as different', () => {
+    setZone('Europe/London')
+    const evening = new Date('2026-12-18T20:00:00Z')
+    const onScreen = checkInDay(evening)
+
+    setZone('Asia/Tokyo')
+    expect(checkInDate(evening)).toBe('2026-12-19') // why the moment itself is never kept
+    expect(onScreen.date).toBe('2026-12-18')
+    expect(checkInDay(new Date('2026-12-19T01:00:00Z')).date).toBe('2026-12-19') // 10:00 in Tokyo
+  })
+
+  it('flying west: the day now can be an earlier one', () => {
+    setZone('Asia/Tokyo')
+    const onScreen = checkInDay(new Date('2026-12-19T00:00:00Z')) // 09:00
+    setZone('America/Los_Angeles')
+    expect(onScreen.date).toBe('2026-12-19')
+    expect(checkInDay(new Date('2026-12-19T01:00:00Z')).date).toBe('2026-12-18') // 17:00
+  })
+
+  it('22:00, then 01:00: the same day, and the before-03:00 line appears', () => {
+    expect(checkInDay(new Date(2026, 11, 18, 22))).toEqual({ date: '2026-12-18', afterMidnightNote: null })
+    expect(checkInDay(new Date(2026, 11, 19, 1))).toEqual({
+      date: '2026-12-18', afterMidnightNote: '(This check-in is for Friday 18 December.)',
+    })
+  })
+
+  it('01:00, then 04:00: a new day, and no line', () => {
+    expect(checkInDay(new Date(2026, 11, 19, 4))).toEqual({ date: '2026-12-19', afterMidnightNote: null })
   })
 })

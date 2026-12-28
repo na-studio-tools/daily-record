@@ -24,6 +24,18 @@ export function afterMidnightNote(now: Date): string | null {
   return `(This check-in is for ${dayHeading(checkInDate(now))}.)`
 }
 
+// D147: the check-in day the app is on, worked out once and kept as text.
+// Never keep the moment instead: the phone's time zone can change while the app
+// is open (a flight), and the same moment can then fall on another day.
+export interface CheckInDay {
+  date: string
+  afterMidnightNote: string | null
+}
+
+export function checkInDay(now: Date): CheckInDay {
+  return { date: checkInDate(now), afterMidnightNote: afterMidnightNote(now) }
+}
+
 // "2026-12-18" -> "Friday 18 December"
 export function dayHeading(date: string): string {
   const [y, m, d] = date.split('-').map(Number)

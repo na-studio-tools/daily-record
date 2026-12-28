@@ -197,8 +197,8 @@ describe('dev-only hand-test switches', () => {
 
   it('always use a separate made-up database, never the normal one', () => {
     const plain = readHandTestOptions('?handtest')
-    expect(plain).toEqual({ dbName: `${DB_NAME}-handtest-1`, newer: false, stubborn: false, pastDays: false })
-    expect(readHandTestOptions('?handtest=2&newer')).toEqual({ dbName: `${DB_NAME}-handtest-2`, newer: true, stubborn: false, pastDays: false })
+    expect(plain).toEqual({ dbName: `${DB_NAME}-handtest-1`, newer: false, stubborn: false, pastDays: false, clock: null, awayHours: 0 })
+    expect(readHandTestOptions('?handtest=2&newer')).toEqual({ dbName: `${DB_NAME}-handtest-2`, newer: true, stubborn: false, pastDays: false, clock: null, awayHours: 0 })
     expect(readHandTestOptions('?handtest=1&stubborn')?.stubborn).toBe(true)
     expect(readHandTestOptions('?handtest=../x')).toBeNull()
   })

@@ -10,6 +10,9 @@
 //   &pastdays      fill that made-up database with a few past days (D96), once.
 //                  Edits to them survive a reload.
 //   &stubborn      act as an OLD copy from before D42 that never gives way.
+//   &clock=2200    a pretend clock that starts at 22:00 today, on each load.
+//   &away=3        each time you come back to this tab, the pretend clock has
+//                  moved on 3 hours (1 to 99).
 
 import { EXPECTED_ITEMS } from './questions/loadQuestions.ts'
 import { DB_NAME, TEST_SCOPE, type RatingValue, type TrackerDatabase } from './storage/db.ts'
@@ -20,6 +23,8 @@ export interface HandTestOptions {
   newer: boolean
   stubborn: boolean
   pastDays: boolean
+  clock: string | null // "2200", or null for the real time
+  awayHours: number // 0 = the clock doesn't jump
 }
 
 export function readHandTestOptions(search: string): HandTestOptions | null {
@@ -27,12 +32,54 @@ export function readHandTestOptions(search: string): HandTestOptions | null {
   if (!params.has('handtest')) return null
   const id = params.get('handtest') || '1'
   if (!/^[a-z0-9]{1,10}$/i.test(id)) return null
+  const clock = params.get('clock') ?? ''
+  const away = params.get('away') ?? ''
   return {
     dbName: `${DB_NAME}-handtest-${id}`,
     newer: params.has('newer'),
     stubborn: params.has('stubborn'),
     pastDays: params.has('pastdays'),
+    clock: /^([01]\d|2[0-3])[0-5]\d$/.test(clock) ? clock : null,
+    awayHours: /^[1-9]\d?$/.test(away) ? Number(away) : 0,
   }
+}
+
+const isPretending = ({ clock, awayHours }: HandTestOptions) => clock !== null || awayHours > 0
+
+// Puts a pretend clock in place of the browser's for the whole page, so every
+// day and save time in the hand test agrees. Call it before the app starts:
+// its "coming back" step has to run before the app's own.
+export function startPretendClock(options: HandTestOptions, page: Pick<Document, 'addEventListener' | 'visibilityState'>): void {
+  if (!options.dbName.startsWith(`${DB_NAME}-handtest-`)) throw new Error('Only for a hand test database.')
+  if (!isPretending(options)) return
+
+  const RealDate = Date
+  let ahead = 0 // milliseconds
+  if (options.clock !== null) {
+    const start = new RealDate()
+    start.setHours(Number(options.clock.slice(0, 2)), Number(options.clock.slice(2)), 0, 0)
+    ahead = start.getTime() - RealDate.now()
+  }
+  globalThis.Date = class extends RealDate {
+    constructor(...given: unknown[]) {
+      if (given.length === 0) super(RealDate.now() + ahead)
+      else super(...(given as [number]))
+    }
+    static now() {
+      return RealDate.now() + ahead
+    }
+  } as DateConstructor
+
+  page.addEventListener('visibilitychange', () => {
+    if (page.visibilityState === 'visible') ahead += options.awayHours * 60 * 60 * 1000
+  })
+}
+
+// Shown in the HAND TEST line at the top of the page.
+export function clockNote(options: HandTestOptions): string {
+  if (!isPretending(options)) return ''
+  const time = new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return `, hand test clock: ${time}`
 }
 
 // MOCK past days for the hand test, all in the TEST set. Days ago:

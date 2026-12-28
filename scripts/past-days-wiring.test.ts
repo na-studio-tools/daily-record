@@ -16,7 +16,7 @@ const css = read('../src/index.css')
 
 describe('the open past day (D96)', () => {
   it('comes before today\'s date, and each day gets its own fresh check-in', () => {
-    expect(app).toContain('const date = pastDay ?? checkInDate(openedAt)')
+    expect(app).toContain('const date = pastDay ?? today.date')
     expect(app).toMatch(/key=\{`[^`]*\$\{pastDay \? 'past' : 'today'\}\|\$\{date\}/)
   })
 
@@ -27,7 +27,7 @@ describe('the open past day (D96)', () => {
   })
 
   it('"Back to today" works out today\'s date again', () => {
-    expect(app).toMatch(/const backToToday = \(\) => \{\s*setPastDay\(null\)\s*setOpenedAt\(new Date\(\)\)/)
+    expect(app).toMatch(/const backToToday = \(\) => \{\s*setPastDay\(null\)\s*setToday\(checkInDay\(new Date\(\)\)\)/)
   })
 
   it('a different question file, or a restored backup, goes back to today', () => {
@@ -44,7 +44,26 @@ describe('the open past day (D96)', () => {
   })
 
   it('the before-03:00 line is for today only', () => {
-    expect(app).toContain('afterMidnightNote={pastDay === null ? afterMidnightNote(openedAt) : null}')
+    expect(app).toContain('afterMidnightNote={pastDay === null ? today.afterMidnightNote : null}')
+  })
+})
+
+describe('the check-in day (D147)', () => {
+  it('is kept as text from checkInDay, never as a moment to work out again', () => {
+    expect(app).toContain('const [today, setToday] = useState(() => checkInDay(new Date()))')
+    // Every change is a fresh checkInDay: coming back, and "Back to today".
+    expect(app.match(/setToday\(/g)).toHaveLength(2)
+    expect(app.match(/setToday\(checkInDay\(new Date\(\)\)\)/g)).toHaveLength(2)
+    expect(app).not.toMatch(/checkInDate|useState\([^\n]*=> new Date\(\)\)/)
+  })
+
+  it('is worked out again on every return to the app, the before-03:00 line included', () => {
+    const onReturn = app.slice(app.indexOf('const onReturn'), app.indexOf("removeEventListener('visibilitychange'"))
+    expect(onReturn).toMatch(/\n      setToday\(checkInDay\(new Date\(\)\)\)\n/)
+  })
+
+  it('the 0.4 second guard restarts when the before-03:00 line comes or goes, because the buttons move', () => {
+    expect(checkIn).toContain('[guard, currentKey, showList, onScreen, loaded, afterMidnightNote])')
   })
 })
 

@@ -14,10 +14,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { CheckIn } from './checkin/CheckIn.tsx'
-import { afterMidnightNote, checkInDate, dayHeading } from './checkin/day.ts'
+import { checkInDay, dayHeading } from './checkin/day.ts'
 import { PastDaysPage } from './checkin/PastDaysPage.tsx'
 import { createTapGuard } from './checkin/tapGuard.ts'
-import { addMadeUpPastDays, readHandTestOptions } from './devHandTest.ts'
+import { addMadeUpPastDays, clockNote, readHandTestOptions, startPretendClock } from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
 import { HelpPage } from './HelpPage.tsx'
@@ -46,17 +46,18 @@ type DbStatus =
 // DEV ONLY (npm run dev): hand-test switches in the address. Always null in
 // the published app, where import.meta.env.DEV is false. See devHandTest.ts.
 const HAND_TEST = import.meta.env.DEV ? readHandTestOptions(window.location.search) : null
+if (import.meta.env.DEV && HAND_TEST) startPretendClock(HAND_TEST, document)
 
 export function App() {
   // The day is worked out when the app opens, so a check-in started at 02:50
   // and finished at 03:10 all goes to the same day. It is worked out again
   // when you come back to the app, because a phone can keep the app open in
-  // the background for days.
-  const [openedAt, setOpenedAt] = useState(() => new Date())
+  // the background for days. D147: kept as text, never as the moment.
+  const [today, setToday] = useState(() => checkInDay(new Date()))
   const [status, setStatus] = useState<DbStatus>({ kind: 'opening' })
   const [view, setView] = useState<View>('checkin')
   // The past day that is open (D96), or null for today. Kept apart from
-  // openedAt, so coming back to the app or passing 03:00 never changes it.
+  // today, so coming back to the app or passing 03:00 never changes it.
   const [pastDay, setPastDay] = useState<string | null>(null)
   // Where the "Past days" list was opened from: a check-in screen or its "All
   // questions" list. Closing it goes back there (D104).
@@ -149,12 +150,13 @@ export function App() {
     const onReturn = () => {
       if (document.visibilityState !== 'visible') return
       offline.lookAgain()
-      const now = new Date()
-      if (checkInDate(now) !== checkInDate(openedAt)) setOpenedAt(now)
+      // A new day opens a fresh check-in. On the same day nothing moves, but the
+      // before-03:00 line may appear or go.
+      setToday(checkInDay(new Date()))
     }
     document.addEventListener('visibilitychange', onReturn)
     return () => document.removeEventListener('visibilitychange', onReturn)
-  }, [openedAt])
+  }, [])
 
   // Worked out once per questionnaire, not on every screen update: a new
   // scope would make the check-in reload and jump back to its first gap.
@@ -176,7 +178,7 @@ export function App() {
   if (status.kind === 'opening') return <main><p class="loading">Loading…</p></main>
 
   const ready = status.kind === 'ready' ? status : null
-  const date = pastDay ?? checkInDate(openedAt)
+  const date = pastDay ?? today.date
   const outcome = 'outcome' in status ? status.outcome : null // did the saves in progress succeed?
   const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')
 
@@ -198,7 +200,7 @@ export function App() {
   // "Back to today" works out today's date again (D96).
   const backToToday = () => {
     setPastDay(null)
-    setOpenedAt(new Date())
+    setToday(checkInDay(new Date()))
   }
   // A different question file or a restored backup changes which days exist,
   // so an open past day is left (D103).
@@ -217,6 +219,7 @@ export function App() {
           HAND TEST (dev only): made-up database "{HAND_TEST.dbName}"
           {HAND_TEST.newer && ', acting as a NEWER version'}
           {HAND_TEST.stubborn && ', acting as an OLD copy that never gives way'}
+          {clockNote(HAND_TEST)}
         </p>
       )}
       {ready && showsTestBanner(ready.questionnaire) && (
@@ -314,7 +317,7 @@ export function App() {
             scope={scope}
             date={date}
             isPast={pastDay !== null}
-            afterMidnightNote={pastDay === null ? afterMidnightNote(openedAt) : null}
+            afterMidnightNote={pastDay === null ? today.afterMidnightNote : null}
             showList={view === 'list'}
             onScreen={onCheckIn}
             onListClosed={() => setView('checkin')}
