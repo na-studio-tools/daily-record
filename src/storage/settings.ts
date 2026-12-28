@@ -1,6 +1,7 @@
-// Settings kept on the device: the loaded question file (Stage 4).
+// Settings kept on the device: the loaded question file (Stage 4), and a few others below.
 // Nothing here leaves the device.
 
+import { changeLayout, readLayout, type HomeLayout, type LayoutChange } from '../home/homeBlocks.ts'
 import { loadQuestions } from '../questions/loadQuestions.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import type { TrackerDatabase } from './db.ts'
@@ -126,4 +127,29 @@ export async function getLastBackup(db: TrackerDatabase): Promise<LastBackup | n
   const { at, fileMadeAt } = (record?.value ?? {}) as { at?: unknown; fileMadeAt?: unknown }
   if (typeof at !== 'string') return null
   return { savedAt: at, fileMadeAt: typeof fileMadeAt === 'string' ? fileMadeAt : at }
+}
+
+// ----- What's on Home (D196, D197) -----
+// Which blocks Home shows, and their order. It holds no answers, so the TEST items
+// and a real question file share it. For now it is not in a backup (backup.ts copies
+// only the settings it knows), and a restore leaves it alone.
+
+const HOME_BLOCKS_KEY = 'homeBlocks'
+
+// Damaged or missing: the normal order (see readLayout).
+export async function getHomeLayout(db: TrackerDatabase): Promise<HomeLayout> {
+  return readLayout((await db.get('settings', HOME_BLOCKS_KEY))?.value)
+}
+
+// Applies one change to what is stored at that moment, in one step, so two quick
+// changes are both kept, in the order they were made. Returns what is stored now.
+export async function changeHomeLayout(db: TrackerDatabase, change: LayoutChange): Promise<HomeLayout> {
+  const tx = db.transaction('settings', 'readwrite')
+  const work = async () => {
+    const next = changeLayout(readLayout((await tx.store.get(HOME_BLOCKS_KEY))?.value), change)
+    await tx.store.put({ key: HOME_BLOCKS_KEY, value: next })
+    return next
+  }
+  const [next] = await Promise.all([work(), tx.done])
+  return next
 }

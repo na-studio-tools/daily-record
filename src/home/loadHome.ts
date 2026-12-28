@@ -8,11 +8,13 @@ import { countRealRecords, hasRealAnswers } from '../export/restore.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import type { Scope, TrackerDatabase } from '../storage/db.ts'
 import { getCycleStarts } from '../storage/records.ts'
-import { getLastBackup } from '../storage/settings.ts'
+import { getHomeLayout, getLastBackup } from '../storage/settings.ts'
 import { cycleBand, type CalendarRecord } from './calendar.ts'
+import { NORMAL_LAYOUT, type HomeLayout } from './homeBlocks.ts'
 import { isAfterGap, lastSevenDays } from './lastDays.ts'
 
 export interface HomeRecord {
+  layout: HomeLayout // what the person chose to see, and in what order (D196)
   todayStatus: DayStatus
   afterGap: boolean
   calendar: CalendarRecord
@@ -22,7 +24,9 @@ export interface HomeRecord {
 }
 
 export async function loadHome(db: TrackerDatabase, questionnaire: Questionnaire, scope: Scope, today: string, now: Date = new Date()): Promise<HomeRecord> {
-  const [days, starts, reminderDue, realRecords, backup] = await Promise.all([
+  const [layout, days, starts, reminderDue, realRecords, backup] = await Promise.all([
+    // D197: this setting can never stop Home from opening.
+    getHomeLayout(db).catch(() => NORMAL_LAYOUT),
     loadRecordedDays(db, questionnaire, scope, today),
     getCycleStarts(db, scope.dataset),
     isBackupReminderDue(db, 'home', now),
@@ -31,6 +35,7 @@ export async function loadHome(db: TrackerDatabase, questionnaire: Questionnaire
   ])
   const afterGap = isAfterGap(days, today)
   return {
+    layout,
     todayStatus: days.find((day) => day.date === today)?.status ?? 'Not recorded',
     afterGap,
     calendar: { today, days, band: cycleBand(today, starts, afterGap) },

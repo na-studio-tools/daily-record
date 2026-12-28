@@ -2,7 +2,7 @@
    index.css and the screens use the names.
 
    Each colour has one meaning, and none of them ever judges a rating:
-   lavender = today, and the calendar, pale blue = a past day, or the list of them (and nothing else), green = your
+   lavender = today, the calendar, and what shows on Home (on Customise), pale blue = a past day, or the list of them (and nothing else), green = your
    record is looked after, amber with a border = something went wrong. */
 
 :root {

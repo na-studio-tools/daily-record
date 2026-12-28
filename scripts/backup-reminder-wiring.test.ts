@@ -25,8 +25,8 @@ describe('where the reminder is (D69, D190)', () => {
     expect(app.indexOf('belowDone=')).toBeLessThan(app.indexOf('key={`${answerSet}|past'))
   })
 
-  it('on Home, between the greeting and the calendar, one of the two at most, and decided when Home is read', () => {
-    expect(home).toMatch(/\{shown\.reminderDue \? <BackupReminderBox onBackUp=\{props\.onBackUp\} \/>\s*: shown\.updateWaiting && <UpdateBox onUpdateNow=\{props\.onUpdateNow\} \/>\}\s*<Calendar/)
+  it('on Home, straight below the greeting whatever else shows (D196), one of the two at most, and decided when Home is read', () => {
+    expect(home).toMatch(/\{shown\.reminderDue \? <BackupReminderBox onBackUp=\{props\.onBackUp\} \/>\s*: shown\.updateWaiting && <UpdateBox onUpdateNow=\{props\.onUpdateNow\} \/>\}\s*\{homeRows\(/)
     expect(home.indexOf('<GreetingPanel')).toBeLessThan(home.indexOf('<BackupReminderBox'))
     expect(home.match(/isNewVersionWaiting\(\)/g)).toHaveLength(1)
     expect(home).toMatch(/const next = \{[^}]*updateWaiting: offline\.isNewVersionWaiting\(\) \}/)

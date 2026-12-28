@@ -22,12 +22,13 @@ describe('where the menu is', () => {
     expect(app.match(/<Menu\b/g)).toHaveLength(1)
   })
 
-  it('has the five items, in order, with their words', () => {
-    const items = [...menu.matchAll(/goesTo: '(\w+)', title: '([^']*)', line: '([^']*)'/g)].map((m) => m.slice(1))
+  it('has the six items, in order, with their words', () => {
+    const items = [...menu.matchAll(/goesTo: '(\w+)', title: '([^']*)', line: ('[^']*'|"[^"]*")/g)].map((m) => [m[1], m[2], m[3].slice(1, -1)])
     expect(items).toEqual([
       ['home', 'Home', 'Today and your calendar'],
       ['pastdays', 'Past days', 'Every day as a list'],
       ['backup', 'Back up and export', 'Save, restore or make a spreadsheet'],
+      ['customise', 'Customise', "What's on Home"],
       ['setup', 'Question file', 'Load the questionnaire'],
       ['about', 'About this app', 'Version and opening offline'],
     ])
@@ -39,7 +40,7 @@ describe('where the menu is', () => {
     expect(app).toContain('const toHome = () => move((p) => goHome(p, new Date()))')
     expect(app).toContain('const toPage = (page: Page) => move((p) => openPage(p, page))')
     expect(app).toMatch(/const move = [^{]*\{\s*hasMoved\.current = true\s*setPlace\(change\)\s*window\.scrollTo\(0, 0\)\s*\}/)
-    for (const view of ['setup', 'backup', 'about']) expect(app).toContain(`{ready && view === '${view}' && `)
+    for (const view of ['setup', 'backup', 'customise', 'about']) expect(app).toContain(`{ready && view === '${view}' && `)
     expect(read('../src/SetupPage.tsx')).toContain('Question file</h2>')
   })
 })
@@ -101,7 +102,7 @@ describe('after it closes, however it closes', () => {
   it('the same after a tap that opens another screen from Home, a page\'s "Back", or a day in "Past days" (D194)', () => {
     const starts = [...app.matchAll(/\n( *)([^\n]*)\n *pageGuard\.screenOpened\(\)/g)].map((m) => m[2])
     expect(starts).toEqual(['return () => {', 'const back = () => {', 'const fromHome = (change: (place: Place) => Place) => {', 'onQuestions={() => {'])
-    expect(app.match(/onClose=\{back\}/g)).toHaveLength(4) // help, "Question file", "Back up and export", "About this app"
+    expect(app.match(/onClose=\{back\}/g)).toHaveLength(5) // help, "Question file", "Back up and export", "Customise", "About this app"
     expect(app).toContain('const openDay = (day: string) => fromHome((p) => openPastDay(p, day, new Date()))')
     expect(app).toContain('onOpen={openDay}') // "Past days"
     expect(app).toContain('onChangeAnswer={() => fromHome(changeAnAnswer)}')
@@ -110,7 +111,7 @@ describe('after it closes, however it closes', () => {
   })
 
   it('the page that opens moves keyboards and screen readers to its heading', () => {
-    for (const page of ['SetupPage', 'AboutPage', 'HelpPage', 'export/BackupPage', 'checkin/PastDaysPage']) {
+    for (const page of ['SetupPage', 'CustomisePage', 'AboutPage', 'HelpPage', 'export/BackupPage', 'checkin/PastDaysPage']) {
       const code = read(`../src/${page}.tsx`)
       expect(code, page).toContain('<h2 ref={heading} tabIndex={-1}>')
       expect(code, page).toContain('useEffect(() => heading.current?.focus({ preventScroll: true }), [])')

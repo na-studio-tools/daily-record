@@ -108,9 +108,10 @@ describe('the calendar (D190, D193)', () => {
   })
 })
 
-it('the greeting, the calendar and the blocks are three separate files, in this order (D190)', () => {
-  const order = ['<GreetingPanel', '<Calendar', '<Blocks'].map((name) => home.indexOf(name))
-  expect(order).toEqual([...order].sort((a, b) => a - b))
-  expect(home).toContain('<Blocks recorded={shown.lastSevenDays} lastBackup={shown.lastBackup} onBackUp={props.onBackUp} />')
+it('the greeting comes first, and the blocks follow in the order the person chose, by the tested rules (D190, D196)', () => {
+  expect(home).toMatch(/<GreetingPanel[\s\S]*<div class="home-sheet">[\s\S]*\{homeRows\(shown\.layout, \(block\) => blocks\[block\] !== null\)\.map\(/)
+  expect(home).toContain('lastSevenDays: shown.lastSevenDays && <LastSevenDays ')
+  expect(home).toContain('lastBackup: shown.lastBackup && <LastBackup ')
+  for (const block of ['Calendar', 'LastSevenDays', 'LastBackup']) expect(home.match(new RegExp(`<${block}\\b`, 'g')), block).toHaveLength(1)
   expect(app).toContain("onBackUp={() => fromHome((p) => openPage(p, 'backup'))}")
 })

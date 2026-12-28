@@ -1,9 +1,9 @@
 // The app: Home and today's check-in, with the menu (D189) and "Get help now" at the top of
 // every screen but the help page (D88), and a banner whenever the TEST items are
 // in use. The menu leads to the other pages: "Past days" (D96), which opens an
-// earlier day in the same check-in screens, "Back up and export" (R1), "Question
-// file" (called 'setup' in the code) and "About this app". Where each way back leads
-// is worked out in checkin/comingBack.ts.
+// earlier day in the same check-in screens, "Back up and export" (R1), "Customise"
+// (D196), "Question file" (called 'setup' in the code) and "About this app". Where each
+// way back leads is worked out in checkin/comingBack.ts.
 // A reminder to back up shows, when one is due, on Home and on "Done" for today (D69,
 // D190).
 //
@@ -22,6 +22,7 @@ import {
 } from './checkin/comingBack.ts'
 import { PastDaysPage } from './checkin/PastDaysPage.tsx'
 import { createTapGuard } from './checkin/tapGuard.ts'
+import { CustomisePage } from './CustomisePage.tsx'
 import { addMadeUpBackup, addMadeUpPastDays, addMadeUpRecord, clockNote, readHandTestOptions, startPretendClock, withTrouble } from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
@@ -370,6 +371,8 @@ export function App() {
           onClose={back}
         />
       )}
+
+      {ready && view === 'customise' && <CustomisePage db={ready.db} watch={watch} onCannotRead={cannotGoOn} onClose={back} />}
 
       {ready && view === 'about' && <AboutPage onUpdateNow={updateNow} onClose={back} />}
 

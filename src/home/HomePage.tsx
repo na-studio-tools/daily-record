@@ -1,10 +1,12 @@
 // Home (D190): the greeting, then a list of blocks. The three pieces are separate:
-// the greeting is src/Greeting.tsx, and each block has its own file. To change
-// which blocks show, or their order, edit the list in this file.
+// the greeting is src/Greeting.tsx, the calendar is Calendar.tsx and the green blocks
+// are Blocks.tsx. Which blocks show, and their order, is the person's choice
+// (D196): the rules are in homeBlocks.ts.
 //
 // It is drawn once, when everything it shows has been read, so nothing appears or
 // moves under a finger (D193). It never shows a rating (hard rule 4).
 
+import type { ComponentChild } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { dayHeading, dayLabel, type CheckInDay } from '../checkin/day.ts'
 import { createTapGuard } from '../checkin/tapGuard.ts'
@@ -15,10 +17,11 @@ import { offline } from '../offline/updates.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import type { Scope, TrackerDatabase } from '../storage/db.ts'
 import type { Watch } from '../storage/stuck.ts'
-import { Blocks } from './Blocks.tsx'
+import { LastBackup, LastSevenDays } from './Blocks.tsx'
 import { Calendar } from './Calendar.tsx'
 import type { CalendarTab } from './calendar.ts'
 import { homeGreeting } from './greeting.ts'
+import { homeRows, type HomeBlock } from './homeBlocks.ts'
 import { loadHome, type HomeRecord } from './loadHome.ts'
 
 interface Props {
@@ -101,6 +104,20 @@ export function HomePage(props: Props) {
   const words = homeGreeting({
     status: shown.todayStatus, afterGap: shown.afterGap, saveFailed: shown.saveFailed, isToday: shown.label === 'Today',
   })
+  // Each block, or null if it has nothing to show today, such as after a gap.
+  const blocks: Record<HomeBlock, ComponentChild> = {
+    calendar: (
+      <Calendar
+        key={shown.date} // a new day starts at its own month
+        record={shown.calendar}
+        tab={props.calendarTab}
+        onTab={props.onCalendarTab}
+        onOpen={props.onOpenDay}
+      />
+    ),
+    lastSevenDays: shown.lastSevenDays && <LastSevenDays key="lastSevenDays" recorded={shown.lastSevenDays} />,
+    lastBackup: shown.lastBackup && <LastBackup key="lastBackup" date={shown.lastBackup} onBackUp={props.onBackUp} />,
+  }
   return (
     <section class="screen" onClickCapture={ignoreEarlyTaps}>
       <GreetingPanel
@@ -115,14 +132,9 @@ export function HomePage(props: Props) {
             when Home is read, never while someone is looking at it. */}
         {shown.reminderDue ? <BackupReminderBox onBackUp={props.onBackUp} />
           : shown.updateWaiting && <UpdateBox onUpdateNow={props.onUpdateNow} />}
-        <Calendar
-          key={shown.date} // a new day starts at its own month
-          record={shown.calendar}
-          tab={props.calendarTab}
-          onTab={props.onCalendarTab}
-          onOpen={props.onOpenDay}
-        />
-        <Blocks recorded={shown.lastSevenDays} lastBackup={shown.lastBackup} onBackUp={props.onBackUp} />
+        {homeRows(shown.layout, (block) => blocks[block] !== null).map((row) =>
+          row[0] === 'calendar' ? blocks.calendar : <div class="blocks" key={row.join()}>{row.map((block) => blocks[block])}</div>,
+        )}
       </div>
     </section>
   )

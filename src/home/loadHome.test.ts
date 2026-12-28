@@ -7,7 +7,8 @@ import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { openTrackerDB, TEST_SCOPE, type Scope, type TrackerDatabase } from '../storage/db.ts'
 import { answerAnyBleeding, answerPeriodStart, saveCycleStart, saveRating } from '../storage/records.ts'
-import { recordBackupMade } from '../storage/settings.ts'
+import { changeHomeLayout, recordBackupMade } from '../storage/settings.ts'
+import { NORMAL_LAYOUT } from './homeBlocks.ts'
 import { loadHome } from './loadHome.ts'
 
 const REAL: Scope = { dataset: 'real', instrumentId: 'instrument-a' }
@@ -129,4 +130,31 @@ it('"Last 7 days" counts any answer, bleeding included, but not a cleared day', 
 it('nothing it returns is a rating, only how much was answered (hard rule 4)', async () => {
   await saveRating(db, REAL, '2026-12-22', 'item01', 5)
   expect(JSON.stringify(await load())).not.toMatch(/item\d|ratings|"value"/)
+})
+
+describe("what's on Home (D196, D197)", () => {
+  it('is read with everything else, and is the same for test and real answers', async () => {
+    expect((await load()).layout).toEqual(NORMAL_LAYOUT)
+    const changed = await changeHomeLayout(db, { block: 'calendar', shown: false })
+    expect((await load()).layout).toEqual(changed)
+    expect((await loadHome(db, placeholderQuestionnaire, TEST_SCOPE, TODAY)).layout).toEqual(changed)
+  })
+
+  it('if only that setting is damaged or can\'t be read, Home opens in the normal order', async () => {
+    await saveRating(db, REAL, TODAY, 'item01', 5)
+    await db.put('settings', { key: 'homeBlocks', value: { order: 7 } })
+    expect(await load()).toMatchObject({ layout: NORMAL_LAYOUT, todayStatus: 'Partly answered' })
+
+    const cannotRead = (what: string) => new Proxy(db, {
+      get: (target, name) => {
+        const value = Reflect.get(target, name, target)
+        if (typeof value !== 'function') return value
+        if (name !== 'get') return value.bind(target)
+        return async (store: 'settings', key: string) => (key === what ? Promise.reject(new Error('made up')) : target.get(store, key))
+      },
+    })
+    expect(await loadHome(cannotRead('homeBlocks'), q, REAL, TODAY)).toMatchObject({ layout: NORMAL_LAYOUT, todayStatus: 'Partly answered' })
+    // Anything else that can't be read is still a problem (D147).
+    await expect(loadHome(cannotRead('lastBackup'), q, REAL, TODAY)).rejects.toThrow('made up')
+  })
 })

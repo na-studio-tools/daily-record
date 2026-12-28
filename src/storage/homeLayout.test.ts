@@ -1,0 +1,122 @@
+// "What's on Home" in the settings store (D196, D197): saving a change, two quick
+// changes, and that the backup, the spreadsheet and a restore don't know about it.
+// Uses the in-memory stand-in database. All data is made up.
+
+import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { backupText, buildBackup, parseBackup } from '../export/backup.ts'
+import { readSnapshot, restoreBackup } from '../export/restore.ts'
+import { buildSpreadsheetRows, spreadsheetCsv } from '../export/spreadsheet.ts'
+import { NORMAL_LAYOUT } from '../home/homeBlocks.ts'
+import { DB_VERSION, openTrackerDB, type Scope, type TrackerDatabase } from './db.ts'
+import { answerAnyBleeding, saveRating } from './records.ts'
+import { changeHomeLayout, getHomeLayout } from './settings.ts'
+
+const REAL: Scope = { dataset: 'real', instrumentId: 'instrument-a' }
+const T = '2026-12-18T21:00:00.000Z'
+const AT = new Date(T)
+
+let db: TrackerDatabase
+beforeEach(async () => {
+  globalThis.indexedDB = new IDBFactory()
+  db = await openTrackerDB()
+})
+afterEach(() => db.close())
+const said = async () => (await getHomeLayout(db)).map((row) => (row.shown ? row.block : `(${row.block})`)).join(' ')
+
+describe('saving a change', () => {
+  it('nothing is stored until someone changes something', async () => {
+    expect(await getHomeLayout(db)).toEqual(NORMAL_LAYOUT)
+    expect(await db.count('settings')).toBe(0)
+  })
+
+  it('is one entry, returns what is stored, and is still there after opening again', async () => {
+    expect(await changeHomeLayout(db, { block: 'calendar', shown: false })).toEqual(await getHomeLayout(db))
+    await changeHomeLayout(db, { block: 'calendar', move: 'down' })
+    expect(await db.count('settings')).toBe(1)
+    db.close()
+    db = await openTrackerDB()
+    expect(await said()).toBe('lastSevenDays (calendar) lastBackup')
+    expect(db.version).toBe(DB_VERSION)
+  })
+
+  it('quick changes, none waited for: all kept, in the order they were made (D197)', async () => {
+    const results = await Promise.all([
+      changeHomeLayout(db, { block: 'calendar', shown: false }),
+      changeHomeLayout(db, { block: 'calendar', move: 'down' }),
+      changeHomeLayout(db, { block: 'lastBackup', shown: false }),
+      changeHomeLayout(db, { block: 'calendar', move: 'down' }),
+      changeHomeLayout(db, { block: 'lastBackup', shown: true }),
+    ])
+    expect(await said()).toBe('lastSevenDays lastBackup (calendar)')
+    expect(results.at(-1)).toEqual(await getHomeLayout(db))
+  })
+
+  it('two open copies: changes to different things are both kept, and the last one wins on the same thing', async () => {
+    const second = await openTrackerDB()
+    await changeHomeLayout(db, { block: 'calendar', shown: false })
+    await changeHomeLayout(second, { block: 'lastBackup', move: 'up' })
+    expect(await said()).toBe('(calendar) lastBackup lastSevenDays')
+    await changeHomeLayout(second, { block: 'calendar', shown: true })
+    second.close()
+    expect(await said()).toBe('calendar lastBackup lastSevenDays')
+  })
+
+  it('a damaged entry reads as the normal order, and the next change repairs it', async () => {
+    await db.put('settings', { key: 'homeBlocks', value: 'broken' })
+    expect(await getHomeLayout(db)).toEqual(NORMAL_LAYOUT)
+    await changeHomeLayout(db, { block: 'lastBackup', shown: false })
+    expect(await said()).toBe('calendar lastSevenDays (lastBackup)')
+  })
+
+  it('a save that fails is reported, and changes nothing', async () => {
+    await changeHomeLayout(db, { block: 'calendar', shown: false })
+    const failing = new Proxy(db, {
+      get: (target, name) => {
+        const value = Reflect.get(target, name, target)
+        if (name !== 'transaction') return typeof value === 'function' ? value.bind(target) : value
+        return (...given: Parameters<TrackerDatabase['transaction']>) => {
+          const tx = target.transaction(...given)
+          tx.objectStore('settings').get('x').then(() => tx.abort(), () => {})
+          return tx
+        }
+      },
+    })
+    await expect(changeHomeLayout(failing, { block: 'calendar', shown: true })).rejects.toBeTruthy()
+    expect(await said()).toBe('(calendar) lastSevenDays lastBackup')
+  })
+})
+
+describe('the backup, the spreadsheet and a restore', () => {
+  const files = async () => {
+    const snapshot = await readSnapshot(db)
+    return { backup: backupText(buildBackup(snapshot, AT)), spreadsheet: spreadsheetCsv(buildSpreadsheetRows(snapshot, '2026-12-19')) }
+  }
+
+  it('both files are exactly the same with and without the setting', async () => {
+    await saveRating(db, REAL, '2026-12-18', 'item01', 4, AT)
+    await answerAnyBleeding(db, 'real', '2026-12-18', false, AT)
+    const before = await files()
+    await changeHomeLayout(db, { block: 'calendar', shown: false })
+    await changeHomeLayout(db, { block: 'lastBackup', move: 'up' })
+    expect(await db.count('settings')).toBe(1)
+    expect(await files()).toEqual(before)
+    expect(before.backup).toContain('item01')
+    expect(before.spreadsheet).toContain('item01')
+  })
+
+  // The text of a backup file made by version e851f7b2, before this setting existed.
+  const OLD_FILE = '{"format":"daily-record-backup","formatVersion":1,"databaseVersion":2,"exportedAt":"2026-12-18T21:00:00.000Z","counts":{"ratings":1,"bleeding":0,"cycleStarts":0,"history":1,"notes":0},"stores":{"ratings":[{"instrumentId":"instrument-a","date":"2026-12-18","itemId":"item01","value":4,"firstSavedAt":"2026-12-18T21:00:00.000Z","lastEditedAt":"2026-12-18T21:00:00.000Z"}],"bleeding":[],"cycleStarts":[],"history":[{"id":1,"dataset":"real","instrumentId":"instrument-a","store":"ratings","key":"instrument-a|2026-12-18|item01","oldValue":null,"newValue":4,"at":"2026-12-18T21:00:00.000Z"}],"notes":[],"settings":{"questionnaire":null,"lastRealInstrumentId":null,"persistentStorage":null}}}'
+
+  it('a backup made before this change still restores, and leaves the setting alone', async () => {
+    const parsed = parseBackup(OLD_FILE)
+    if (!parsed.ok) throw new Error(parsed.errors.join(' '))
+    await changeHomeLayout(db, { block: 'calendar', shown: false })
+    await saveRating(db, REAL, '2026-12-01', 'item02', 6, AT)
+
+    expect(await restoreBackup(db, parsed.backup, { replace: true })).toBe('restored')
+    expect((await db.getAll('ratings')).map((r) => [r.date, r.itemId, r.value])).toEqual([['2026-12-18', 'item01', 4]])
+    expect(await said()).toBe('(calendar) lastSevenDays lastBackup')
+  })
+})
