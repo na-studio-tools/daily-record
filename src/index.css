@@ -70,13 +70,15 @@ main {
 h2, h3 { font-family: var(--font-title); font-weight: 600; }
 .help h2 { font-family: inherit; font-weight: 700; }
 h2 { font-size: 1.35rem; line-height: 1.3; margin: 0.5rem 0 1rem; }
-/* The title of a page (D201): 29px, starting at the same height on each of the six, and
+/* The title of a page (D201): 29px, starting at the same height on each of the seven, and
    16px above what follows. The lists' titles are in their pinned bar, not here. */
 .screen > h2 { margin-bottom: 0.8889rem; font-size: 1.6111rem; line-height: 1.1; }
 .screen > h2 + * { margin-top: 0; }
 /* Pages to read (D230): 28px above a subheading and 8px below it. */
 .reading h3 { margin: 1.5556rem 0 0.4444rem; }
 .reading h3 + * { margin-top: 0; }
+.steps { padding-left: 1.5556rem; } /* room for the numbers, 28px */
+.steps li + li { margin-top: 0.4444rem; }
 /* "Get help now": 20px words, 24px apart, and a button of 60px. */
 .help > h2, .help > p { margin: 0 0 1.3333rem; }
 .help > h2 { margin-top: 0.5rem; }

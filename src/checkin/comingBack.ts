@@ -8,7 +8,7 @@
 
 import { checkInDay, type CheckInDay } from './day.ts'
 
-export type View = 'home' | 'checkin' | 'list' | 'help' | 'setup' | 'backup' | 'pastdays' | 'customise' | 'look' | 'about'
+export type View = 'home' | 'checkin' | 'list' | 'help' | 'setup' | 'backup' | 'pastdays' | 'dailyreminder' | 'customise' | 'look' | 'about'
 export type Page = Exclude<View, 'home' | 'checkin' | 'list'>
 type Underneath = Exclude<View, Page>
 

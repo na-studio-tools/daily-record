@@ -9,12 +9,13 @@ import type { RefObject } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { createTapGuard } from './checkin/tapGuard.ts'
 
-export type MenuItem = 'home' | 'pastdays' | 'backup' | 'customise' | 'setup' | 'about'
+export type MenuItem = 'home' | 'pastdays' | 'backup' | 'dailyreminder' | 'customise' | 'setup' | 'about'
 
 const ITEMS: { goesTo: MenuItem; title: string; line: string; tab: string }[] = [
   { goesTo: 'home', title: 'Home', line: 'Today and your calendar', tab: 'tab-home' },
   { goesTo: 'pastdays', title: 'Past days', line: 'Every day as a list', tab: 'tab-list' },
   { goesTo: 'backup', title: 'Back up and export', line: 'Save, restore or make a spreadsheet', tab: 'tab-backup' },
+  { goesTo: 'dailyreminder', title: 'Daily reminder', line: "Add it to your phone's calendar", tab: 'tab-other' },
   { goesTo: 'customise', title: 'Customise', line: "Look and feel, and what's on Home", tab: 'tab-other' },
   { goesTo: 'setup', title: 'Question file', line: 'Load the questionnaire', tab: 'tab-other' },
   { goesTo: 'about', title: 'About this app', line: 'Why it was made, and the version', tab: 'tab-other' },

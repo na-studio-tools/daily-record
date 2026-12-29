@@ -16,8 +16,8 @@ const evening = new Date(2026, 11, 18, 20) // Friday
 const laterThatNight = new Date(2026, 11, 19, 1) // still Friday's check-in
 const nextEvening = new Date(2026, 11, 19, 20)
 const PAST = '2026-12-16'
-const ALL: View[] = ['home', 'checkin', 'list', 'help', 'setup', 'backup', 'pastdays', 'customise', 'look', 'about']
-const MENU_PAGES: Page[] = ['setup', 'backup', 'pastdays', 'customise', 'about']
+const ALL: View[] = ['home', 'checkin', 'list', 'help', 'setup', 'backup', 'pastdays', 'dailyreminder', 'customise', 'look', 'about']
+const MENU_PAGES: Page[] = ['setup', 'backup', 'pastdays', 'dailyreminder', 'customise', 'about']
 
 const place = (changes: Partial<Place> = {}): Place => ({ ...appOpened(evening), view: 'checkin', pastDay: PAST, ...changes })
 const back = (from: Place) => goBack(from, evening)
