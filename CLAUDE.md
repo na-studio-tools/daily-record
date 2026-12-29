@@ -189,7 +189,7 @@ Laptop hand test passed 28 Dec (D198); phone check still to do. The five choices
 - When a new block is added to Home, decide what happens to the order people have already chosen: today, an entry that doesn't name every block goes back to the normal order.
 
 ## Look and feel (D199, D201, D203 to D208). Built 28 Dec, not published
-Laptop hand test and phone check still to do. It changes D196: the four themes are built, light only. Dark mode still waits, and the page doesn't mention it.
+Laptop hand test passed (D209); phone check still to do. The four themes are accepted as built, including the five choices made while building them (D209). It changes D196: the four themes are built, light only. Dark mode still waits, and the page doesn't mention it.
 - Opened from the black card at the top of Customise, that page's one black button. "Back" returns to Customise. The page is `src/look/LookPage.tsx`; its rules are in `src/look/themes.ts`.
 - Four themes, in this order: Lavender (the normal one), Matcha, Cocoa, Blueberry. Their IDs in the code and in the stored choice are `lavender`, `matcha`, `cocoa` and `blueberry`. Once this is published, a name can change but an ID never does.
 - A theme is three colours. Their values are only in `src/theme.css`, one block for each theme, so a designer can change them in one place. Nothing else changes with the theme:
@@ -206,12 +206,12 @@ Laptop hand test and phone check still to do. It changes D196: the four themes a
 - The picture at the top, with "Preview" above it in quiet text (D201), is only a picture: nothing in it can be tapped or reached by keyboard, screen readers skip all of it, and its words can't be selected. Its days are made up.
 - Stored as `colour` in `settings` (no database version change). Not in the backup or the spreadsheet for now, and a restore doesn't change it, the same as `homeBlocks`. Test and real answers share it.
 - After a tap that opens this page, the whole page ignores taps for 0.4 seconds, as in D194.
-- For the designer:
+- For the designer (D209):
   - Lavender's second colour, a sage, is close to the green of "it worked".
   - Cocoa: "all answered" days are a reddish brown, and many period apps mark period days in red or pink. Its two pale colours are the closest to the past-day grey, together with Lavender's sage.
 
 ## Page titles (D200, D201). Built 28 Dec, not published
-Laptop hand test and phone check still to do.
+Laptop hand test passed (D209); phone check still to do.
 - Customise, "Look and feel", "Back up and export", "Question file", "About this app" and "Get help now": the title is 29px, starts at the same height on each page, and has 16px below it (24px on "Get help now"). One rule in `src/index.css` (`.screen > h2`). The fonts are as before: serif on the first five, the device's own on "Get help now" (D186).
 - "Get help now": its two lines are 20px, 24px apart, and "Back" is 60px high with bold 19px words. The words, links and order are unchanged (D70), and so is the empty top row (D88). It fits a 375 by 647 screen without scrolling.
 - "Past days" and "All questions" keep their smaller titles, because those sit in a pinned bar. The questions, Home and "Done" are unchanged.
@@ -394,7 +394,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D209 onwards (D183 is covered; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D210 onwards (D183 is covered; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
 Build order (D89, D181; this order wins over any other in this file): the Home build (published: D186 to D190, D193, D194), "What's on Home" and the four themes (built, not published: D196 to D199, D201, D203 to D208), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D200: everything on the final mock-up is finished before the beta. The page titles are built, not published. Still to build, each in its own session and in this order: notes (the Customise choices, `homeBlocks` and `colour`, join the backup file then), text that follows the phone's text size, then light or dark. The beta version of Feedback comes just before the beta. D202: where notes, text size and light or dark fit in the build order is decided at the review, by 3 Jan. Until then the calendar reminder button comes next, then the tap bar trial (D64).
 - D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
