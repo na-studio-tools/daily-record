@@ -30,7 +30,7 @@ describe('where the menu is', () => {
       ['backup', 'Back up and export', 'Save, restore or make a spreadsheet'],
       ['customise', 'Customise', "Look and feel, and what's on Home"],
       ['setup', 'Question file', 'Load the questionnaire'],
-      ['about', 'About this app', 'Version and opening offline'],
+      ['about', 'About this app', 'Why it was made, and the version'],
     ])
   })
 

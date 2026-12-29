@@ -17,7 +17,7 @@ const ITEMS: { goesTo: MenuItem; title: string; line: string; tab: string }[] = 
   { goesTo: 'backup', title: 'Back up and export', line: 'Save, restore or make a spreadsheet', tab: 'tab-backup' },
   { goesTo: 'customise', title: 'Customise', line: "Look and feel, and what's on Home", tab: 'tab-other' },
   { goesTo: 'setup', title: 'Question file', line: 'Load the questionnaire', tab: 'tab-other' },
-  { goesTo: 'about', title: 'About this app', line: 'Version and opening offline', tab: 'tab-other' },
+  { goesTo: 'about', title: 'About this app', line: 'Why it was made, and the version', tab: 'tab-other' },
 ]
 
 // The three lines, at the left of the top row.

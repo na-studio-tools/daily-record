@@ -142,7 +142,7 @@ Published 28 Dec together with Home (version e851f7b2). Laptop hand test and pho
   - "Home": the Home screen, closing any past day (D190). It works out today's date again. Today's check-in stays on its question.
   - "Past days": the list. "Back up and export": the page, without "This app". "Question file": the page that was called Setup (still `setup` in the code).
   - "Customise" (line: "Look and feel, and what's on Home", D199), between "Back up and export" and "Question file": see "Customise" (D196).
-  - "About this app" (`src/AboutPage.tsx`): ready to open without a connection, the version, and "Update now" when a version is waiting.
+  - "About this app" (`src/AboutPage.tsx`; line: "Why it was made, and the version", D223): ready to open without a connection, the version, "Update now" when a version is waiting, then "Why I made this app". See "Pages to read".
   - Each page's way back returns to where it was opened from: Home, the question, the list or the past day (D190). The button says "Back". "Past days" and "All questions" keep their ×.
 - For 0.4 seconds after the menu opens, ×, the area beside it and the items ignore taps.
 - D189, two named exceptions to D52:
@@ -215,6 +215,12 @@ Laptop hand test passed (D209); phone check passed 29 Dec (D211).
 - Customise, "Look and feel", "Back up and export", "Question file", "About this app" and "Get help now": the title is 29px, starts at the same height on each page, and has 16px below it (24px on "Get help now"). One rule in `src/index.css` (`.screen > h2`). The fonts are as before: serif on the first five, the device's own on "Get help now" (D186).
 - "Get help now": its two lines are 20px, 24px apart, and "Back" is 60px high with bold 19px words. The words, links and order are unchanged (D70), and so is the empty top row (D88). It fits a 375 by 647 screen without scrolling.
 - "Past days" and "All questions" keep their smaller titles, because those sit in a pinned bar. The questions, Home and "Done" are unchanged.
+
+## Pages to read (D223, D230). Built 29 Dec, not published
+Hand test and phone check still to do.
+- "Why I made this app" is on "About this app", below the version and "Update now", which must always be in view without scrolling at 375 by 647. "Back" is at the end.
+- Its words are approved exactly as they are. `scripts/about-page.test.ts` checks them by fingerprint, so the test doesn't repeat the maker's bio, and checks that the maker is named nowhere else in the repo (hard rule 8, D218, D221).
+- On these pages (class `reading`): 28px above a subheading and 8px below it. The page title and other pages don't change.
 
 ## Outlines (D212, D232). Built 29 Dec, not published
 Hand test and phone check still to do.
@@ -398,7 +404,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four themes (D199, D203 to D208) are published too (D211). Not built: notes, feedback, dark mode. The look: cream background, a theme of three colours (Lavender unless someone chooses another), two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "saved" or "it worked", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
   - The design is final (D182): "Welcome back. Start with today." after 3 or more missed days; "✓ Saved" above the question; no cycle day or band before the first period start; "5 of 7 days recorded" hidden while that welcome shows; the week starts on Monday.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses. How: D226 to D232, next.
-- Decided, not built (D223, D227, D229 to D231): "Why I made this app" on "About this app"; the "Daily reminder" page, with the steps for doing it by hand.
+- Decided, not built (D227, D229, D231): the "Daily reminder" page, with the steps for doing it by hand.
 - The button on "Daily reminder" (D226, D228, D229): planned, not built, and still to be decided (D232). Don't start it, or a trial page for it, without the owner's yes.
   - The idea: on an iPhone or iPad only, the offline worker makes a calendar file on the device, at one fixed address with only a time and a start date in it. That would be a named exception to D105 rule 4. Everywhere else the page keeps only the steps.
   - Why it is still open: one developer reports that a calendar file opened this way in a Home Screen app leaves a blank page with no way back. Nobody has reported trying it on an iPhone with a file made by an offline worker. The app couldn't notice a blank page.
