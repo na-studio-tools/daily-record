@@ -103,6 +103,8 @@ function AddToCalendar({ onMove }: { onMove: () => void }) {
         <input id="reminder-time" type="time" ref={field} defaultValue={FIRST_TIME} onInput={() => show(null)} />
       </div>
       <button type="button" class="wide main-button" onClick={() => adding.tap(field.current!.value)}>Add to my calendar</button>
+      {/* D250: always straight below the button. A message comes under it, so this line never moves. */}
+      <p class="note">Your phone may ask to show a calendar invite from this app's web address. You can allow it.</p>
       {/* Screen readers hear the message from this line, once. The box is what others see. */}
       <p class="visually-hidden" role="status"><span key={problem.count}>{problem.text}</span></p>
       {problem.text && <p class="message message-problem" aria-hidden="true">{problem.text}</p>}

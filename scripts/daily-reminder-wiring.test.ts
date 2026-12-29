@@ -60,6 +60,18 @@ describe('the approved words, in order', () => {
     expect(code.match(/main-button/g)).toHaveLength(1)
   })
 
+  it('the line about the phone\'s own question: straight below the button, above any message, and only where the button is (D250)', () => {
+    const line = "<p class=\"note\">Your phone may ask to show a calendar invite from this app's web address. You can allow it.</p>"
+    const order = ['>Add to my calendar</button>', line, '<p class="visually-hidden" role="status">', '{problem.text && <p class="message'].map((part) => add.indexOf(part))
+    expect(order).not.toContain(-1)
+    expect(order).toEqual(order.toSorted((a, b) => a - b))
+    expect(add.slice(order[0], order[1])).not.toMatch(/<(p|div|h3|input)\b/) // nothing between the two
+    expect(code.split('calendar invite')).toHaveLength(2) // once, in the part that has the button
+    expect(code).toContain('{hasButton && <AddToCalendar ')
+    expect(code.match(/<AddToCalendar\b/g)).toHaveLength(1)
+    for (const hasButton of [true, false]) expect(words(ReminderWords({ hasButton })).join()).not.toContain('invite')
+  })
+
   it('the two messages', () => {
     expect([NO_TIME, NOT_ADDED]).toEqual(['Choose a time first.', 'Nothing was added. You can use the steps below instead.'])
   })
