@@ -137,7 +137,7 @@ Published 28 Dec (version 11d0ca88), laptop hand test and phone check passed, in
 Published 28 Dec together with Home (version e851f7b2). Laptop hand test and phone check passed, airplane mode included.
 - Three lines (screen readers: "Menu") at the left of the top row, on every screen except "Get help now" (D88), and never while the database can't be used. The row keeps its height.
 - The menu (`src/Menu.tsx`) is the browser's own modal dialog, named "Menu". It slides in from the left in 0.22 seconds, or appears at once if the phone asks for less motion. 326px wide, always leaving at least 44px of the page, which is dimmed. × is exactly where the three lines were; "Get help now" is on the right.
-- The coloured tabs at its edge (D235, built 29 Dec, laptop hand test passed 29 Dec, not published yet, phone check still to do; the choices made while building them are accepted): a pastel rainbow, the same in all four themes. Each item has its own colour in `src/theme.css`, named after its menu item. They are decoration only: no tab colour means anything, screen readers skip them, and none may be used for anything else. A menu item added later gets its own pastel, different from its neighbours (at least 10 apart, `scripts/theme-contrast.test.ts`).
+- The coloured tabs at its edge (D235, published, version 6590698f, laptop hand test and phone check passed 29 Dec: D237; the choices made while building them are accepted): a pastel rainbow, the same in all four themes. Each item has its own colour in `src/theme.css`, named after its menu item. They are decoration only: no tab colour means anything, screen readers skip them, and none may be used for anything else. A menu item added later gets its own pastel, different from its neighbours (at least 10 apart, `scripts/theme-contrast.test.ts`).
 - It closes with ×, a tap beside it, or Escape, and leads back to the same question, day and scroll position. While it is open, the page behind can't be scrolled, tapped or reached by keyboard or screen reader. Closing it moves the focus back to the three lines; a page opened from it moves the focus to its heading.
 - Where the items go:
   - "Home": the Home screen, closing any past day (D190). It works out today's date again. Today's check-in stays on its question.
@@ -226,8 +226,8 @@ Laptop hand test and phone check passed 29 Dec (D233, D234). What VoiceOver says
 - "Daily reminder" (`src/DailyReminderPage.tsx`, D227, D229, D231): fixed steps for adding a daily event to the phone's own calendar by hand. On an iPhone or iPad it also has a button: see "Daily reminder". It stores nothing, and the app never says a reminder is set, because it can't know.
 - On these pages (class `reading`): 28px above a subheading and 8px below it. The page title and other pages don't change.
 
-## Daily reminder: the button (D226, D228, D229, D236). Built 29 Dec, not published
-Laptop hand test passed 29 Dec; phone check still to do. The choices made while building it are accepted. The phone check is the trial: it isn't known yet whether this works in a Home Screen app. One developer reports a blank page there, another that it worked on an iPhone.
+## Daily reminder: the button (D226, D228, D229, D236, D237). Published (version 6590698f)
+Laptop hand test and phone check passed 29 Dec (D237). The choices made while building it are accepted. It works in a Home Screen app on an iPhone: the phone first asks whether to show a calendar invite, then opens the event, then leads back to the app. The event repeats every day, and its alert comes at the chosen time (D253).
 - "Add to my calendar" opens the phone's own calendar with an event ready to add. Its rules are in `src/dailyReminder.ts`, the page is `src/DailyReminderPage.tsx`, and the file is made by the offline worker (`src/offline/sw.js`).
 - It shows only on an iPhone or iPad (an iPad can say it's a Mac, so touch is checked too), and only if the worker in charge says it can make the file. The worker is asked when the menu opens, so the page is drawn once. No answer within a second, as from an older worker, is a no. Everywhere else the page has only the steps.
 - The time starts at 20:00 each time the page opens, and is never stored.
@@ -299,7 +299,7 @@ These rules cover the clinician report and the appointment page.
    Export and backup follow soon after, because iOS may clear stored data (R1). Done 20 Dec.
    D62: export and backup come before offline support and cycle-day counting. Ship nothing that changes the database, offline support included, until export exists (R1 risk).
 2. Static report and appointment-page mock-up with clearly labelled MOCK data.
-3. D23 feedback screens.
+3. D23 progress screens, after clinical review (D251).
 
 ## Export and backup (D34, D62, D68)
 Done 20 Dec (D34, D62, D67, R1). D67: the spreadsheet was part of the Sat 26 Dec hard deadline; met.
@@ -394,7 +394,8 @@ Can only be checked on an iPhone, in the Home Screen app (still to do unless mar
 - On Customise and "Look and feel", whether VoiceOver says a change twice, because the button itself changes too (D197, D199).
 - Done (29 Dec, version 4f71789a): no box around titles, or around the three lines when the menu closes (D212, D234).
 - What VoiceOver says on "Daily reminder" and in "Why I made this app" (D234), the button, the time and the two messages included (D236).
-- The button on "Daily reminder" (D236): the calendar sheet opens, and closing it, by adding or by cancelling, leads back to the app; the event repeats every day, and its alert and time are right; adding it twice; without a connection.
+- Done (29 Dec, version 6590698f): the button on "Daily reminder" opens the event and leads back to the app; the event repeats every day, and its alert comes at the chosen time (D237, D253).
+- The button on "Daily reminder": adding it twice; using it without a connection (D253).
 - The four colours in daylight and at low brightness (D199).
 
 A reload or "Update now" always opens Home (D190).
@@ -427,9 +428,19 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D237 onwards (D183 is covered; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
-Build order (D89, D181; this order wins over any other in this file): the Home build (published: D186 to D190, D193, D194), "What's on Home" and the four themes (published: D196 to D199, D201, D203 to D208, D211), the "Daily reminder" page (published: D227, D234), its button (built, not published: D8, D179, D236), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
-- D200: everything on the final mock-up is finished before the beta. The page titles are published (D211). Still to build, each in its own session and in this order: notes (the Customise choices, `homeBlocks` and `colour`, join the backup file then), text that follows the phone's text size, then light or dark. The beta version of Feedback comes just before the beta. D202: where notes, text size and light or dark fit in the build order is decided at the review, by 3 Jan. The "Daily reminder" page is published (D227, D234); its button is built, not published (D236); the tap bar trial (D64) comes next.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D254 onwards (D183 is covered; D245, D246 and D249 need nothing in the code; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Build order (D251, replaces D89 and D181; this order wins over any other in this file). Each is its own session:
+  1. Three small changes (D252): the line under the reminder button (D250), a past day's failed save shown on Home (D195), the word check (D84, D174).
+  2. Notes (D161). The Customise choices, `homeBlocks` and `colour`, join the backup file then.
+  3. Text that follows the phone's text size, with the calendar fix (see the known gaps).
+  4. Deleting all data (D110, D111).
+  5. The tap bar trial (D64).
+  6. Light or dark.
+  - Waiting for clinical review: the cycle view, the report, and the D23 progress screens, with D138's prompt among them (D253).
+  - The Feedback page: just before the beta, after clinical review of its wording (D200, D253).
+- D200: everything on the final mock-up is finished before the beta.
+- D238 to D244, D248: an appointment page and new lines for "Get help now" are drafted, outside the repo. Neither is built until a clinician has reviewed it. The live "Get help now" page doesn't change (D70). The report mock-ups are drafted outside the repo too.
+- D247: no Home button beside the three lines.
 - D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
@@ -444,10 +455,11 @@ Build order (D89, D181; this order wins over any other in this file): the Home b
 ## Not now
 - D25 "How I'd describe it" line (needs clinical review first).
 - D133, D170: no new daily items. One optional question about other conditions comes later, with no separate version of the app.
-- January: D138 (a gentle prompt on "Done for today" for a question left empty 3 days running) and D161 (one optional note a day; it changes the database and the backup file; before the beta, D200).
+- D138 (a gentle prompt on "Done for today" for a question left empty 3 days running): with the D23 progress screens, after clinical review of its wording (D253).
+- D161 (one optional note a day; it changes the database and the backup file): see the build order (D251).
 - npm's 5 "moderate" security warnings. All come from Preact's build helper (`@preact/preset-vite`), which runs on the computer only and isn't shipped. npm's suggested fix (`--force`) makes breaking changes.
 - Network scanner gaps 3, 4, 7, 8 (later task; gap 6 moved into Stage 5, D44): bare `fetch` without a bracket; `//host` addresses without http; WebRTC and WebTransport; a narrow exception for the service worker.
-- D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size, then light or dark, are now planned before the beta (D200).
+- D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size, and light or dark, are planned before the beta (D200, D251).
   - Accessibility pass: at very large text the header buttons, including "Get help now", run off the right edge. Fix this before or together with following the phone's text size.
 
 ## Not now / before wider release
@@ -471,4 +483,3 @@ Build order (D89, D181; this order wins over any other in this file): the Home b
 
 ## Still open (ask, don't decide)
 A rule for very short cycles (open research task 6).
-A Home button beside the three lines (D213).
