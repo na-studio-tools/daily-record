@@ -190,7 +190,7 @@ Published 28 Dec together with the menu (version e851f7b2). Laptop hand test and
 - "Last backup": hidden without real answers, or when the reminder is due.
 
 ## Notes (D161, D255, D256). Built, NOT PUBLISHED YET
-Laptop hand test and phone check still to do. One optional note a day, not one per question. Nobody reads or checks it, and the app never searches, scores or looks at what is in it.
+Laptop hand test passed 29 Dec (version 60d73bb8). Phone check still to do. One optional note a day, not one per question. Nobody reads or checks it, and the app never searches, scores or looks at what is in it.
 - Files: `src/storage/notes.ts` (saving), `src/notes/noteEditor.ts` (when it saves, and what may be said), `src/notes/appNotes.ts` (the write gate and the watch), `src/notes/rescue.ts` (the temporary copy), `src/notes/noteWords.ts` (the words), `src/notes/noteBox.ts` (the size of the box), `src/notes/NotePage.tsx` and `NoteButton.tsx` (the screens).
 - The button: "+ Day note" or "Day note" on every question, at the right of the status row, and a wide one on "Done", below the empty questions. 44px high; 38px where that row is closed up, still taking taps across 44px. The answers are in the same place with and without it. Named exception to D52: it ignores taps for 0.4 seconds after a screen opens. If the note isn't saved it is amber and says so. A note is never listed as empty.
 - The page: the title gets the focus, and the phone's keyboard opens only when the box is tapped. The box is 5 to 7 lines high, so that "Done" fits on a small phone. It is marked in the same way whenever it is in use, and has no keyboard outline (D212). `autocomplete` is off; spelling and dictation stay as the phone has them.
@@ -204,7 +204,7 @@ Laptop hand test and phone check still to do. One optional note a day, not one p
 - Only the open day's own note is ever shown. No list, and nothing on Home, has a word of one. Test and real notes never mix (D6).
 - The temporary copy (D256), the one named exception to keeping everything in the database. Written only when the app has to reload while a note isn't saved, in the browser's storage for that one tab (`sessionStorage`), with the day and the set. After the reload the app saves it and deletes the copy. It is also deleted if the person clears the note, and after a restore. Never in a backup, the spreadsheet or the history. If it can't be written, the reload screen shows the words, to be copied, and the app doesn't reload by itself.
   - If the stored note has changed since, it is never overwritten. The page shows the stored note, and below it the unsaved words with "Add them to the note" and "Leave them out". If the unsaved change was a clearing, the stored note stays.
-- With two open copies of the app, the last save wins (D151).
+- With two open copies of the app, the last save wins (D151). The upgrade to database version 3 with two copies open has been tried in Chrome (29 Dec, from version e22a7fdc): both copies moved to the new version, and every record already there was unchanged.
 - Known gaps: if someone reloads or closes the app by hand while a note isn't saved, its words are lost. A stuck note holds up answers too, because both write to the history: the reload screen then comes after 5 seconds.
 - Hand-test switches (D48): `&notefailing`, `&notestuck`, `&notechanged`, `&nocopy`.
 
@@ -463,7 +463,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Planned, not built (D8, D110, D111, Home build)
-- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four themes (D199, D203 to D208) are published too (D211). Notes are built, not published yet: see "Notes". Not built: feedback, dark mode. The look: cream background, a theme of three colours (Lavender unless someone chooses another), two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "saved" or "it worked", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
+- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four themes (D199, D203 to D208) are published too (D211). Notes are built and passed the laptop hand test, not published yet: see "Notes". Not built: feedback, dark mode. The look: cream background, a theme of three colours (Lavender unless someone chooses another), two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "saved" or "it worked", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
   - The design is final (D182): "Welcome back. Start with today." after 3 or more missed days; "✓ Saved" above the question; no cycle day or band before the first period start; "5 of 7 days recorded" hidden while that welcome shows; the week starts on Monday.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses. Built (D227, D236): see "Daily reminder".
 - D110: deleting all data comes after the Home build, in its own session.
@@ -474,7 +474,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 Every session still starts with the sync check. Decisions to expect at the next sync check: D257 onwards (D255 and D256 are the notes session, in "Notes"; D183 is covered; D245, D246 and D249 need nothing in the code; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
 Build order (D251, replaces D89 and D181; this order wins over any other in this file). Each is its own session:
   1. Three small changes (D252; published, version e22a7fdc, laptop hand test and phone check passed 29 Dec): the line under the reminder button (D250), a past day's failed save shown on Home (D195, D253, D254), the word check (D84, D174).
-  2. Notes (D161, D255, D256): built, not published yet. The Customise choices, `homeBlocks` and `colour`, joined the backup file with them.
+  2. Notes (D161, D255, D256): built, laptop hand test passed 29 Dec, not published yet; phone check still to do. The Customise choices, `homeBlocks` and `colour`, joined the backup file with them.
   3. Text that follows the phone's text size, with the calendar fix (see the known gaps).
   4. Deleting all data (D110, D111).
   5. The tap bar trial (D64).
