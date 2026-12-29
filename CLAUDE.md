@@ -53,8 +53,9 @@ Privacy by architecture is a core pillar: we never receive your data. No account
 - `bleeding`: one per date; no record = not recorded. Holds the day's three answers as given: anyBleeding (yes/no), value (none, spotting or bleeding; none after a No), periodStart (yes/no; a No is saved and stays answered after a reload, D38). Empty = null. A periodStart Yes adds a confirmed `cycleStarts` entry for that date; anything else removes it, in the same step, with history.
 - `cycleStarts`: confirmed period starts. date, confirmedAt, estimated.
 - `history`: every edit, with old and new value, written in the same step as the change.
-- `notes`: per date or cycle. Planned, not built: the database has no `notes` store yet.
-- `settings`: questionnaire mode, persistent-storage result, schema version.
+- `notes`: one per day (D161, D255). Approved, not built yet.
+- `settings`: the loaded question file (`questionnaire`), and the entries below.
+  - `lastRealInstrumentId`: the instrumentId of the last real question file, so that loading a different one can warn (D6).
   - `lastBackup`: when a backup was last saved on this device (share sheet not cancelled, or a laptop download), and when that backup file was made (D106; an older record has only the first). Kept on the device only: never in a backup, never restored.
   - D46: `persistentStorage` = the browser's answer to `navigator.storage.persist()` (`granted`, `not granted` or `unavailable`) and when it was asked. Asked once, the first time the app runs with the real question file loaded; never in TEST mode; nothing shown to the person.
   - D196, D197: `homeBlocks` = which blocks Home shows, and their order. See "Customise".
@@ -174,7 +175,7 @@ Published 28 Dec together with the menu (version e851f7b2). Laptop hand test and
   - Statuses come from `dayStatus` and the past-days rule (D96). "Today" is the check-in day. Only past days that can be opened are buttons; tapping one shows its date, status and "Open", which has its own 0.4 second guard.
   - The band and "Day 12 of this cycle, from 3 January": from the last confirmed period start to today (`cycleDay`). Never a forecast.
 - D194: after 3 or more empty check-in days before today, with something recorded before them, "Last 7 days", the cycle line and the band are hidden. One function decides it, and the welcome too: `isAfterGap` in `src/home/lastDays.ts`.
-- D195, D253, D254: a past day's failed save (built 29 Dec, laptop hand test passed 29 Dec on version e22a7fdc; not published yet, phone check still to do). An amber box straight below the greeting: "An answer for Sunday 27 December wasn't saved. Open that day to check it." and "Open that day" (outlined). It names the day only.
+- D195, D253, D254: a past day's failed save (published 29 Dec, version e22a7fdc; laptop hand test and phone check passed 29 Dec, but the box itself wasn't tried on a phone, because it needs a failed save). An amber box straight below the greeting: "An answer for Sunday 27 December wasn't saved. Open that day to check it." and "Open that day" (outlined). It names the day only.
   - The notes about failed saves are kept for each day in `src/checkin/daySaves.ts` while the app is open, so a save that fails after its day has closed is noted too. They are kept apart by day and by set of answers, test or real (D6). Never stored.
   - The box goes by the same rule as the one on "Done" (D187). Today's failed save is in the greeting as before, and both can show. With several past days, the newest first, then the next. Two answers on one day: the same sentence.
   - Named exception to D69, D106, D118 and D196: while the box really shows, the backup reminder and "A new version is ready" don't show on Home, because a reload would forget the note. If no box shows, they show as usual.
@@ -238,7 +239,7 @@ Laptop hand test and phone check passed 29 Dec (D233, D234). What VoiceOver says
 Laptop hand test and phone check passed 29 Dec (D237). The choices made while building it are accepted. It works in a Home Screen app on an iPhone: the phone first asks whether to show a calendar invite, then opens the event, then leads back to the app. The event repeats every day, and its alert comes at the chosen time (D253).
 - "Add to my calendar" opens the phone's own calendar with an event ready to add. Its rules are in `src/dailyReminder.ts`, the page is `src/DailyReminderPage.tsx`, and the file is made by the offline worker (`src/offline/sw.js`).
 - It shows only on an iPhone or iPad (an iPad can say it's a Mac, so touch is checked too), and only if the worker in charge says it can make the file. The worker is asked when the menu opens, so the page is drawn once. No answer within a second, as from an older worker, is a no. Everywhere else the page has only the steps.
-- D250 (built 29 Dec, laptop hand test passed 29 Dec on version e22a7fdc; not published yet, phone check still to do): straight below the button, only where the button shows: "Your phone may ask to show a calendar invite from this app's web address. You can allow it." The line never moves: a message comes under it.
+- D250 (published, version e22a7fdc; laptop hand test and phone check passed 29 Dec): straight below the button, only where the button shows: "Your phone may ask to show a calendar invite from this app's web address. You can allow it." The line never moves: a message comes under it.
 - The time starts at 20:00 each time the page opens, and is never stored.
 - A tap waits for saves in progress (`savesDone` in `src/storage/connection.ts`, which leaves the gate open), asks the worker again, then opens the address in the same tab. Another tap does nothing for 2 seconds, or until the person comes back to the page.
 - The two messages, in an amber box under the button and its line: "Choose a time first." and "Nothing was added. You can use the steps below instead." They go at the next tap, or when the time changes. Named exception to D52: "Back" ignores taps for 0.4 seconds when a message appears or goes, because it moves.
@@ -303,7 +304,7 @@ These rules cover the clinician report and the appointment page.
 - e) Public wording is "record your symptoms and share them with your doctor", never "helps you get diagnosed". A "not a medical device" disclaimer is not relied on. Recheck these rules once the report mock-up exists.
 - f) Report (D130–D132, D136, D146, D168–D171), not built: one report for everyone, with its date; fixed headings in a fixed order; every recorded day; plain, formal, direct words a non-specialist can follow (D167); each cycle's length plus the same fixed line; a fixed "What this record doesn't cover" section and a fixed clinician guide, never changed by the ratings; "none reported" and "not answered" look different.
 
-## The word check (D84, D174, D253). Built 29 Dec, not published yet
+## The word check (D84, D174, D253). Built and published 29 Dec
 Laptop hand test passed 29 Dec on version e22a7fdc. It runs on the computer only, so there is nothing to check on a phone.
 `scripts/word-check.ts`, run by `npm test`. It fails if the app's own text uses a banned word: those in rule d above; "woman", "women", "female", "females" (D15); every form of "encrypt" (hard rule 6).
 - It checks every piece of text in `src/`, `index.html` and the styles, labels for screen readers, the page title and the calendar file included. Never comments, names in the code, test files or `private/`. It reads the code with Vite, so there is no new package.
@@ -444,10 +445,10 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D255 onwards (D183 is covered; D245, D246 and D249 need nothing in the code; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D257 onwards (D255 and D256 are the notes session; D183 is covered; D245, D246 and D249 need nothing in the code; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
 Build order (D251, replaces D89 and D181; this order wins over any other in this file). Each is its own session:
-  1. Three small changes (D252; built, laptop hand test passed 29 Dec on version e22a7fdc, not published yet, phone check still to do): the line under the reminder button (D250), a past day's failed save shown on Home (D195, D253, D254), the word check (D84, D174).
-  2. Notes (D161). The Customise choices, `homeBlocks` and `colour`, join the backup file then.
+  1. Three small changes (D252; published, version e22a7fdc, laptop hand test and phone check passed 29 Dec): the line under the reminder button (D250), a past day's failed save shown on Home (D195, D253, D254), the word check (D84, D174).
+  2. Notes (D161, D255, D256): approved, being built. The Customise choices, `homeBlocks` and `colour`, join the backup file then.
   3. Text that follows the phone's text size, with the calendar fix (see the known gaps).
   4. Deleting all data (D110, D111).
   5. The tap bar trial (D64).
