@@ -106,7 +106,7 @@ describe('upgrading a version 1 database (Stage 2–3 test answers on the laptop
     v1.close()
 
     db = await openTrackerDB()
-    expect(db.version).toBe(2)
+    expect(db.version).toBe(3)
     expect(await getRating(db, TEST_SCOPE, DAY, 'item03')).toEqual({
       instrumentId: 'placeholder', date: DAY, itemId: 'item03', value: 4, firstSavedAt: t, lastEditedAt: t,
     })

@@ -294,6 +294,6 @@ describe('last backup time', () => {
 
 describe('D62', () => {
   it('backup and restore leave the database version unchanged', () => {
-    expect(DB_VERSION).toBe(2)
+    expect(DB_VERSION).toBe(3)
   })
 })

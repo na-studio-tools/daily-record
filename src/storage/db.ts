@@ -7,8 +7,10 @@
 // - bleeding:    one record per dataset + date, holding the day's three
 //                bleeding answers as given. No record = not recorded.
 // - cycleStarts: one record per dataset + period start date.
-// - history:     one entry for every change to the three stores above,
-//                with the old and new value, written in the same step.
+// - notes:       one optional note per dataset + date (D161, D255). No record = no note.
+// - history:     one entry for every change to the stores above, with the old
+//                and new value, written in the same step. For a note it only says
+//                whether there was one, never its text (see notes.ts).
 // - settings:    app settings, e.g. the loaded question file (Stage 4).
 //
 // Test answers are kept apart (D6): ratings carry the instrumentId they were
@@ -22,7 +24,7 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb'
 
 export const DB_NAME = 'pmdd-tracker'
-export const DB_VERSION = 2
+export const DB_VERSION = 3
 
 // The instrumentId used by the placeholder TEST items. A real question file
 // may not use it (the loader refuses it).
@@ -78,20 +80,30 @@ export interface CycleStartRecord {
   estimated: boolean // true = not confirmed (no cycle day is shown, D23)
 }
 
-export type HistoryStoreName = 'ratings' | 'bleeding' | 'cycleStarts'
+// A note is not an answer: it never changes how much of a day is answered.
+export interface NoteRecord {
+  dataset: Dataset
+  date: string
+  text: string // exactly as typed. Never empty: clearing a note removes its record.
+  firstSavedAt: string
+  lastEditedAt: string
+}
+
+export type HistoryStoreName = 'ratings' | 'bleeding' | 'cycleStarts' | 'notes'
 
 // What a history entry holds as its old and new value:
 // - ratings:     a number 1–6, or null (empty or not yet saved)
 // - bleeding:    all three answers { anyBleeding, value, periodStart }, or null
 // - cycleStarts: { estimated: true/false }, or null (no period start that day)
-export type HistoryValue = RatingValue | BleedingAnswers | { estimated: boolean } | null
+// - notes:       { hasNote: true }, or null (no note that day). Never the text.
+export type HistoryValue = RatingValue | BleedingAnswers | { estimated: boolean } | { hasNote: true } | null
 
 export interface HistoryRecord {
   id?: number // given by the database
   dataset: Dataset
   instrumentId?: string // ratings only
   store: HistoryStoreName
-  key: string // ratings: "instrumentId|date|itemId"; bleeding and cycleStarts: the date
+  key: string // ratings: "instrumentId|date|itemId"; the others: the date
   oldValue: HistoryValue
   newValue: HistoryValue
   at: string // when the change was saved
@@ -126,12 +138,17 @@ export interface TrackerDB extends DBSchema {
     key: string
     value: SettingRecord
   }
+  notes: {
+    key: [string, string] // [dataset, date]
+    value: NoteRecord
+  }
 }
 
 export type TrackerDatabase = IDBPDatabase<TrackerDB>
 
 type UpgradeTx = IDBPTransaction<TrackerDB, StoreNames<TrackerDB>[], 'versionchange'>
 
+// The stores as they were in version 2. Notes came with version 3: see openTrackerDB.
 function createStores(db: IDBPDatabase<TrackerDB>) {
   const ratings = db.createObjectStore('ratings', { keyPath: ['instrumentId', 'date', 'itemId'] })
   ratings.createIndex('by-instrument-date', ['instrumentId', 'date'])
@@ -150,9 +167,10 @@ async function upgradeFromVersion1(db: IDBPDatabase<TrackerDB>, tx: UpgradeTx) {
   // The old stores have the old shape, so they are read without types here.
   const read = (name: string) =>
     (tx.objectStore(name as 'ratings') as unknown as { getAll(): Promise<Record<string, unknown>[]> }).getAll()
-  const [ratings, bleeding, starts, history] = await Promise.all([
-    read('ratings'), read('bleeding'), read('cycleStarts'), read('history'),
-  ])
+  const ratings = await read('ratings')
+  const bleeding = await read('bleeding')
+  const starts = await read('cycleStarts')
+  const history = await read('history')
   for (const name of ['ratings', 'bleeding', 'cycleStarts', 'history'] as const) db.deleteObjectStore(name)
   createStores(db)
 
@@ -203,10 +221,25 @@ export interface OpenOptions {
 export function openTrackerDB(name: string = DB_NAME, options: OpenOptions = {}): Promise<TrackerDatabase> {
   return openDB<TrackerDB>(name, options.version ?? DB_VERSION, {
     async upgrade(db, oldVersion, _newVersion, tx) {
-      if (oldVersion === 0) createStores(db)
-      else if (oldVersion === 1) await upgradeFromVersion1(db, tx)
-      // From version 2 upwards nothing changes yet. (Versions above 2 are
-      // only used by tests and the hand test, to act as a newer version.)
+      // THE SAFETY CATCH (D256). An upgrade is all or nothing, but only if the browser is
+      // told that it went wrong. An error here would otherwise go unnoticed, and a
+      // half-finished upgrade, with answers missing, would be kept. So any error undoes
+      // the whole upgrade: the database stays as it was, the app says it can't open, and
+      // the next opening tries again.
+      tx.done.catch(() => {}) // opening the database reports a failure itself
+      try {
+        if (oldVersion === 0) createStores(db)
+        else if (oldVersion === 1) await upgradeFromVersion1(db, tx)
+        // Version 3 (D255): one new, empty store. Nothing else is touched.
+        if (oldVersion < 3) db.createObjectStore('notes', { keyPath: ['dataset', 'date'] })
+        // (Versions above 3 are only used by tests and the hand test, to act as a newer version.)
+      } catch {
+        try {
+          tx.abort()
+        } catch {
+          // The browser had already undone it.
+        }
+      }
     },
     blocked() {
       options.blocked?.()
