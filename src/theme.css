@@ -5,14 +5,14 @@
    anything about a rating or a mood:
    the theme's three colours = today, the calendar, what is switched on or chosen,
    the boxes on Home and the drawings, grey = a past day, green = saved, or it
-   worked, amber with a border = something went wrong. */
+   worked, amber with a border = something went wrong.
+   Only the menu's tabs mean nothing at all: they are decoration. */
 
 /* ----- The four themes to choose from, on "Look and feel" (D199, D203 to D208) -----
    Each has the same three colours, and nothing else in the app changes with them:
    strong = the accent for today and "all answered" on the calendar, and in the drawings
             the mug, the notebooks' covers and the leaves,
-   soft   = today's panel, a chosen answer, "partly" on the calendar, and the small menu
-            tab beside "Home",
+   soft   = today's panel, a chosen answer, and "partly" on the calendar,
    second = the boxes "Last 7 days", "Last backup" and the reminder to back up, and in
             the drawings the flower and the ribbons.
    They must stay easy to read: scripts/theme-contrast.test.ts checks them.
@@ -74,13 +74,19 @@
   --main-bg: #1d1b20;
   --main-text: #ffffff;
 
-  /* The menu: the dimmed page beside it, and the small tabs at its edge.
-     The tabs are only decoration. */
+  /* The menu: the dimmed page beside it */
   --dimmed: rgba(29, 27, 32, 0.5);
-  --tab-home: var(--theme-soft);
-  --tab-list: #cbc9c6;
+
+  /* The menu's tabs, from top to bottom, one for each item (D235). Only decoration: no
+     tab colour means anything, and none may be used for anything else. A new menu item
+     gets its own pastel, different from its neighbours. */
+  --tab-home: #cfc2e6;
+  --tab-past-days: #b7cfe9;
   --tab-backup: #b3d0ba;
-  --tab-other: #ead9b9;
+  --tab-daily-reminder: #ebe0a9;
+  --tab-customise: #f3cfae;
+  --tab-question-file: #f2bdb9;
+  --tab-about: #e8bfd6;
 
   /* The calendar on Home: how much of a day is answered, and nothing else. The
      colours never say anything about the answers. */

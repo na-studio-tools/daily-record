@@ -242,9 +242,12 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
   border-radius: 0 0.5556rem 0.5556rem 0;
 }
 .tab-home { background: var(--tab-home); }
-.tab-list { background: var(--tab-list); }
+.tab-past-days { background: var(--tab-past-days); }
 .tab-backup { background: var(--tab-backup); }
-.tab-other { background: var(--tab-other); }
+.tab-daily-reminder { background: var(--tab-daily-reminder); }
+.tab-customise { background: var(--tab-customise); }
+.tab-question-file { background: var(--tab-question-file); }
+.tab-about { background: var(--tab-about); }
 
 /* ----- Question frame (QuestionFrame.tsx): the tab, the panel with the section
    bars, and the bottom bar ----- */
