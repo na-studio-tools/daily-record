@@ -2,8 +2,12 @@
 // look at what they are given and never touch the database or the screen.
 //
 // A backup is the REAL record only (D6): real ratings, bleeding answers,
-// period starts and their history, with every save time. Test answers and
-// their history are never in it.
+// period starts, notes and their history, with every save time. Test answers and
+// test notes, and their history, are never in it. A note's history never holds its
+// text, and a file where it does is refused (D256).
+//
+// Format version 2 (D255) added the notes and the two Customise choices. A version 1 file
+// still restores: it has none of these, so the phone keeps its own choices.
 //
 // It never holds the question file's wording or scale labels (D4, D36): only
 // the loaded file's instrumentId and when it was loaded. After a restore,
@@ -24,16 +28,20 @@ import {
   type HistoryRecord,
   type HistoryStoreName,
   type HistoryValue,
+  type NoteRecord,
   type RatingRecord,
   type SettingRecord,
 } from '../storage/db.ts'
 import { checkInDate } from '../checkin/day.ts'
 import { daysBetween } from '../cycle/cycleDay.ts'
-import type { LastBackup, PersistenceRecord, PersistenceResult } from '../storage/settings.ts'
+import { wholeLayout, type HomeLayout } from '../home/homeBlocks.ts'
+import { knownTheme, type Theme } from '../look/themes.ts'
+import { isBlank, NOTE_LIMIT } from '../storage/notes.ts'
+import { COLOUR_KEY, HOME_BLOCKS_KEY, type LastBackup, type PersistenceRecord, type PersistenceResult } from '../storage/settings.ts'
 import { isBleedingValue, isRatingValue, isValidDate, isValidItemId } from '../storage/validate.ts'
 
 export const BACKUP_FORMAT = 'daily-record-backup'
-export const BACKUP_FORMAT_VERSION = 1
+export const BACKUP_FORMAT_VERSION = 2
 
 // A year of answers with full history is well under 5 MB. Anything far
 // bigger is not a backup from this app.
@@ -50,14 +58,18 @@ export interface Snapshot {
   bleeding: BleedingRecord[]
   cycleStarts: CycleStartRecord[]
   history: HistoryRecord[]
+  notes: NoteRecord[]
   settings: SettingRecord[]
 }
 
 // The settings a backup keeps. Never the question wording or labels.
+// homeBlocks and colour: null = never chosen, damaged, or a version 1 file.
 export interface BackupSettings {
   questionnaire: { instrumentId: string; loadedAt: string } | null
   lastRealInstrumentId: string | null
   persistentStorage: PersistenceRecord | null
+  homeBlocks: HomeLayout | null
+  colour: Theme | null
 }
 
 export interface Backup {
@@ -71,7 +83,7 @@ export interface Backup {
     bleeding: BleedingRecord[]
     cycleStarts: CycleStartRecord[]
     history: HistoryRecord[] // oldest first
-    notes: [] // the notes store isn't built yet, so always empty
+    notes: NoteRecord[]
     settings: BackupSettings
   }
 }
@@ -115,10 +127,18 @@ export function buildBackup(snapshot: Snapshot, now: Date = new Date()): Backup 
       ...(h.instrumentId !== undefined && { instrumentId: h.instrumentId }),
       store: h.store,
       key: h.key,
-      oldValue: h.oldValue,
-      newValue: h.newValue,
+      // Of a note only whether there was one, whatever the entry holds.
+      oldValue: h.store === 'notes' ? hasNote(h.oldValue) : h.oldValue,
+      newValue: h.store === 'notes' ? hasNote(h.newValue) : h.newValue,
       at: h.at,
     }))
+  const notes = snapshot.notes.filter((n) => n.dataset === 'real').map((n) => ({
+    dataset: n.dataset,
+    date: n.date,
+    text: n.text,
+    firstSavedAt: n.firstSavedAt,
+    lastEditedAt: n.lastEditedAt,
+  }))
 
   return {
     format: BACKUP_FORMAT,
@@ -130,11 +150,13 @@ export function buildBackup(snapshot: Snapshot, now: Date = new Date()): Backup 
       bleeding: bleeding.length,
       cycleStarts: cycleStarts.length,
       history: history.length,
-      notes: 0,
+      notes: notes.length,
     },
-    stores: { ratings, bleeding, cycleStarts, history, notes: [], settings: backupSettings(snapshot.settings) },
+    stores: { ratings, bleeding, cycleStarts, history, notes, settings: backupSettings(snapshot.settings) },
   }
 }
+
+const hasNote = (value: HistoryValue): HistoryValue => (value === null ? null : { hasNote: true })
 
 function settingValue(settings: SettingRecord[], key: string): unknown {
   return settings.find((s) => s.key === key)?.value
@@ -156,6 +178,8 @@ function backupSettings(settings: SettingRecord[]): BackupSettings {
     questionnaire,
     lastRealInstrumentId: isNonEmptyString(lastId) ? lastId : null,
     persistentStorage: isPersistenceRecord(persist) ? { result: persist.result, askedAt: persist.askedAt } : null,
+    homeBlocks: wholeLayout(settingValue(settings, HOME_BLOCKS_KEY)),
+    colour: knownTheme(settingValue(settings, COLOUR_KEY)),
   }
 }
 
@@ -186,6 +210,7 @@ export interface BackupSummary {
   dayCount: number // days with any saved rating or bleeding answer
   firstDate: string | null
   lastDate: string | null
+  noteCount: number // a note is not an answer, so it never makes a day count
   instrumentIds: string[] // the question files the ratings were answered under
 }
 
@@ -199,16 +224,17 @@ export function summarizeBackup(backup: Backup): BackupSummary {
     dayCount: sorted.length,
     firstDate: sorted[0] ?? null,
     lastDate: sorted[sorted.length - 1] ?? null,
+    noteCount: backup.stores.notes.length,
     instrumentIds: [...new Set(backup.stores.ratings.map((r) => r.instrumentId))].sort(),
   }
 }
 
-// What the rule below needs to know. Never what the answers are, only whether
-// there are any and when one last changed (D106).
+// What the rule below needs to know. Never what the answers or notes are, only
+// whether there are any and when one last changed (D106, D255).
 export interface ReminderFacts {
-  hasRealAnswers: boolean
+  hasSomething: boolean // a real answer or note
   lastBackup: LastBackup | null
-  lastChangeAt: string | null // when a real answer was last added, changed or cleared
+  lastChangeAt: string | null // when one was last added, changed or cleared
 }
 
 // D69, D190: the reminder shows in two places only, each with its own rule: on Home, and
@@ -216,18 +242,18 @@ export interface ReminderFacts {
 export type ReminderPlace = 'home' | 'done'
 
 // True if the reminder to back up should show on this screen:
-// - never without real answers; always if there has never been a backup;
+// - never without a real answer or note; always if there has never been a backup;
 // - Home: 7 or more days after the last backup;
 // - "Done for today" (D106): from the third check-in day after it, and only if
-//   a real answer has changed since the backup FILE WAS MADE.
+//   a real answer or note has changed since the backup FILE WAS MADE.
 // A backup dated in the future, or a time that can't be read, counts as due:
 // the phone's clock was wrong, so nobody knows how old the backup is.
 export function shouldPromptBackup(
   place: ReminderPlace,
-  { hasRealAnswers, lastBackup, lastChangeAt }: ReminderFacts,
+  { hasSomething, lastBackup, lastChangeAt }: ReminderFacts,
   now: Date = new Date(),
 ): boolean {
-  if (!hasRealAnswers) return false
+  if (!hasSomething) return false
   if (lastBackup === null) return true
   const saved = Date.parse(lastBackup.savedAt)
   const made = Date.parse(lastBackup.fileMadeAt)
@@ -286,12 +312,11 @@ export function parseBackup(text: string, sizeInBytes: number = text.length): Pa
   const ratings = checkList(stores.ratings, 'Rating', checkRating, ratingId, add)
   const bleeding = checkList(stores.bleeding, 'Bleeding answer', checkBleeding, (b) => b.date, add)
   const cycleStarts = checkList(stores.cycleStarts, 'Period start', checkCycleStart, (c) => c.date, add)
-  const history = checkList(stores.history, 'History entry', checkHistory, null, add)
+  const mayHaveNotes = raw.formatVersion >= 2
+  const history = checkList(stores.history, 'History entry', (h) => checkHistory(h, mayHaveNotes), null, add)
+  const notes = checkList(stores.notes, 'Note', (n) => (mayHaveNotes ? checkNote(n) : null), (n) => n.date, add)
 
-  if (!Array.isArray(stores.notes)) add('The backup is missing its notes list.')
-  else if (stores.notes.length > 0) add('The backup holds notes, which this version of the app cannot restore.')
-
-  const settings = checkSettings(stores.settings)
+  const settings = checkSettings(stores.settings, raw.formatVersion)
   if (!settings) add("The backup's settings are not in the expected format.")
 
   const counts = isObject(raw.counts) ? raw.counts : null
@@ -302,8 +327,9 @@ export function parseBackup(text: string, sizeInBytes: number = text.length): Pa
   expectCount('bleeding', bleeding)
   expectCount('cycleStarts', cycleStarts)
   expectCount('history', history)
+  expectCount('notes', notes)
 
-  if (errors.length > 0 || !ratings || !bleeding || !cycleStarts || !history || !settings) {
+  if (errors.length > 0 || !ratings || !bleeding || !cycleStarts || !history || !notes || !settings) {
     return { ok: false, errors: errors.length > 0 ? errors : ['The backup is not in the expected format.'] }
   }
 
@@ -314,8 +340,10 @@ export function parseBackup(text: string, sizeInBytes: number = text.length): Pa
       formatVersion: raw.formatVersion,
       databaseVersion: raw.databaseVersion as number,
       exportedAt: raw.exportedAt as string,
-      counts: { ratings: ratings.length, bleeding: bleeding.length, cycleStarts: cycleStarts.length, history: history.length, notes: 0 },
-      stores: { ratings, bleeding, cycleStarts, history, notes: [], settings },
+      counts: {
+        ratings: ratings.length, bleeding: bleeding.length, cycleStarts: cycleStarts.length, history: history.length, notes: notes.length,
+      },
+      stores: { ratings, bleeding, cycleStarts, history, notes, settings },
     },
   }
 }
@@ -406,17 +434,29 @@ function checkCycleStart(c: unknown): CycleStartRecord | null {
   return { dataset: 'real', date: c.date, confirmedAt: c.confirmedAt, estimated: c.estimated }
 }
 
+function checkNote(n: unknown): NoteRecord | null {
+  if (!isObject(n) || n.dataset !== 'real' || !isValidDate(n.date)) return null
+  if (typeof n.text !== 'string' || isBlank(n.text) || n.text.length > NOTE_LIMIT) return null
+  if (!isIsoTime(n.firstSavedAt) || !isIsoTime(n.lastEditedAt)) return null
+  return { dataset: 'real', date: n.date, text: n.text, firstSavedAt: n.firstSavedAt, lastEditedAt: n.lastEditedAt }
+}
+
 function isHistoryValue(store: HistoryStoreName, v: unknown): v is HistoryValue {
   if (v === null) return true
   if (store === 'ratings') return isRatingValue(v)
   if (store === 'bleeding') return isBleedingAnswers(v)
+  if (store === 'notes') return isObject(v) && v.hasNote === true && Object.keys(v).length === 1 // never any text
   return isObject(v) && typeof v.estimated === 'boolean' && Object.keys(v).length === 1
 }
 
-function checkHistory(h: unknown): HistoryRecord | null {
+// The parts of a note's history entry. One with anything else could hold note text.
+const NOTE_HISTORY_PARTS = ['id', 'dataset', 'store', 'key', 'oldValue', 'newValue', 'at']
+
+function checkHistory(h: unknown, mayHaveNotes: boolean): HistoryRecord | null {
   if (!isObject(h) || h.dataset !== 'real' || !isIsoTime(h.at)) return null
   const store = h.store
-  if (store !== 'ratings' && store !== 'bleeding' && store !== 'cycleStarts') return null
+  if (store !== 'ratings' && store !== 'bleeding' && store !== 'cycleStarts' && store !== 'notes') return null
+  if (store === 'notes' && !(mayHaveNotes && Object.keys(h).every((part) => NOTE_HISTORY_PARTS.includes(part)))) return null
   if (h.id !== undefined && !(typeof h.id === 'number' && Number.isInteger(h.id) && h.id > 0)) return null
   if (!isNonEmptyString(h.key)) return null
   if (!isHistoryValue(store, h.oldValue) || !isHistoryValue(store, h.newValue)) return null
@@ -444,7 +484,9 @@ function checkHistory(h: unknown): HistoryRecord | null {
   }
 }
 
-function checkSettings(s: unknown): BackupSettings | null {
+// A damaged or unknown Customise choice is left out. It must never be the reason that
+// answers can't be restored (D255).
+function checkSettings(s: unknown, formatVersion: number): BackupSettings | null {
   if (!isObject(s)) return null
   const q = s.questionnaire
   let questionnaire: BackupSettings['questionnaire'] = null
@@ -460,6 +502,8 @@ function checkSettings(s: unknown): BackupSettings | null {
     questionnaire,
     lastRealInstrumentId: lastId,
     persistentStorage: persist === null ? null : { result: persist.result, askedAt: persist.askedAt },
+    homeBlocks: formatVersion >= 2 ? wholeLayout(s.homeBlocks) : null,
+    colour: formatVersion >= 2 ? knownTheme(s.colour) : null,
   }
 }
 

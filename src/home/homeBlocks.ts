@@ -25,12 +25,23 @@ export const BLOCK_NAMES: Record<HomeBlock, string> = {
 // names anything but these blocks once each, the order is the normal one. A block is
 // hidden only if the entry clearly says so.
 export function readLayout(stored: unknown): HomeLayout {
-  const entries: { block?: unknown; shown?: unknown }[] = Array.isArray(stored) ? stored.map((entry) => entry ?? {}) : []
+  const entries = entriesOf(stored)
   const named = (block: HomeBlock) => entries.filter((entry) => entry.block === block)
-  const isWhole = entries.length === BLOCKS.length && entries.every((entry) => typeof entry.shown === 'boolean')
-    && BLOCKS.every((block) => named(block).length === 1)
-  const order = isWhole ? entries.map((entry) => entry.block as HomeBlock) : BLOCKS
+  const order = wholeLayout(stored)?.map((entry) => entry.block) ?? BLOCKS
   return order.map((block) => ({ block, shown: !(named(block).length === 1 && named(block)[0].shown === false) }))
+}
+
+// The same for a backup (D255): the entry if it names exactly these blocks, or null. Then
+// a backup leaves it out, and a restore leaves the phone's own choice alone.
+export function wholeLayout(stored: unknown): HomeLayout | null {
+  const entries = entriesOf(stored)
+  const isWhole = entries.length === BLOCKS.length && entries.every((entry) => typeof entry.shown === 'boolean')
+    && BLOCKS.every((block) => entries.filter((entry) => entry.block === block).length === 1)
+  return isWhole ? entries.map(({ block, shown }) => ({ block: block as HomeBlock, shown: shown as boolean })) : null
+}
+
+function entriesOf(stored: unknown): { block?: unknown; shown?: unknown }[] {
+  return Array.isArray(stored) ? stored.map((entry) => entry ?? {}) : []
 }
 
 export function canMove(layout: HomeLayout, block: HomeBlock, direction: Direction): boolean {

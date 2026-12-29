@@ -33,7 +33,7 @@ const bleed = (date: string, answers: Pick<BleedingRecord, 'anyBleeding' | 'valu
   dataset, date, ...answers, firstSavedAt: T1, lastEditedAt: T2,
 })
 const snap = (parts: Partial<Snapshot>): Snapshot => ({
-  ratings: [], bleeding: [], cycleStarts: [], history: [], settings: [], ...parts,
+  ratings: [], bleeding: [], cycleStarts: [], history: [], notes: [], settings: [], ...parts,
 })
 const find = (rows: SpreadsheetRow[], date: string, questionId: string, instrumentId = '') =>
   rows.find((r) => r.date === date && r.questionId === questionId && r.instrumentId === (questionId.startsWith('item') ? instrumentId || 'instrument-a' : ''))!

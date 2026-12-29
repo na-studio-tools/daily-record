@@ -18,7 +18,9 @@ const preview = page.slice(page.indexOf('function Preview()'))
 describe('opening the app', () => {
   it('reads the colour before the first screen, together with the question file', () => {
     expect(app).toMatch(/await Promise\.all\(\[\s*getStoredQuestionnaire\(db\)\.catch\(\(\) => null\),\s*getTheme\(db\)\.catch\(\(\) => NORMAL_THEME\),\s*\]\)\s*showTheme\(theme, document\.documentElement\.classList\)[\s\S]*kind: 'ready', db, questionnaire/)
-    expect(app.match(/showTheme\(/g)).toHaveLength(1)
+    // And once more after a restore, which may have brought the backup's colour (D255).
+    expect(app.match(/showTheme\(/g)).toHaveLength(2)
+    expect(app).toMatch(/onRestored=[\s\S]{0,160}getTheme\(ready\.db\)\.then\(\(theme\) => showTheme\(/)
   })
 })
 

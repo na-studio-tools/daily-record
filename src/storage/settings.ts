@@ -132,10 +132,10 @@ export async function getLastBackup(db: TrackerDatabase): Promise<LastBackup | n
 
 // ----- What's on Home (D196, D197) -----
 // Which blocks Home shows, and their order. It holds no answers, so the TEST items
-// and a real question file share it. For now it is not in a backup (backup.ts copies
-// only the settings it knows), and a restore leaves it alone.
+// and a real question file share it. It is in a backup, and a restore brings it back if the
+// backup has it (D255).
 
-const HOME_BLOCKS_KEY = 'homeBlocks'
+export const HOME_BLOCKS_KEY = 'homeBlocks'
 
 // Damaged or missing: the normal order (see readLayout).
 export async function getHomeLayout(db: TrackerDatabase): Promise<HomeLayout> {
@@ -157,9 +157,9 @@ export async function changeHomeLayout(db: TrackerDatabase, change: LayoutChange
 
 // ----- The colour of the app (D199) -----
 // Holds no answers, so the TEST items and a real question file share it. Like "What's on
-// Home", it is not in a backup for now, and a restore leaves it alone.
+// Home", it is in a backup, and a restore brings it back if the backup has it (D255).
 
-const COLOUR_KEY = 'colour'
+export const COLOUR_KEY = 'colour'
 
 // Damaged or missing: Lavender (see readTheme).
 export async function getTheme(db: TrackerDatabase): Promise<Theme> {

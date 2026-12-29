@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { openTrackerDB, TEST_SCOPE, type Scope, type TrackerDatabase } from '../storage/db.ts'
+import { saveNote } from '../storage/notes.ts'
 import { answerAnyBleeding, answerPeriodStart, saveCycleStart, saveRating } from '../storage/records.ts'
 import { changeHomeLayout, recordBackupMade } from '../storage/settings.ts'
 import { NORMAL_LAYOUT } from './homeBlocks.ts'
@@ -104,6 +105,15 @@ describe('"Last backup", or the reminder (D106, D190)', () => {
     expect(await on(at(23))).toMatchObject({ reminderDue: false, lastBackup: null })
     await recordBackupMade(db, at(20).toISOString(), at(20))
     expect(await on(at(23))).toMatchObject({ reminderDue: false, lastBackup: null })
+  })
+
+  it('a note alone counts like an answer (D255), a TEST note never', async () => {
+    await saveNote(db, 'test', TODAY, 'Test note.', at(23), at(23))
+    expect(await on(at(23))).toMatchObject({ reminderDue: false, lastBackup: null })
+    await saveNote(db, 'real', TODAY, 'Made-up note.', at(23), at(23))
+    expect(await on(at(23))).toMatchObject({ reminderDue: true, lastBackup: null })
+    await recordBackupMade(db, at(22).toISOString(), at(22))
+    expect(await on(at(23))).toMatchObject({ reminderDue: false, lastBackup: '2026-12-22' })
   })
 
   it('never backed up: the reminder', async () => {

@@ -3,29 +3,33 @@
 //
 // Restore rules:
 // - Only the REAL record is restored, and only the real record is replaced.
-//   Test answers on the phone are never touched (D6).
+//   Test answers and test notes on the phone are never touched (D6).
 // - If the phone already holds real records, a restore is refused unless the
 //   caller asks to replace them. (The screen only asks for that after a
 //   safety backup and a second confirmation.) Backups are never merged.
+// - The two Customise choices come back too, if the backup has them. If not, the
+//   phone keeps its own (D255).
 // - The whole restore is one database step: either all of it is saved, or
 //   nothing changes.
 // - The database version doesn't change (D62).
 
 import { buildBackup, type Backup, type Snapshot } from './backup.ts'
 import { PLACEHOLDER_INSTRUMENT_ID, type TrackerDatabase } from '../storage/db.ts'
+import { COLOUR_KEY, HOME_BLOCKS_KEY } from '../storage/settings.ts'
 
 // Reads every store in one read-only step, so the copy is consistent.
 export async function readSnapshot(db: TrackerDatabase): Promise<Snapshot> {
-  const tx = db.transaction(['ratings', 'bleeding', 'cycleStarts', 'history', 'settings'], 'readonly')
-  const [ratings, bleeding, cycleStarts, history, settings] = await Promise.all([
+  const tx = db.transaction(['ratings', 'bleeding', 'cycleStarts', 'history', 'notes', 'settings'], 'readonly')
+  const [ratings, bleeding, cycleStarts, history, notes, settings] = await Promise.all([
     tx.objectStore('ratings').getAll(),
     tx.objectStore('bleeding').getAll(),
     tx.objectStore('cycleStarts').getAll(),
     tx.objectStore('history').getAll(),
+    tx.objectStore('notes').getAll(),
     tx.objectStore('settings').getAll(),
   ])
   await tx.done
-  return { ratings, bleeding, cycleStarts, history, settings }
+  return { ratings, bleeding, cycleStarts, history, notes, settings }
 }
 
 // Reads the database and builds a backup of the real record.
@@ -38,16 +42,18 @@ export interface RealRecordCounts {
   bleeding: number
   cycleStarts: number
   history: number
+  notes: number
 }
 
 // How many real records the phone holds (test records aren't counted).
 export async function countRealRecords(db: TrackerDatabase): Promise<RealRecordCounts> {
-  const tx = db.transaction(['ratings', 'bleeding', 'cycleStarts', 'history'], 'readonly')
-  const [ratings, bleeding, cycleStarts, history] = await Promise.all([
+  const tx = db.transaction(['ratings', 'bleeding', 'cycleStarts', 'history', 'notes'], 'readonly')
+  const [ratings, bleeding, cycleStarts, history, notes] = await Promise.all([
     tx.objectStore('ratings').getAll(),
     tx.objectStore('bleeding').getAll(),
     tx.objectStore('cycleStarts').index('by-dataset').count('real'),
     tx.objectStore('history').getAll(),
+    tx.objectStore('notes').getAllKeys(), // [dataset, date]
   ])
   await tx.done
   return {
@@ -55,17 +61,19 @@ export async function countRealRecords(db: TrackerDatabase): Promise<RealRecordC
     bleeding: bleeding.filter((b) => b.dataset === 'real').length,
     cycleStarts,
     history: history.filter((h) => h.dataset === 'real').length,
+    notes: notes.filter(([dataset]) => dataset === 'real').length,
   }
 }
 
-// True if there are real answers (ratings, bleeding answers or period starts).
-export function hasRealAnswers(counts: RealRecordCounts): boolean {
-  return counts.ratings + counts.bleeding + counts.cycleStarts > 0
+// True if there is something to back up: a real answer (a rating, bleeding answer or
+// period start) or a real note (D255).
+export function hasSomethingToBackUp(counts: RealRecordCounts): boolean {
+  return counts.ratings + counts.bleeding + counts.cycleStarts + counts.notes > 0
 }
 
 // True if the phone holds any real record at all, history included.
 export function hasAnyRealRecord(counts: RealRecordCounts): boolean {
-  return hasRealAnswers(counts) || counts.history > 0
+  return hasSomethingToBackUp(counts) || counts.history > 0
 }
 
 export type RestoreResult = 'restored' | 'blocked'
@@ -79,27 +87,30 @@ export async function restoreBackup(
   backup: Backup,
   options: { replace: boolean },
 ): Promise<RestoreResult> {
-  const tx = db.transaction(['ratings', 'bleeding', 'cycleStarts', 'history', 'settings'], 'readwrite')
+  const tx = db.transaction(['ratings', 'bleeding', 'cycleStarts', 'history', 'notes', 'settings'], 'readwrite')
   const ratings = tx.objectStore('ratings')
   const bleeding = tx.objectStore('bleeding')
   const cycleStarts = tx.objectStore('cycleStarts')
   const history = tx.objectStore('history')
+  const notes = tx.objectStore('notes')
   const settings = tx.objectStore('settings')
 
   try {
     // What real records are on the phone now (checked inside this step, so
     // nothing can be saved in between).
-    const [oldRatings, oldBleeding, oldStarts, oldHistory] = await Promise.all([
+    const [oldRatings, oldBleeding, oldStarts, oldHistory, oldNotes] = await Promise.all([
       ratings.getAll(),
       bleeding.getAll(),
       cycleStarts.index('by-dataset').getAll('real'),
       history.getAll(),
+      notes.getAllKeys(),
     ])
     const realRatings = oldRatings.filter((r) => r.instrumentId !== PLACEHOLDER_INSTRUMENT_ID)
     const realBleeding = oldBleeding.filter((b) => b.dataset === 'real')
     const realHistory = oldHistory.filter((h) => h.dataset === 'real')
+    const realNotes = oldNotes.filter(([dataset]) => dataset === 'real')
     const phoneHasRealRecords =
-      realRatings.length + realBleeding.length + oldStarts.length + realHistory.length > 0
+      realRatings.length + realBleeding.length + oldStarts.length + realHistory.length + realNotes.length > 0
 
     if (phoneHasRealRecords && !options.replace) {
       tx.abort()
@@ -113,6 +124,7 @@ export async function restoreBackup(
       ...realBleeding.map((b) => bleeding.delete([b.dataset, b.date])),
       ...oldStarts.map((c) => cycleStarts.delete([c.dataset, c.date])),
       ...realHistory.map((h) => history.delete(h.id!)),
+      ...realNotes.map((key) => notes.delete(key)),
     ])
 
     // Write the backup's records. add (not put) fails on a repeated key, which
@@ -124,6 +136,7 @@ export async function restoreBackup(
       ...stores.ratings.map((r) => ratings.add({ ...r })),
       ...stores.bleeding.map((b) => bleeding.add({ ...b })),
       ...stores.cycleStarts.map((c) => cycleStarts.add({ ...c })),
+      ...stores.notes.map((n) => notes.add({ ...n })),
     ])
     // The requests are made in order (oldest first) and run in that order.
     const ordered = [...stores.history].sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
@@ -139,6 +152,10 @@ export async function restoreBackup(
     if (lastId && !(await settings.get('lastRealInstrumentId'))) {
       await settings.put({ key: 'lastRealInstrumentId', value: lastId })
     }
+
+    const { homeBlocks, colour } = stores.settings
+    if (homeBlocks) await settings.put({ key: HOME_BLOCKS_KEY, value: homeBlocks })
+    if (colour) await settings.put({ key: COLOUR_KEY, value: colour })
 
     await tx.done
     return 'restored'

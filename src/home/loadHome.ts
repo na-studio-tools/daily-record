@@ -4,7 +4,7 @@
 import { loadRecordedDays, type DayStatus } from '../checkin/pastDays.ts'
 import { localDateText } from '../export/backup.ts'
 import { isBackupReminderDue } from '../export/reminderDue.ts'
-import { countRealRecords, hasRealAnswers } from '../export/restore.ts'
+import { countRealRecords, hasSomethingToBackUp } from '../export/restore.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import type { Scope, TrackerDatabase } from '../storage/db.ts'
 import { getCycleStarts } from '../storage/records.ts'
@@ -20,7 +20,7 @@ export interface HomeRecord {
   calendar: CalendarRecord
   lastSevenDays: string | null
   reminderDue: boolean // the reminder to back up takes the place of "Last backup"
-  lastBackup: string | null // the date it was saved. Real answers only, like the reminder (D6).
+  lastBackup: string | null // the date it was saved. Real answers and notes only, like the reminder (D6).
 }
 
 export async function loadHome(db: TrackerDatabase, questionnaire: Questionnaire, scope: Scope, today: string, now: Date = new Date()): Promise<HomeRecord> {
@@ -41,6 +41,6 @@ export async function loadHome(db: TrackerDatabase, questionnaire: Questionnaire
     calendar: { today, days, band: cycleBand(today, starts, afterGap) },
     lastSevenDays: lastSevenDays(days, today),
     reminderDue,
-    lastBackup: !reminderDue && backup && hasRealAnswers(realRecords) ? localDateText(new Date(backup.savedAt)) : null,
+    lastBackup: !reminderDue && backup && hasSomethingToBackUp(realRecords) ? localDateText(new Date(backup.savedAt)) : null,
   }
 }

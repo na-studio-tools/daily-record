@@ -117,7 +117,7 @@ describe('the backup, the spreadsheet and a restore', () => {
     return { backup: backupText(buildBackup(snapshot, AT)), spreadsheet: spreadsheetCsv(buildSpreadsheetRows(snapshot, '2026-12-19')) }
   }
 
-  it('both files are exactly the same with and without the settings', async () => {
+  it('the backup holds them (D255), the answers in it don\'t change, and the spreadsheet is exactly the same', async () => {
     await saveRating(db, REAL, '2026-12-18', 'item01', 4, AT)
     await answerAnyBleeding(db, 'real', '2026-12-18', false, AT)
     const before = await files()
@@ -125,7 +125,17 @@ describe('the backup, the spreadsheet and a restore', () => {
     await changeHomeLayout(db, { block: 'lastBackup', move: 'up' })
     await saveTheme(db, 'cocoa')
     expect(await db.count('settings')).toBe(2)
-    expect(await files()).toEqual(before)
+    const after = await files()
+    expect(after.spreadsheet).toBe(before.spreadsheet)
+    const [one, other] = [JSON.parse(before.backup), JSON.parse(after.backup)]
+    expect(one.stores.settings).toMatchObject({ homeBlocks: null, colour: null })
+    expect(other.stores.settings).toMatchObject({
+      colour: 'cocoa',
+      homeBlocks: [{ block: 'calendar', shown: false }, { block: 'lastBackup', shown: true }, { block: 'lastSevenDays', shown: true }],
+    })
+    delete one.stores.settings
+    delete other.stores.settings
+    expect(other).toEqual(one)
     expect(before.backup).toContain('item01')
     expect(before.spreadsheet).toContain('item01')
   })

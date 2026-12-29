@@ -27,7 +27,12 @@ export const markOf = (theme: Theme) => `theme-${theme}`
 
 // The stored entry, whatever it holds. Never fails: anything unknown is Lavender.
 export function readTheme(stored: unknown): Theme {
-  return THEMES.find((theme) => theme === stored) ?? NORMAL_THEME
+  return knownTheme(stored) ?? NORMAL_THEME
+}
+
+// The same for a backup (D255): null if it is missing or unknown.
+export function knownTheme(stored: unknown): Theme | null {
+  return THEMES.find((theme) => theme === stored) ?? null
 }
 
 // Changes the whole app at once. marks: the class list of <html>.

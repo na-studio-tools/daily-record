@@ -3,7 +3,8 @@
 // memory and handed to the phone's own share sheet (or downloaded on a
 // laptop). Nothing is uploaded anywhere.
 //
-// Backup: the real record only (D6), never the question wording (D4, D36).
+// Backup: the real record only (D6), notes included (D255), never the question wording
+// (D4, D36).
 // Restore: refused onto a phone that already holds real answers, unless the
 // person chooses "Replace everything on this phone", saves a safety backup
 // first, and confirms a second time. Never merged.
@@ -12,10 +13,11 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { backupFileName, backupText, parseBackup, summarizeBackup, type Backup, type BackupSummary } from './backup.ts'
-import { countRealRecords, hasAnyRealRecord, hasRealAnswers, makeBackup, readSnapshot, restoreBackup } from './restore.ts'
+import { customiseChange, days, range, whatItHolds } from './backupWords.ts'
+import { countRealRecords, hasAnyRealRecord, hasSomethingToBackUp, makeBackup, readSnapshot, restoreBackup } from './restore.ts'
 import { makeCsvFile, makeJsonFile, saveFile, type SaveOutcome } from './saveFile.ts'
 import { buildSpreadsheetRows, spreadsheetCsv, spreadsheetFileName, spreadsheetRange } from './spreadsheet.ts'
-import { checkInDate, dayHeading } from '../checkin/day.ts'
+import { checkInDate } from '../checkin/day.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { appWriteGate } from '../storage/connection.ts'
 import type { TrackerDatabase } from '../storage/db.ts'
@@ -32,7 +34,7 @@ interface Props {
 interface Prepared {
   file: File
   summary: BackupSummary
-  hasAnswers: boolean
+  hasSomething: boolean // an answer or a note
 }
 
 // The spreadsheet file, made ready before the tap. null file = no answers yet.
@@ -47,7 +49,8 @@ type RestoreStep =
   | { step: 'idle' }
   | { step: 'checked'; backup: Backup; summary: BackupSummary; phoneHasRecords: boolean }
   | { step: 'safety'; backup: Backup; summary: BackupSummary; safety: Prepared | null }
-  | { step: 'confirm-replace'; backup: Backup; summary: BackupSummary }
+  // losesNotes: there are notes on the phone, and none in the backup.
+  | { step: 'confirm-replace'; backup: Backup; summary: BackupSummary; losesNotes: boolean }
 
 interface Message {
   kind: 'ok' | 'problem'
@@ -157,7 +160,7 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
         phoneHasRecords: hasAnyRealRecord(counts),
       })
     } catch {
-      setRestoreMessage({ kind: 'problem', lines: ["This phone's answers could not be checked. Nothing was changed."] })
+      setRestoreMessage({ kind: 'problem', lines: ["What's on this phone could not be checked. Nothing was changed."] })
     }
   }
 
@@ -166,11 +169,11 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
       const result = await appWriteGate.run(() => restoreBackup(db, backup, { replace }), 'long')
       if (result === 'blocked') {
         setRestore({ step: 'checked', backup, summary, phoneHasRecords: true })
-        setRestoreMessage({ kind: 'problem', lines: ['This phone now has answers, so nothing was restored.'] })
+        setRestoreMessage({ kind: 'problem', lines: ['This phone now has answers or notes, so nothing was restored.'] })
         return
       }
       setRestore({ step: 'idle' })
-      const lines = [`Restored: answers for ${days(summary.dayCount)}.`]
+      const lines = [`Restored: ${whatItHolds(summary, false)}.`]
       const loadedId = current.mode === 'licensed' ? current.instrumentId : null
       if (summary.instrumentIds.length > 0 && (loadedId === null || !summary.instrumentIds.includes(loadedId))) {
         lines.push('To see these answers in the check-in, open the menu, choose "Question file" and load your file.')
@@ -201,7 +204,7 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
   async function saveSafety(backup: Backup, summary: BackupSummary, safety: Prepared) {
     const outcome = await saveFile(safety.file)
     if (await counted(outcome, safety)) {
-      setRestore({ step: 'confirm-replace', backup, summary })
+      setRestore({ step: 'confirm-replace', backup, summary, losesNotes: safety.summary.noteCount > 0 && summary.noteCount === 0 })
     } else {
       setRestore({ step: 'idle' })
       setRestoreMessage({
@@ -222,21 +225,22 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
 
       <h3>Back up</h3>
       <p class="note">
-        A backup is a file with your answers and when each was saved. It doesn't include the question file or
-        test answers.
+        A backup is a file with your answers, your notes and when each was saved. It also keeps your colour and
+        what's on Home. It doesn't include the question file, or test answers and test notes.
       </p>
+      <p>Anyone who can open the file can read your answers and notes.</p>
       <p>Last backup: <strong>{lastBackupAt ? when(lastBackupAt) : 'never'}</strong></p>
 
       {prepareFailed && (
         <div class="message message-problem" role="status"><p>The backup could not be made. Close this page and try again.</p></div>
       )}
       {!prepared && !prepareFailed && <p class="loading">Getting the backup ready…</p>}
-      {prepared && !prepared.hasAnswers && (
-        <p>There are no answers to back up yet.</p>
+      {prepared && !prepared.hasSomething && (
+        <p>There is nothing to back up yet.</p>
       )}
-      {prepared && prepared.hasAnswers && (
+      {prepared && prepared.hasSomething && (
         <>
-          <p>This backup holds answers for {days(prepared.summary.dayCount)}{range(prepared.summary)}.</p>
+          <p>This backup holds {whatItHolds(prepared.summary)}.</p>
           <p class="note">{WHERE_TO_SAVE}</p>
           <button type="button" class="wide" onClick={() => saveBackup(prepared)}>Save backup</button>
         </>
@@ -245,7 +249,7 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
 
       <h3>Restore from a backup</h3>
       <p class="note">
-        Choose a backup file made by this app. It is read on this device only. Restoring never changes test answers.
+        Choose a backup file made by this app. It is read on this device only. Restoring never changes test answers or test notes.
       </p>
       <input
         ref={picker}
@@ -261,11 +265,12 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
       {restore.step === 'checked' && (
         <div class="restore-step">
           <p>
-            This backup was made on <strong>{when(restore.summary.exportedAt)}</strong>. It holds answers for{' '}
-            {days(restore.summary.dayCount)}{range(restore.summary)}.
+            This backup was made on <strong>{when(restore.summary.exportedAt)}</strong>. It holds{' '}
+            {whatItHolds(restore.summary)}.
           </p>
           {!restore.phoneHasRecords ? (
             <>
+              {customiseChange(restore.backup) && <p>{customiseChange(restore.backup)}</p>}
               <button type="button" class="wide" onClick={() => doRestore(restore.backup, restore.summary, false)}>
                 Restore this backup
               </button>
@@ -274,10 +279,10 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
           ) : (
             <>
               <div class="message message-problem" role="status">
-                <p><strong>This phone already has answers, so this backup can't be restored over them.</strong></p>
+                <p><strong>This phone already has answers or notes, so this backup can't be restored over them.</strong></p>
                 <p>Nothing was changed.</p>
               </div>
-              <button type="button" class="wide secondary" onClick={cancelRestore}>Keep the answers on this phone</button>
+              <button type="button" class="wide secondary" onClick={cancelRestore}>Keep what's on this phone</button>
               <button type="button" class="wide secondary" onClick={() => startReplace(restore.backup, restore.summary)}>
                 Replace everything on this phone…
               </button>
@@ -289,7 +294,7 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
       {restore.step === 'safety' && (
         <div class="restore-step">
           <p>
-            <strong>Step 1 of 2:</strong> first, save a safety backup of the answers on this phone now.
+            <strong>Step 1 of 2:</strong> first, save a safety backup of the answers and notes on this phone now.
           </p>
           <p class="note">{WHERE_TO_SAVE}</p>
           {restore.safety ? (
@@ -310,13 +315,15 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
       {restore.step === 'confirm-replace' && (
         <div class="restore-step">
           <p>
-            <strong>Step 2 of 2:</strong> replace the answers on this phone with the backup made on{' '}
+            <strong>Step 2 of 2:</strong> replace the answers and notes on this phone with the backup made on{' '}
             {when(restore.summary.exportedAt)}?
           </p>
           <p class="note">
-            The answers on this phone now will be removed from the app. Your safety backup keeps a copy of them.
-            Test answers aren't changed.
+            The answers and notes on this phone now will be removed from the app. Your safety backup keeps a copy
+            of them. Test answers and test notes aren't changed.
           </p>
+          {restore.losesNotes && <p>This backup holds no notes, so there will be no notes on this phone afterwards.</p>}
+          {customiseChange(restore.backup) && <p>{customiseChange(restore.backup)}</p>}
           <button type="button" class="wide danger" onClick={() => doRestore(restore.backup, restore.summary, true)}>
             Replace everything
           </button>
@@ -362,7 +369,7 @@ async function prepare(db: TrackerDatabase, kind: 'backup' | 'safety'): Promise<
   return {
     file: makeJsonFile(backupText(backup), backupFileName(now, kind)),
     summary: summarizeBackup(backup),
-    hasAnswers: hasRealAnswers(counts),
+    hasSomething: hasSomethingToBackUp(counts),
   }
 }
 
@@ -391,16 +398,6 @@ function MessageBox({ message }: { message: Message }) {
       {message.lines.map((line, i) => (i === 0 ? <p key={i}><strong>{line}</strong></p> : <p key={i}>{line}</p>))}
     </div>
   )
-}
-
-function days(n: number): string {
-  return n === 1 ? '1 day' : `${n} days`
-}
-
-function range(summary: Pick<BackupSummary, 'firstDate' | 'lastDate'>): string {
-  if (!summary.firstDate || !summary.lastDate) return ''
-  if (summary.firstDate === summary.lastDate) return ` (${dayHeading(summary.firstDate)})`
-  return ` (${dayHeading(summary.firstDate)} to ${dayHeading(summary.lastDate)})`
 }
 
 // A saved time, in the phone's own time zone, e.g. "20 Dec 2026, 18:05".

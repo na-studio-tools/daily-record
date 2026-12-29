@@ -6,15 +6,16 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { backupText, parseBackup, type Backup, type Snapshot } from './backup.ts'
-import { countRealRecords, hasAnyRealRecord, hasRealAnswers, makeBackup, readSnapshot, restoreBackup } from './restore.ts'
+import { countRealRecords, hasAnyRealRecord, hasSomethingToBackUp, makeBackup, readSnapshot, restoreBackup } from './restore.ts'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { DB_VERSION, TEST_SCOPE, openTrackerDB, type Scope, type TrackerDatabase } from '../storage/db.ts'
+import { getNote, saveNote } from '../storage/notes.ts'
 import {
   answerAnyBleeding, answerBleedingKind, answerPeriodStart, removeCycleStart, saveCycleStart, saveRating,
 } from '../storage/records.ts'
 import {
-  getLastBackup, getPersistenceRecord, getStoredQuestionnaire, recordBackupMade, requestPersistenceOnce,
+  changeHomeLayout, getHomeLayout, getLastBackup, getPersistenceRecord, getTheme, saveTheme, getStoredQuestionnaire, recordBackupMade, requestPersistenceOnce,
   storeQuestionnaire,
 } from '../storage/settings.ts'
 
@@ -23,6 +24,8 @@ const B: Scope = { dataset: 'real', instrumentId: 'instrument-b' }
 const t = (n: number) => new Date(Date.UTC(2026, 11, 18, 20, n)) // 18 Dec, 20:00 + n minutes
 // Stands in for licensed wording: it must never appear in a backup.
 const SECRET = 'MADE-UP-WORDING-ZEBRA'
+// Words of a note that were changed or cleared later.
+const DELETED = 'MADE-UP-DELETED-WORDS'
 
 const madeUpRealFile: Questionnaire = {
   ...placeholderQuestionnaire,
@@ -59,6 +62,11 @@ async function fillReal(db: TrackerDatabase) {
   await answerPeriodStart(db, 'real', '2026-12-18', true, t(8))
   await saveCycleStart(db, 'real', '2026-11-20', false, t(9))
   await removeCycleStart(db, 'real', '2026-11-20', t(10))
+  await saveNote(db, 'real', '2026-12-18', 'Made-up note.\n"Slept" badly 🙂', t(11), t(11))
+  await saveNote(db, 'real', '2026-12-19', DELETED, t(12), t(12))
+  await saveNote(db, 'real', '2026-12-19', 'Another.', t(13), t(13)) // changed
+  await saveNote(db, 'real', '2026-12-17', DELETED, t(14), t(14))
+  await saveNote(db, 'real', '2026-12-17', '', t(15), t(15)) // cleared
 }
 
 // Test answers (placeholder items).
@@ -66,6 +74,7 @@ async function fillTest(db: TrackerDatabase) {
   await saveRating(db, TEST_SCOPE, '2026-12-17', 'item01', 2, t(11))
   await answerAnyBleeding(db, 'test', '2026-12-17', true, t(12))
   await answerPeriodStart(db, 'test', '2026-12-17', true, t(13))
+  await saveNote(db, 'test', '2026-12-18', 'Made-up test note.', t(14), t(14))
 }
 
 // The real part of a snapshot, with history ids left out (a restore gives
@@ -76,6 +85,7 @@ function realPart(s: Snapshot) {
     bleeding: s.bleeding.filter((b) => b.dataset === 'real'),
     cycleStarts: s.cycleStarts.filter((c) => c.dataset === 'real'),
     history: s.history.filter((h) => h.dataset === 'real').map(({ id: _id, ...h }) => h),
+    notes: s.notes.filter((n) => n.dataset === 'real'),
   }
 }
 
@@ -85,6 +95,7 @@ function testPart(s: Snapshot) {
     bleeding: s.bleeding.filter((b) => b.dataset === 'test'),
     cycleStarts: s.cycleStarts.filter((c) => c.dataset === 'test'),
     history: s.history.filter((h) => h.dataset === 'test'),
+    notes: s.notes.filter((n) => n.dataset === 'test'),
   }
 }
 
@@ -108,13 +119,14 @@ describe('a full round trip', () => {
     expect(after).toEqual(before)
     expect(after.ratings).toHaveLength(3)
     expect(after.history.length).toBeGreaterThan(5)
+    expect(after.notes.map((n) => [n.date, n.text])).toEqual([['2026-12-18', 'Made-up note.\n"Slept" badly 🙂'], ['2026-12-19', 'Another.']])
   })
 
   it('brings no test answers across (D6)', async () => {
     await fillReal(phone)
     await fillTest(phone)
     await restoreBackup(other, await backupThroughFile(phone), { replace: false })
-    expect(testPart(await readSnapshot(other))).toEqual({ ratings: [], bleeding: [], cycleStarts: [], history: [] })
+    expect(testPart(await readSnapshot(other))).toEqual({ ratings: [], bleeding: [], cycleStarts: [], history: [], notes: [] })
   })
 
   it('keeps an empty (cleared) rating empty, never 0', async () => {
@@ -136,6 +148,72 @@ describe('a full round trip', () => {
     await fillReal(phone)
     await recordBackupMade(phone, t(29).toISOString(), t(30))
     expect(backupText(await makeBackup(phone))).not.toMatch(/lastBackup|fileMadeAt/)
+  })
+})
+
+describe('notes in a backup (D255, D256)', () => {
+  it('words that were changed or cleared are not in it, and history never has a word of a note', async () => {
+    await fillReal(phone)
+    const text = backupText(await makeBackup(phone))
+    expect(text).not.toContain(DELETED)
+    const history = JSON.parse(text).stores.history.filter((h: { store: string }) => h.store === 'notes')
+    expect(history.map((h: { key: string; newValue: unknown }) => [h.key, h.newValue])).toEqual([
+      ['2026-12-18', { hasNote: true }], ['2026-12-19', { hasNote: true }], ['2026-12-19', { hasNote: true }],
+      ['2026-12-17', { hasNote: true }], ['2026-12-17', null],
+    ])
+  })
+
+  it('a phone with only a note is blocked too, and nothing changes', async () => {
+    await fillReal(phone)
+    await saveNote(other, 'real', '2026-12-20', 'Only here.', t(20), t(20))
+    await other.clear('history')
+    const before = await readSnapshot(other)
+    expect(hasAnyRealRecord(await countRealRecords(other))).toBe(true)
+    expect(await restoreBackup(other, await backupThroughFile(phone), { replace: false })).toBe('blocked')
+    expect(await readSnapshot(other)).toEqual(before)
+  })
+
+  it('"Replace everything" replaces real notes too, and leaves test notes alone', async () => {
+    await fillReal(phone)
+    await fillTest(other)
+    await saveNote(other, 'real', '2026-12-20', 'Only here.', t(20), t(20))
+    await saveNote(other, 'real', '2026-12-18', 'Another version.', t(20), t(20))
+    expect(await restoreBackup(other, await backupThroughFile(phone), { replace: true })).toBe('restored')
+    expect(await getNote(other, 'real', '2026-12-20')).toBeUndefined()
+    expect((await getNote(other, 'real', '2026-12-18'))?.text).toContain('Slept')
+    expect((await getNote(other, 'test', '2026-12-18'))?.text).toBe('Made-up test note.')
+  })
+
+  it('if a note fails part-way, nothing changes', async () => {
+    await fillReal(phone)
+    await fillReal(other)
+    await saveTheme(other, 'matcha')
+    const before = await readSnapshot(other)
+    const backup = await backupThroughFile(phone)
+    const broken: Backup = { ...backup, stores: { ...backup.stores, notes: [...backup.stores.notes, backup.stores.notes[0]] } }
+    await expect(restoreBackup(other, broken, { replace: true })).rejects.toBeTruthy()
+    expect(await readSnapshot(other)).toEqual(before)
+  })
+})
+
+describe('the two Customise choices (D255)', () => {
+  it('come back with the backup, also over the phone\'s own', async () => {
+    await fillReal(phone)
+    await saveTheme(phone, 'cocoa')
+    const layout = await changeHomeLayout(phone, { block: 'calendar', shown: false })
+    await saveTheme(other, 'matcha')
+    await restoreBackup(other, await backupThroughFile(phone), { replace: false })
+    expect(await getTheme(other)).toBe('cocoa')
+    expect(await getHomeLayout(other)).toEqual(layout)
+  })
+
+  it('a backup without them leaves the phone\'s own alone', async () => {
+    await fillReal(phone)
+    await saveTheme(other, 'matcha')
+    const layout = await changeHomeLayout(other, { block: 'calendar', shown: false })
+    await restoreBackup(other, await backupThroughFile(phone), { replace: false })
+    expect(await getTheme(other)).toBe('matcha')
+    expect(await getHomeLayout(other)).toEqual(layout)
   })
 })
 
@@ -247,8 +325,8 @@ describe('counting real records', () => {
   it('ignores test answers', async () => {
     await fillTest(phone)
     const counts = await countRealRecords(phone)
-    expect(counts).toEqual({ ratings: 0, bleeding: 0, cycleStarts: 0, history: 0 })
-    expect(hasRealAnswers(counts)).toBe(false)
+    expect(counts).toEqual({ ratings: 0, bleeding: 0, cycleStarts: 0, history: 0, notes: 0 })
+    expect(hasSomethingToBackUp(counts)).toBe(false)
     expect(hasAnyRealRecord(counts)).toBe(false)
   })
 
@@ -259,13 +337,16 @@ describe('counting real records', () => {
     expect(counts.bleeding).toBe(1)
     expect(counts.cycleStarts).toBe(1)
     expect(counts.history).toBeGreaterThan(5)
-    expect(hasRealAnswers(counts)).toBe(true)
+    expect(counts.notes).toBe(2)
+    expect(hasSomethingToBackUp(counts)).toBe(true)
   })
 
   it('history alone is a real record, but not a real answer (no backup reminder for it)', () => {
-    const counts = { ratings: 0, bleeding: 0, cycleStarts: 0, history: 2 }
-    expect(hasRealAnswers(counts)).toBe(false)
+    const counts = { ratings: 0, bleeding: 0, cycleStarts: 0, history: 2, notes: 0 }
+    expect(hasSomethingToBackUp(counts)).toBe(false)
     expect(hasAnyRealRecord(counts)).toBe(true)
+    // A note alone is both (D255).
+    expect(hasSomethingToBackUp({ ...counts, history: 0, notes: 1 })).toBe(true)
   })
 })
 

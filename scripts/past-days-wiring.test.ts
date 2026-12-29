@@ -85,7 +85,7 @@ describe("today's check-in stays open underneath a past day (D194)", () => {
     expect(app).toContain('const answerSet = scope ? `${scope.dataset}|${scope.instrumentId}|${replaced}` : \'\'')
     expect(app).toMatch(/const replaceCheckIns = \(\) => \{\s*setPlace\(\(p\) => answersReplaced\(p, new Date\(\)\)\)\s*setReplaced\(\(n\) => n \+ 1\)/)
     expect(app).toMatch(/onChanged=\{\(loaded\) => \{\s*replaceCheckIns\(\)/)
-    expect(app).toContain('onRestored={replaceCheckIns}')
+    expect(app).toMatch(/onRestored=\{\(\) => \{\s*replaceCheckIns\(\)/)
   })
 
   it('Home knows about today\'s saves only from today\'s check-in', () => {

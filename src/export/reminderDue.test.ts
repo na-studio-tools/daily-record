@@ -4,6 +4,7 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openTrackerDB, TEST_SCOPE, type RatingValue, type Scope, type TrackerDatabase } from '../storage/db.ts'
+import { saveNote } from '../storage/notes.ts'
 import { answerAnyBleeding, saveRating } from '../storage/records.ts'
 import { recordBackupMade } from '../storage/settings.ts'
 import { isBackupReminderDue, lastRealChangeAt } from './reminderDue.ts'
@@ -47,6 +48,17 @@ describe('"Done for today", three days after a backup', () => {
     expect(await isBackupReminderDue(db, 'done', THURSDAY)).toBe(false)
   })
 
+  it.each([['added', [22]], ['changed', [21, 22]], ['cleared', [21, 0]]])('is due if a note was %s (D255)', async (_, days) => {
+    // 0 = cleared on Tuesday.
+    for (const day of days) await saveNote(db, 'real', MONDAY, day === 0 ? '' : `Note ${day}.`, on(day || 22, 20), on(day || 22, 20))
+    expect(await isBackupReminderDue(db, 'done', THURSDAY)).toBe(true)
+  })
+
+  it('a TEST note never counts (D6)', async () => {
+    await saveNote(db, 'test', MONDAY, 'Test note.', on(22), on(22))
+    expect(await isBackupReminderDue(db, 'done', THURSDAY)).toBe(false)
+  })
+
   it('does not depend on what the answer is', async () => {
     for (const value of [1, 2, 3, 4, 5, 6] as RatingValue[]) {
       await saveRating(db, A, '2026-12-22', 'item02', value, on(22, 20, value))
@@ -59,6 +71,15 @@ describe('"Done for today", three days after a backup', () => {
     await recordBackupMade(db, on(24, 20).toISOString(), on(24, 20, 1))
     expect(await isBackupReminderDue(db, 'done', on(29))).toBe(false)
   })
+})
+
+it('a note alone is something to back up, on both screens (D255)', async () => {
+  await db.clear('ratings')
+  await db.clear('history')
+  await db.clear('settings')
+  expect(await isBackupReminderDue(db, 'done', on(22))).toBe(false)
+  await saveNote(db, 'real', MONDAY, 'Only a note.', on(22), on(22))
+  expect([await isBackupReminderDue(db, 'done', on(22)), await isBackupReminderDue(db, 'home', on(22))]).toEqual([true, true])
 })
 
 it('Home has its own rule: 7 days, changes or not', async () => {

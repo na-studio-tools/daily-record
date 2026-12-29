@@ -389,7 +389,11 @@ export function App() {
         <BackupPage
           db={ready.db}
           current={ready.questionnaire}
-          onRestored={replaceCheckIns}
+          onRestored={() => {
+            replaceCheckIns()
+            // The backup may have brought its colour (D255).
+            getTheme(ready.db).then((theme) => showTheme(theme, document.documentElement.classList)).catch(() => {})
+          }}
           onClose={back}
         />
       )}
