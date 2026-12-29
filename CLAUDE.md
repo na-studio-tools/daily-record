@@ -26,7 +26,7 @@ TypeScript + Vite + Preact. `idb` for IndexedDB. Vitest for tests. A hand-writte
 5. The questionnaire item file lives in `private/`, which is git-ignored. Do not open, copy or quote anything in `private/`. Use placeholder items (`item01`, `item02`…) in code and tests. The real questions are never bundled into the build; they are loaded onto the device while the app is running.
 6. Never describe storage as encrypted. It isn't.
 7. Say "people with menstrual cycles", not "women". Don't imply everyone gets worse before a period.
-8. D55: Nothing personal or identifying goes into the repository's content (files, comments, tests, commit messages). The only exception is the GitHub account name and noreply address that GitHub itself shows on commits and Actions runs (D54). Nothing in the repo may suggest that anyone involved uses the app (D43).
+8. D55: Nothing personal or identifying goes into the repository's content (files, comments, tests, commit messages). The only exception is the GitHub account name and noreply address that GitHub itself shows on commits and Actions runs (D54), and one named exception (D218, D221): on "About this app", the text may give the maker's first name in its opening line, and the maker's full name, degree and university in the bio at its end. Later, the full name may also be on the page for clinicians (not built). Nowhere else: never in a comment, a test, a commit message or this file, which say "the maker's bio". Nothing in the repo may suggest that anyone involved uses the app (D43).
 9. Never put real health data in any design tool, artifact or outside service. Use mock data only, clearly labelled MOCK (D30).
 10. D18: the clinician covered by D18 is never named in anything public: no file (this one included), comment, test or commit message. Refer to "D18" only.
 11. D173: the app may only store answers, pass them on unchanged, show fixed information, and give counts that are easy to check by hand. Anything else needs a decision first.
@@ -174,8 +174,8 @@ Published 28 Dec together with the menu (version e851f7b2). Laptop hand test and
 - "Last 7 days": "5 of 7 days recorded", or in the record's first week "2 days recorded". Any answer counts, bleeding included; a cleared day doesn't. Hidden at 0.
 - "Last backup": hidden without real answers, or when the reminder is due.
 
-## Customise: "What's on Home" (D196, D197). Built 28 Dec, not published
-Laptop hand test passed 28 Dec (D198); phone check still to do. The five choices made while building it are accepted (D198) and are in the rules below. The page is `src/CustomisePage.tsx`; its rules are pure functions in `src/home/homeBlocks.ts`. The way to "Look and feel" is above it (D199).
+## Customise: "What's on Home" (D196, D197). Published (version 246a3bdc)
+Laptop hand test passed 28 Dec (D198); phone check passed 29 Dec (D211). What VoiceOver says here is still unchecked. The five choices made while building it are accepted (D198) and are in the rules below. The page is `src/CustomisePage.tsx`; its rules are pure functions in `src/home/homeBlocks.ts`. The way to "Look and feel" is above it (D199).
 - Three blocks can be hidden, or moved up and down: Calendar, Last 7 days, Last backup. That is the normal order, all shown, until someone changes it. The welcome and today's check-in always stay at the top.
 - Home follows the stored order and leaves out what is hidden. A due backup reminder, or "A new version is ready", always shows straight below the greeting, whatever is hidden. "Last 7 days" and "Last backup" are side by side when nothing that shows is between them; otherwise each takes the full width. A block with nothing to show today, such as after a gap, counts as not showing.
 - Accepted (D197): hiding the calendar also hides the cycle day line, which is inside it. "Shown" on a block that isn't on Home at the moment, such as "Last 7 days" after a gap, has no explanation.
@@ -188,8 +188,8 @@ Laptop hand test passed 28 Dec (D198); phone check still to do. The five choices
 - Not in the backup or the spreadsheet for now, and a restore doesn't change it. It joins the backup when notes give that file a new version (D73, D161, D196).
 - When a new block is added to Home, decide what happens to the order people have already chosen: today, an entry that doesn't name every block goes back to the normal order.
 
-## Look and feel (D199, D201, D203 to D208). Built 28 Dec, not published
-Laptop hand test passed (D209); phone check still to do. The four themes are accepted as built, including the five choices made while building them (D209). It changes D196: the four themes are built, light only. Dark mode still waits, and the page doesn't mention it.
+## Look and feel (D199, D201, D203 to D208). Published (version 246a3bdc)
+Laptop hand test passed (D209); phone check passed 29 Dec, grey past days included (D211). What VoiceOver says here is still unchecked. The four themes are accepted as built, including the five choices made while building them (D209). It changes D196: the four themes are built, light only. Dark mode still waits, and the page doesn't mention it.
 - Opened from the black card at the top of Customise, that page's one black button. "Back" returns to Customise. The page is `src/look/LookPage.tsx`; its rules are in `src/look/themes.ts`.
 - Four themes, in this order: Lavender (the normal one), Matcha, Cocoa, Blueberry. Their IDs in the code and in the stored choice are `lavender`, `matcha`, `cocoa` and `blueberry`. Once this is published, a name can change but an ID never does.
 - A theme is three colours. Their values are only in `src/theme.css`, one block for each theme, so a designer can change them in one place. Nothing else changes with the theme:
@@ -210,8 +210,8 @@ Laptop hand test passed (D209); phone check still to do. The four themes are acc
   - Lavender's second colour, a sage, is close to the green of "it worked".
   - Cocoa: "all answered" days are a reddish brown, and many period apps mark period days in red or pink. Its two pale colours are the closest to the past-day grey, together with Lavender's sage.
 
-## Page titles (D200, D201). Built 28 Dec, not published
-Laptop hand test passed (D209); phone check still to do.
+## Page titles (D200, D201). Published (version 246a3bdc)
+Laptop hand test passed (D209); phone check passed 29 Dec (D211).
 - Customise, "Look and feel", "Back up and export", "Question file", "About this app" and "Get help now": the title is 29px, starts at the same height on each page, and has 16px below it (24px on "Get help now"). One rule in `src/index.css` (`.screen > h2`). The fonts are as before: serif on the first five, the device's own on "Get help now" (D186).
 - "Get help now": its two lines are 20px, 24px apart, and "Back" is 60px high with bold 19px words. The words, links and order are unchanged (D70), and so is the empty top row (D88). It fits a 375 by 647 screen without scrolling.
 - "Past days" and "All questions" keep their smaller titles, because those sit in a pinned bar. The questions, Home and "Done" are unchanged.
@@ -260,7 +260,7 @@ These rules cover the clinician report and the appointment page.
 - a) The report always shows the raw daily ratings.
 - b) Only simple, checkable counts: days rated, and how often each item was rated at each level. No scores, thresholds, comparisons between the premenstrual and post-period weeks, or "meets criteria" statements. D9's minimum number of rated days still applies: it describes how complete the record is, not the symptoms.
 - c) ICD-11 headings are layout labels only, with no tick, verdict or summary against them.
-- d) User-facing text in the app and report never uses diagnose, detect, predict or their other forms (such as "diagnosis"), "screening", "screened", "screen for", or "meets criteria". These go on the banned-words list (D84, planned, not built). Also banned: finds, spots, measures, triage, symptom checker, prognosis, "risk of". Whole words only. An approved list holds the exact sentences and titles that may use them (D174).
+- d) User-facing text in the app and report never uses diagnose, detect, predict or their other forms (such as "diagnosis"), "screening", "screened", "screen for", or "meets criteria". These go on the banned-words list (D84, planned, not built). Also banned: finds, spots, measures, triage, symptom checker, prognosis, "risk of". Whole words only. An approved list holds the exact sentences and titles that may use them (D174). When the word check is built, that list needs this whole sentence, from "About this app": "It doesn't diagnose anything, and it doesn't replace your doctor." Only that sentence, in full.
 - e) Public wording is "record your symptoms and share them with your doctor", never "helps you get diagnosed". A "not a medical device" disclaimer is not relied on. Recheck these rules once the report mock-up exists.
 - f) Report (D130–D132, D136, D146, D168–D171), not built: one report for everyone, with its date; fixed headings in a fixed order; every recorded day; plain, formal, direct words a non-specialist can follow (D167); each cycle's length plus the same fixed line; a fixed "What this record doesn't cover" section and a fixed clinician guide, never changed by the ratings; "none reported" and "not answered" look different.
 
@@ -387,16 +387,22 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Planned, not built (D8, D110, D111, Home build)
-- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four themes (D199, D203 to D208) are built, not published. Not built: notes, feedback, dark mode. The look: cream background, a theme of three colours (Lavender unless someone chooses another), two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "saved" or "it worked", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
+- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four themes (D199, D203 to D208) are published too (D211). Not built: notes, feedback, dark mode. The look: cream background, a theme of three colours (Lavender unless someone chooses another), two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "saved" or "it worked", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
   - The design is final (D182): "Welcome back. Start with today." after 3 or more missed days; "✓ Saved" above the question; no cycle day or band before the first period start; "5 of 7 days recorded" hidden while that welcome shows; the week starts on Monday.
-- D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses.
+- D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses. How: D226 to D232, next.
+- Decided, not built (D212, D223, D227, D229 to D231): no box around titles or the three lines when using touch; "Why I made this app" on "About this app"; the "Daily reminder" page, with the steps for doing it by hand.
+- The button on "Daily reminder" (D226, D228, D229): planned, not built, and still to be decided (D232). Don't start it, or a trial page for it, without the owner's yes.
+  - The idea: on an iPhone or iPad only, the offline worker makes a calendar file on the device, at one fixed address with only a time and a start date in it. That would be a named exception to D105 rule 4. Everywhere else the page keeps only the steps.
+  - Why it is still open: one developer reports that a calendar file opened this way in a Home Screen app leaves a blank page with no way back. Nobody has reported trying it on an iPhone with a file made by an offline worker. The app couldn't notice a blank page.
+  - Accepted for when it is built (D232): the worker is asked again immediately before the page is left, though it could still go in between, and then the time and date would reach the host. The alert inside the file has the description "Daily check-in", because the calendar standard asks for one; the event itself has none. The address contains the app's own folder.
+  - The words for "it didn't work" and for an empty time aren't approved yet.
 - D110: deleting all data comes after the Home build, in its own session.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D210 onwards (D183 is covered; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
-Build order (D89, D181; this order wins over any other in this file): the Home build (published: D186 to D190, D193, D194), "What's on Home" and the four themes (built, not published: D196 to D199, D201, D203 to D208), the calendar reminder button (D8, D179), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
-- D200: everything on the final mock-up is finished before the beta. The page titles are built, not published. Still to build, each in its own session and in this order: notes (the Customise choices, `homeBlocks` and `colour`, join the backup file then), text that follows the phone's text size, then light or dark. The beta version of Feedback comes just before the beta. D202: where notes, text size and light or dark fit in the build order is decided at the review, by 3 Jan. Until then the calendar reminder button comes next, then the tap bar trial (D64).
+Every session still starts with the sync check. Decisions to expect at the next sync check: D233 onwards (D183 is covered; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Build order (D89, D181; this order wins over any other in this file): the Home build (published: D186 to D190, D193, D194), "What's on Home" and the four themes (published: D196 to D199, D201, D203 to D208, D211), the "Daily reminder" page (D227) and perhaps its button (D8, D179, D232), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
+- D200: everything on the final mock-up is finished before the beta. The page titles are published (D211). Still to build, each in its own session and in this order: notes (the Customise choices, `homeBlocks` and `colour`, join the backup file then), text that follows the phone's text size, then light or dark. The beta version of Feedback comes just before the beta. D202: where notes, text size and light or dark fit in the build order is decided at the review, by 3 Jan. Until then the "Daily reminder" page comes next, then the tap bar trial (D64).
 - D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
 - D91: the design-review skill is added: `.claude/skills/low-burden-design-review/SKILL.md`. When to use it: D107.
 - D92: test deleting only with made-up answers, in a guest or private window.
@@ -437,3 +443,5 @@ Build order (D89, D181; this order wins over any other in this file): the Home b
 
 ## Still open (ask, don't decide)
 A rule for very short cycles (open research task 6).
+A Home button beside the three lines (D213).
+The button on "Daily reminder" (D232): see "Planned, not built".
