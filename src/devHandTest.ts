@@ -23,6 +23,8 @@
 //   &stuck         no save or read ever finishes.
 //   &failing       every save fails, but the day can still be read.
 //   &broken        every save and every read fails.
+//   &late          only the third save fails, after 3 seconds: time to go Home first (D195).
+//                  Every other save works.
 
 import { EXPECTED_ITEMS } from './questions/loadQuestions.ts'
 import { placeholderQuestionnaire } from './questions/placeholderItems.ts'
@@ -40,7 +42,7 @@ export interface HandTestOptions {
   gapDays: number
   clock: string | null // "2200", or null for the real time
   awayHours: number // 0 = the clock doesn't jump
-  trouble: 'stuck' | 'failing' | 'broken' | null
+  trouble: 'stuck' | 'failing' | 'broken' | 'late' | null
   backedUpDaysAgo: number // 0 = no made-up backup
 }
 
@@ -63,7 +65,7 @@ export function readHandTestOptions(search: string): HandTestOptions | null {
     gapDays: /^[1-9]\d?$/.test(gap) ? Number(gap) : 0,
     clock: /^([01]\d|2[0-3])[0-5]\d$/.test(clock) ? clock : null,
     awayHours: /^[1-9]\d?$/.test(away) ? Number(away) : 0,
-    trouble: (['stuck', 'failing', 'broken'] as const).find((name) => params.has(name)) ?? null,
+    trouble: (['stuck', 'failing', 'broken', 'late'] as const).find((name) => params.has(name)) ?? null,
     backedUpDaysAgo: /^[1-9]\d?$/.test(backedUp) ? Number(backedUp) : 0,
   }
 }
@@ -190,6 +192,8 @@ export async function addMadeUpBackup(db: TrackerDatabase, { backedUpDaysAgo }: 
 }
 
 const GOOD_SAVES = 2
+const LATE_MS = 3000
+interface Slow { abort: () => void; objectStore: (name: 'ratings') => { count: () => Promise<number> } }
 
 // The database as the app sees it, with the trouble asked for (D147).
 export function withTrouble(db: TrackerDatabase, { dbName, trouble }: HandTestOptions): TrackerDatabase {
@@ -205,6 +209,13 @@ export function withTrouble(db: TrackerDatabase, { dbName, trouble }: HandTestOp
     const again = (): Promise<void> => settings.get('none').then(again, () => {})
     void again()
   }
+  // One save that takes its time, then is undone as a whole, as when the browser cancels it.
+  const failLate = <T extends Slow>(store: 'ratings', save: T): T => {
+    const end = performance.now() + LATE_MS
+    const again = (): Promise<void> => save.objectStore(store).count().then(() => (performance.now() < end ? again() : save.abort()))
+    again().catch(() => {})
+    return save
+  }
   return new Proxy(db, {
     get(target, name) {
       const value = Reflect.get(target, name, target)
@@ -214,7 +225,8 @@ export function withTrouble(db: TrackerDatabase, { dbName, trouble }: HandTestOp
           if (mode === 'readwrite') saves++
           if (saves > GOOD_SAVES && (trouble === 'broken' || (trouble === 'failing' && mode === 'readwrite'))) refuse()
           if (saves === GOOD_SAVES + 1 && trouble === 'stuck' && mode === 'readwrite') holdForEver()
-          return target.transaction(stores, mode)
+          const save = target.transaction(stores, mode)
+          return saves === GOOD_SAVES + 1 && trouble === 'late' && mode === 'readwrite' ? failLate([stores].flat()[0], save) : save
         }
       }
       if (trouble === 'broken' && typeof name === 'string' && name.startsWith('get')) {

@@ -1,9 +1,9 @@
 // The reads and saves of one open check-in (D147). It ends when the check-in is
 // replaced: another day, another question file, or a restored backup. From then
-// on a late result does nothing, so it can't change the screen of the new day.
+// on a late result does nothing on screen, so it can't change that of the new day.
 //
-// One thing carries on after that: a save still in progress is watched until
-// it finishes, because the answer was given and may be lost.
+// Two things carry on after that, because the answer was given and may be lost: a save
+// still in progress is watched until it finishes, and how it ended is noted (D195).
 
 import type { WriteGate } from '../storage/connection.ts'
 import type { Watch } from '../storage/stuck.ts'
@@ -11,6 +11,7 @@ import type { DayAnswers } from './flow.ts'
 
 // What the screen is told about a save.
 export interface SaveScreen {
+  ended: (worked: boolean) => void // first, and even if the check-in has been replaced
   saved: () => void
   failed: () => void
   stored: (answers: DayAnswers) => void // after a failure: what is really saved
@@ -65,6 +66,7 @@ export function createOpenDay(parts: {
       watch(saving)
       const mine = kept ? ++newest : 0
       const result = await saving.then((saved) => ({ saved }), () => null)
+      screen.ended(result !== null)
       if (!isOpen) return
       if (result) {
         if (kept && mine === newest) kept(result.saved)

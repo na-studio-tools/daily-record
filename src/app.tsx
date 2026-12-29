@@ -20,6 +20,7 @@ import { CheckIn, type CheckInControls } from './checkin/CheckIn.tsx'
 import {
   answersReplaced, appOpened, changeAnAnswer, comeBack, goBack, goHome, openPage, openPastDay, openToday, type Page, type Place,
 } from './checkin/comingBack.ts'
+import { createDaySaves } from './checkin/daySaves.ts'
 import { PastDaysPage } from './checkin/PastDaysPage.tsx'
 import { createTapGuard } from './checkin/tapGuard.ts'
 import { CustomisePage } from './CustomisePage.tsx'
@@ -75,6 +76,10 @@ export function App() {
   // Today's check-in stays open underneath Home and a past day. What Home needs from it:
   const todayControls = useRef<CheckInControls>(null)
   const [todaySaves, setTodaySaves] = useState({ saving: false, failed: false })
+  // What may be said about each day's saves. Kept here, because a past day closes when the
+  // person leaves it, and a save can fail after that (D195). Drawn again when one ends.
+  const [daySaves] = useState(() => createDaySaves())
+  const [, saveEnded] = useState(0)
   // Month or week, on Home's calendar. Kept until the app closes, and not stored (D190).
   const [calendarTab, setCalendarTab] = useState<CalendarTab>('month')
   // When the app has just started, Home doesn't take the focus.
@@ -306,6 +311,7 @@ export function App() {
     db: ready.db,
     questionnaire: ready.questionnaire,
     scope,
+    onSaveEnded: () => saveEnded((n) => n + 1),
     watch,
     onCannotRead: cannotGoOn,
     visit: today,
@@ -317,7 +323,7 @@ export function App() {
     onPastDays: toPastDays,
     onHome: toHome,
   }
-  const answerSet = scope && `${scope.dataset}|${scope.instrumentId}|${replaced}`
+  const answerSet = scope ? `${scope.dataset}|${scope.instrumentId}|${replaced}` : ''
 
   return (
     <main class={onCheckIn && pastDay !== null ? 'past-day' : undefined} onClickCapture={ignoreEarlyTaps}>
@@ -424,8 +430,9 @@ export function App() {
           watch={watch}
           onCannotRead={cannotGoOn}
           today={today}
-          saving={todaySaves.saving}
+          saving={todaySaves.saving || daySaves.isSavingPastDay(answerSet, today.date)}
           saveFailed={todaySaves.failed}
+          failedDays={daySaves.failedDays(answerSet, today.date)}
           takesFocus={hasMoved.current}
           onQuestions={() => {
             pageGuard.screenOpened()
@@ -448,6 +455,7 @@ export function App() {
           <CheckIn
             key={`${answerSet}|today|${today.date}`}
             {...checkIn}
+            saves={daySaves.of(answerSet, today.date)}
             date={today.date}
             isPast={false}
             afterMidnightNote={today.afterMidnightNote}
@@ -471,6 +479,7 @@ export function App() {
           <CheckIn
             key={`${answerSet}|past|${pastDay}`}
             {...checkIn}
+            saves={daySaves.of(answerSet, pastDay)}
             date={pastDay}
             isPast={true}
             afterMidnightNote={null}

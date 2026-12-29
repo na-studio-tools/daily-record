@@ -242,9 +242,89 @@ describe('the line in the bottom bar after a failed save', () => {
     expect(saves.failedLine('item02', ORDER)).toBeNull()
   })
 
-  it('never leads to a question that is not asked any more', () => {
+  it('never leads to a question that is not asked any more: a follow-up leads to the first bleeding question', () => {
     const saves = createSaveState()
     saves.failed(saves.begin('periodStart'))
-    expect(saves.failedLine('item01', ORDER)).toBeNull()
+    expect(saves.failedLine('item01', ORDER)).toEqual(earlier('anyBleeding'))
+    expect(saves.failedLine('anyBleeding', ORDER)).toBeNull() // already there, with nothing to tap again
+  })
+})
+
+describe('a follow-up whose save failed, and is not asked any more (D253)', () => {
+  const ASKED = ['anyBleeding', 'item01'] // no "Yes" is stored
+  const AFTER_YES = ['anyBleeding', 'bleedingKind', 'periodStart', 'item01']
+  const stored = (anyBleeding: boolean | null) =>
+    day({}, { anyBleeding, value: anyBleeding === false ? 'none' : null, periodStart: null })
+  // "Yes" fails, and so do both follow-ups. Then the first question is opened again.
+  function yesAndFollowUpsFailed() {
+    const saves = createSaveState()
+    const three = ['anyBleeding', 'bleedingKind', 'periodStart'].map((key) => saves.begin(key))
+    for (const save of three) saves.failed(save)
+    saves.readAgain(saves.savesBegun(), stored(null))
+    saves.opened('anyBleeding')
+    return saves
+  }
+
+  it('is dropped once a "No" has really been saved, not when it is tapped', () => {
+    const saves = yesAndFollowUpsFailed()
+    const no = saves.begin('anyBleeding', true)
+    expect(saves.notSaved()).toEqual(['bleedingKind', 'periodStart'])
+    saves.worked(no)
+    expect(saves.notSaved()).toEqual([])
+    expect(saves.toCheck(ASKED)).toEqual([])
+  })
+
+  it('stays if the "No" fails too, and leads to a question that can be opened', () => {
+    const saves = yesAndFollowUpsFailed()
+    saves.failed(saves.begin('anyBleeding', true))
+    saves.readAgain(saves.savesBegun(), stored(null))
+    expect(saves.notSaved().sort()).toEqual(['anyBleeding', 'bleedingKind', 'periodStart'])
+    expect(saves.toCheck(ASKED)).toEqual(['anyBleeding'])
+    // Looked at, but still not answered: the follow-ups' warning is still there, and still leads there.
+    saves.opened('anyBleeding')
+    expect(saves.toCheck(ASKED)).toEqual(['anyBleeding'])
+    expect(saves.failedLine('item01', ASKED)).toEqual({ kind: 'earlier', key: 'anyBleeding' })
+    // A later "No" that is saved ends it.
+    saves.worked(saves.begin('anyBleeding', true))
+    expect(saves.toCheck(ASKED)).toEqual([])
+  })
+
+  it('is dropped when the day is read and a "No" is what is stored, but not when nothing or a "Yes" is', () => {
+    for (const [answer, left] of [[false, 0], [null, 2], [true, 2]] as const) {
+      const saves = yesAndFollowUpsFailed()
+      saves.readAgain(saves.savesBegun(), stored(answer))
+      expect(saves.notSaved(), String(answer)).toHaveLength(left)
+    }
+  })
+
+  it('a stored "No" that was read before a newer bleeding answer started drops nothing', () => {
+    const saves = yesAndFollowUpsFailed()
+    const readFrom = saves.savesBegun()
+    saves.begin('anyBleeding')
+    saves.readAgain(readFrom, stored(false))
+    expect(saves.notSaved()).toEqual(['bleedingKind', 'periodStart'])
+  })
+
+  it('after a "Yes" that is saved, it leads to the follow-ups themselves', () => {
+    const saves = yesAndFollowUpsFailed()
+    saves.worked(saves.begin('anyBleeding'))
+    expect(saves.toCheck(AFTER_YES)).toEqual(['bleedingKind', 'periodStart'])
+  })
+
+  it('a follow-up from before a saved "No" that fails late is not put in; one from after it is', () => {
+    const saves = createSaveState()
+    const late = saves.begin('bleedingKind')
+    saves.worked(saves.begin('anyBleeding', true))
+    saves.failed(late)
+    expect(saves.notSaved()).toEqual([])
+    saves.worked(saves.begin('anyBleeding'))
+    saves.failed(saves.begin('bleedingKind'))
+    expect(saves.notSaved()).toEqual(['bleedingKind'])
+  })
+
+  it('an item saved on a day with a "No" drops nothing', () => {
+    const saves = yesAndFollowUpsFailed()
+    saves.worked(saves.begin('item01', true))
+    expect(saves.notSaved()).toEqual(['bleedingKind', 'periodStart'])
   })
 })

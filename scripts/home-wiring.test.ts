@@ -20,7 +20,7 @@ describe('reading what Home shows', () => {
     expect(home).toMatch(/isReading\.current = true\s*if \(saving\) return/)
     expect(home).toContain('const stopWatching = watch(reading)')
     expect(home).toContain('() => current && onCannotRead(),')
-    expect(home).toContain('}, [db, questionnaire, scope, today, saving, saveFailed])')
+    expect(home).toContain('}, [db, questionnaire, scope, today, saving, saveFailed, failedDays.join()])')
   })
 
   it('shows only "Loading…" until then, so nothing appears or moves afterwards (D193)', () => {
@@ -114,4 +114,43 @@ it('the greeting comes first, and the blocks follow in the order the person chos
   expect(home).toContain('lastBackup: shown.lastBackup && <LastBackup ')
   for (const block of ['Calendar', 'LastSevenDays', 'LastBackup']) expect(home.match(new RegExp(`<${block}\\b`, 'g')), block).toHaveLength(1)
   expect(app).toContain("onBackUp={() => openScreen((p) => openPage(p, 'backup'))}")
+})
+
+describe('the box about a past day whose answer was not saved (D195, D253)', () => {
+  const blocks = read('../src/home/Blocks.tsx')
+  const checkIn = read('../src/checkin/CheckIn.tsx')
+
+  it('comes straight below the greeting, outside the blocks of Customise, and takes the place of the other two only while it shows', () => {
+    expect(home).toMatch(/<div class="home-sheet">\s*\{\/\*[^*]*\*\/\}\s*\{shown\.dayToCheck \? <DayNotSaved day=\{shown\.dayToCheck\} onOpen=\{props\.onOpenDay\} \/>\s*: shown\.reminderDue \?/)
+    expect(home).toContain('dayToCheck: dayToCheck(failedDays, record.calendar.days, today.date),')
+    expect(app).toContain('failedDays={daySaves.failedDays(answerSet, today.date)}')
+  })
+
+  it('Home waits for a past day\'s save too, and is drawn again when one ends, also after its day closed', () => {
+    expect(app).toContain('saving={todaySaves.saving || daySaves.isSavingPastDay(answerSet, today.date)}')
+    expect(app).toContain('onSaveEnded: () => saveEnded((n) => n + 1),')
+    expect(checkIn).toMatch(/ended: \(worked\) => \{\s*if \(worked\) saves\.worked\(mine\)\s*else saves\.failed\(mine\)\s*onSaveEnded\(\)\s*\}/)
+  })
+
+  it('each check-in has the notes of its own day and set (D6)', () => {
+    expect(app).toMatch(/saves=\{daySaves\.of\(answerSet, today\.date\)\}\s*date=\{today\.date\}/)
+    expect(app).toMatch(/saves=\{daySaves\.of\(answerSet, pastDay\)\}\s*date=\{pastDay\}/)
+    expect(app.match(/daySaves\.of\(/g)).toHaveLength(2)
+    expect(checkIn).not.toContain('createSaveState')
+  })
+
+  it('a day with such an answer opens at that question, and not on its list', () => {
+    expect(checkIn).toContain("const opensAt = carryOnKey(steps, loaded, '', toCheck)")
+    expect(checkIn).toMatch(/setCurrentKey\(opensAt\)\s*if \(isPast\) \{\s*saves\.opened\(opensAt\)/)
+    expect(checkIn).toContain("if (status === 'All answered' && toCheck.length === 0) onOpenedAnswered()")
+    expect(checkIn).toContain('saves.begin(key, update.bleeding.anyBleeding === false)')
+  })
+
+  it('names the day only, has one outlined button, and uses the style for problems', () => {
+    const box = blocks.slice(blocks.indexOf('export function DayNotSaved'))
+    expect(box).toContain('<div class="message message-problem day-not-saved" role="note">')
+    expect(box).toContain('<p>{dayNotSaved(day)}</p>')
+    expect(box).toContain('<button type="button" class="wide" onClick={() => onOpen(day)}>Open that day</button>')
+    expect(box.match(/<button/g)).toHaveLength(1)
+  })
 })

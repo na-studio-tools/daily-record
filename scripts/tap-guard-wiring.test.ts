@@ -90,7 +90,7 @@ describe('every answer goes through the D108 rule', () => {
   })
 
   it('what is said about a save changes only when something is saved, so an ignored tap leaves it alone', () => {
-    for (const change of ['saves.begin(', 'saves.worked(', 'saves.failed(', 'saves.readAgain(', "tell('Saved')", 'tell(NOT_SAVED)']) {
+    for (const change of ['saves.begin(', 'saves.worked(', 'saves.failed(', 'saves.readAgain(begunByThen, stored)', "tell('Saved')", 'tell(NOT_SAVED)']) {
       expect(checkIn.split(change), change).toHaveLength(2)
       expect(body('save'), change).toContain(change)
     }

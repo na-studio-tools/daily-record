@@ -1,9 +1,10 @@
-// The two small boxes on Home (D190): "Last 7 days" and "Last backup". Side by
+// The boxes on Home. First the two small ones (D190): "Last 7 days" and "Last backup". Side by
 // side when they are next to each other; alone, each takes the full width (see
 // homeRows in homeBlocks.ts). Their colour is the theme's second one (D205): it never says
 // how a day felt.
 
 import { dayHeading } from '../checkin/day.ts'
+import { dayNotSaved } from './greeting.ts'
 
 // recorded: "5 of 7 days recorded"
 export function LastSevenDays({ recorded }: { recorded: string }) {
@@ -23,5 +24,16 @@ export function LastBackup({ date, onBackUp }: { date: string; onBackUp: () => v
       <p>{dayHeading(date).replace(/ (?=\S+$)/, '\u00a0')}</p>
       <button type="button" onClick={onBackUp}>Back up</button>
     </section>
+  )
+}
+
+// D195: an answer for a past day wasn't saved. Straight below the greeting, whatever is
+// chosen on Customise. The button is outlined: the black one is in the greeting.
+export function DayNotSaved({ day, onOpen }: { day: string; onOpen: (day: string) => void }) {
+  return (
+    <div class="message message-problem day-not-saved" role="note">
+      <p>{dayNotSaved(day)}</p>
+      <button type="button" class="wide" onClick={() => onOpen(day)}>Open that day</button>
+    </div>
   )
 }

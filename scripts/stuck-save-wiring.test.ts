@@ -32,7 +32,7 @@ it('after every bleeding answer, the screen takes over what was really saved (D1
   }
   expect(checkIn).toContain('setAnswers((shown) => shown && { ...shown, bleeding: answersOf(saved) })')
   // After a failure, the stored day is taken over by the tested rule (saveState.test.ts).
-  expect(checkIn).toMatch(/stored: \(stored\) => \{\s*const keep = saves\.readAgain\(begunByThen\)\s*setAnswers\(\(shown\) => shown && takeStored\(shown, stored, keep\)\)[\s\S]{0,60}\}, kept\)/)
+  expect(checkIn).toMatch(/stored: \(stored\) => \{\s*const keep = saves\.readAgain\(begunByThen, stored\)\s*setAnswers\(\(shown\) => shown && takeStored\(shown, stored, keep\)\)[\s\S]{0,60}\}, kept\)/)
 })
 
 describe('"Done"', () => {
@@ -47,7 +47,7 @@ describe('"Done"', () => {
 
   it('first waits for any save still running, so a failed one is never hidden (D187)', () => {
     expect(done).toMatch(/^if \(!step\) \{\s*if \(saves\.isRunning\(\)\) return <p class="loading">Loading…<\/p>/)
-    expect(done).toContain('doneScreen(steps, answers, saves.notSaved())')
+    expect(done).toContain('doneScreen(steps, answers, saves.toCheck(steps.map((s) => s.key)))')
   })
 
   it('shows only "Loading…" until then, not the heading (D181)', () => {

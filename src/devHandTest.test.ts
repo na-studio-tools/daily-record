@@ -87,6 +87,15 @@ describe('pretend trouble: two good saves, then', () => {
     expect(await afterTwoSaves(trouble)).toMatchObject({ save, read })
   })
 
+  it('late: only the third save fails, after 3 seconds, and leaves nothing behind (D195)', async () => {
+    const { save, db } = await afterTwoSaves('late')
+    expect(save).toBe('stuck') // still running after a moment
+    const start = performance.now()
+    await saveRating(db, TEST_SCOPE, DAY, 'item04', 4) // waits for the one before it, then works
+    expect(performance.now() - start).toBeGreaterThan(2500)
+    expect((await loadDayAnswers(db, TEST_SCOPE, DAY)).ratings).toEqual({ item01: 1, item02: 2, item04: 4 })
+  }, 10_000)
+
   it('refuses any database that is not for hand tests, and is off without a switch', () => {
     const db = {} as TrackerDatabase
     expect(() => withTrouble(db, { ...options('?handtest=c1&stuck'), dbName: DB_NAME })).toThrow('Only for a hand test database.')

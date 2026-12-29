@@ -9,6 +9,7 @@
 import type { ComponentChild } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { dayHeading, dayLabel, type CheckInDay } from '../checkin/day.ts'
+import { dayToCheck } from '../checkin/daySaves.ts'
 import { createTapGuard } from '../checkin/tapGuard.ts'
 import { BackupReminderBox } from '../export/BackupReminder.tsx'
 import { GreetingPanel } from '../Greeting.tsx'
@@ -17,7 +18,7 @@ import { offline } from '../offline/updates.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import type { Scope, TrackerDatabase } from '../storage/db.ts'
 import type { Watch } from '../storage/stuck.ts'
-import { LastBackup, LastSevenDays } from './Blocks.tsx'
+import { DayNotSaved, LastBackup, LastSevenDays } from './Blocks.tsx'
 import { Calendar } from './Calendar.tsx'
 import type { CalendarTab } from './calendar.ts'
 import { homeGreeting } from './greeting.ts'
@@ -31,8 +32,9 @@ interface Props {
   watch: Watch // notices a read that never finishes (D147)
   onCannotRead: () => void
   today: CheckInDay // a new object each time the person comes back to the app
-  saving: boolean // a save for today is still running
+  saving: boolean // a save, for today or a past day, is still running
   saveFailed: boolean // an answer for today wasn't saved (D187)
+  failedDays: string[] // past days with an answer that wasn't saved, newest first (D195)
   takesFocus: boolean // false when the app has just started
   onQuestions: () => void // "Start" and "Carry on"
   onChangeAnswer: () => void
@@ -47,11 +49,12 @@ interface Shown extends HomeRecord {
   date: string
   label: ReturnType<typeof dayLabel>
   saveFailed: boolean
+  dayToCheck: string | null
   updateWaiting: boolean
 }
 
 export function HomePage(props: Props) {
-  const { db, questionnaire, scope, watch, onCannotRead, today, saving, saveFailed, takesFocus } = props
+  const { db, questionnaire, scope, watch, onCannotRead, today, saving, saveFailed, failedDays, takesFocus } = props
   const [shown, setShown] = useState<Shown | null>(null)
 
   // Read when Home opens, after any save in progress, and again on coming back to
@@ -68,7 +71,10 @@ export function HomePage(props: Props) {
       (record) => {
         if (!current) return
         isReading.current = false
-        const next = { ...record, date: today.date, label, saveFailed, updateWaiting: offline.isNewVersionWaiting() }
+        const next = {
+          ...record, date: today.date, label, saveFailed, updateWaiting: offline.isNewVersionWaiting(),
+          dayToCheck: dayToCheck(failedDays, record.calendar.days, today.date),
+        }
         setShown((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
       },
       () => current && onCannotRead(),
@@ -77,7 +83,7 @@ export function HomePage(props: Props) {
       current = false
       stopWatching()
     }
-  }, [db, questionnaire, scope, today, saving, saveFailed])
+  }, [db, questionnaire, scope, today, saving, saveFailed, failedDays.join()])
 
   // D193: everything on Home ignores taps for a moment after it appears or changes:
   // its main button is where "Back to Home" was. The top row is outside it, so
@@ -128,9 +134,11 @@ export function HomePage(props: Props) {
         onButton={words.button.goesTo === 'list' ? props.onChangeAnswer : props.onQuestions}
       />
       <div class="home-sheet">
-        {/* One of the two at most. The reminder comes first (D117). Both are decided
+        {/* One of the three at most. A past day's failed save comes first, because a reload,
+            such as "Update now", forgets it (D253). Then the reminder (D117). All are decided
             when Home is read, never while someone is looking at it. */}
-        {shown.reminderDue ? <BackupReminderBox onBackUp={props.onBackUp} />
+        {shown.dayToCheck ? <DayNotSaved day={shown.dayToCheck} onOpen={props.onOpenDay} />
+          : shown.reminderDue ? <BackupReminderBox onBackUp={props.onBackUp} />
           : shown.updateWaiting && <UpdateBox onUpdateNow={props.onUpdateNow} />}
         {homeRows(shown.layout, (block) => blocks[block] !== null).map((row) =>
           row[0] === 'calendar' ? blocks.calendar : <div class="blocks" key={row.join()}>{row.map((block) => blocks[block])}</div>,

@@ -524,8 +524,9 @@ html:not(.has-nanum-pen) .handwritten { font-size: 1.4444rem; }
 .block p { margin: 0; font-size: 0.9444rem; line-height: 1.3; }
 .block .block-main { font-family: var(--font-title); font-size: 1.1111rem; font-weight: 600; }
 .block button { min-height: 2.4444rem; margin-top: 0.6667rem; padding: 0.2rem 1.1111rem; font-size: 0.9444rem; font-weight: 600; }
-/* The reminder and the update message on Home: always first, straight below the panel. */
-.home-sheet .backup-reminder, .home-sheet .update-message { margin: 0 -0.3333rem; border-radius: 1.2222rem; }
+/* A past day's failed save (D195), the reminder or the update message on Home: one of them
+   at most, always first, straight below the panel. */
+.home-sheet .day-not-saved, .home-sheet .backup-reminder, .home-sheet .update-message { margin: 0 -0.3333rem; border-radius: 1.2222rem; }
 /* Home, whatever is on it: the first thing is 20px below the panel, the rest 16px apart. */
 .home-sheet > * + * { margin-top: 0.8889rem; }
 

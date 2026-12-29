@@ -4,11 +4,16 @@ import { describe, expect, it } from 'vitest'
 import { buildSteps, doneScreen, EMPTY_DAY, type DayAnswers } from '../checkin/flow.ts'
 import type { DayStatus } from '../checkin/pastDays.ts'
 import { placeholderQuestionnaire as q } from '../questions/placeholderItems.ts'
-import { doneGreeting, HOME_NOT_SAVED, homeGreeting, type HomeFacts } from './greeting.ts'
+import { dayNotSaved, doneGreeting, HOME_NOT_SAVED, homeGreeting, type HomeFacts } from './greeting.ts'
 
 const facts = (changes: Partial<HomeFacts> = {}): HomeFacts => ({
   status: 'Not recorded', afterGap: false, saveFailed: false, isToday: true, ...changes,
 })
+
+it('the box about a past day names only the day (D195)', () => {
+  expect(dayNotSaved('2026-12-27')).toBe("An answer for Sunday 27 December wasn't saved. Open that day to check it.")
+})
+
 const STATUSES: DayStatus[] = ['Not recorded', 'Partly answered', 'All answered']
 
 describe('Home', () => {

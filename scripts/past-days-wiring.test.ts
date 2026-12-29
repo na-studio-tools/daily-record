@@ -82,7 +82,7 @@ describe("today's check-in stays open underneath a past day (D194)", () => {
 
   it('a new check-in day, a restore, and loading or unloading a question file replace both', () => {
     // The day: today's has it in its key, and coming back closes the past one (comingBack.test.ts).
-    expect(app).toContain('const answerSet = scope && `${scope.dataset}|${scope.instrumentId}|${replaced}`')
+    expect(app).toContain('const answerSet = scope ? `${scope.dataset}|${scope.instrumentId}|${replaced}` : \'\'')
     expect(app).toMatch(/const replaceCheckIns = \(\) => \{\s*setPlace\(\(p\) => answersReplaced\(p, new Date\(\)\)\)\s*setReplaced\(\(n\) => n \+ 1\)/)
     expect(app).toMatch(/onChanged=\{\(loaded\) => \{\s*replaceCheckIns\(\)/)
     expect(app).toContain('onRestored={replaceCheckIns}')

@@ -30,7 +30,7 @@ function set(read: () => Promise<DayAnswers> = async () => stored) {
   const stop = vi.fn()
   const watch = vi.fn((_: Promise<unknown>) => stop)
   const cannotRead = vi.fn()
-  const screen = { saved: vi.fn(), failed: vi.fn(), stored: vi.fn() }
+  const screen = { ended: vi.fn(), saved: vi.fn(), failed: vi.fn(), stored: vi.fn() }
   const day = createOpenDay({ read, gate: createWriteGate(), watch, cannotRead })
   return { day, stop, watch, cannotRead, screen }
 }
@@ -198,6 +198,7 @@ describe('once the check-in has been replaced', () => {
       await done
       await settle()
       nothingOn(screen)
+      expect(screen.ended).toHaveBeenCalledExactlyOnceWith(end === 'finish') // but it is noted (D195)
       expect(cannotRead).not.toHaveBeenCalled()
     }
   })
@@ -242,7 +243,7 @@ describe("today's check-in stays open underneath a past day (D194)", () => {
     const PAST = '2026-12-15'
     const gate = createWriteGate()
     const open = (date: string) => createOpenDay({ read: () => loadDayAnswers(db, REAL, date), gate, watch: () => () => {}, cannotRead: () => {} })
-    const screen = { saved: () => {}, failed: () => {}, stored: () => {} }
+    const screen = { ended: () => {}, saved: () => {}, failed: () => {}, stored: () => {} }
     const today = open(DAY)
     const past = open(PAST)
     // Today's answer is still being saved while the past day is answered.

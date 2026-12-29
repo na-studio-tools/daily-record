@@ -19,7 +19,7 @@ import {
 import type { Watch } from '../storage/stuck.ts'
 import {
   BLEEDING_QUESTIONS, EARLIER_NOT_SAVED_NAME, NOT_SAVED, PERIOD_START_NOTE, RECALL_NOTE, SAVES_NOTE, buildSteps, carryOnKey, dayWording, doneScreen,
-  firstUnansweredKey, isAnswered, questionList, sectionBars,
+  isAnswered, questionList, sectionBars,
   showsSavesNote, stepTitle,
   type DayAnswers, type Step,
 } from './flow.ts'
@@ -28,7 +28,7 @@ import { loadDayAnswers } from './loadDay.ts'
 import { createOpenDay, type OpenDay } from './openDay.ts'
 import { dayStatus } from './pastDays.ts'
 import { BottomBar, DayTab, QuestionSheet, SectionPanel } from './QuestionFrame.tsx'
-import { createSaveState, takeStored } from './saveState.ts'
+import { takeStored, type SaveState } from './saveState.ts'
 import { createRepeatTapRule, createTapGuard } from './tapGuard.ts'
 
 // What Home can ask of today's check-in: carryOn makes its question ready to show.
@@ -40,6 +40,8 @@ interface Props {
   db: TrackerDatabase
   questionnaire: Questionnaire
   scope: Scope
+  saves: SaveState // what may be said about this day's saves, kept after it closes (D195)
+  onSaveEnded: () => void // also after this check-in has closed
   watch: Watch // notices a save or a read that never finishes (D147)
   onCannotRead: () => void // this day's answers can't be read
   date: string // fixed while this check-in is open: every save goes to this day
@@ -63,7 +65,7 @@ interface Props {
 }
 
 export function CheckIn({
-  db, questionnaire, scope, watch, onCannotRead, date, isPast, visit, afterMidnightNote, showList, onScreen, behindMenu,
+  db, questionnaire, scope, saves, onSaveEnded, watch, onCannotRead, date, isPast, visit, afterMidnightNote, showList, onScreen, behindMenu,
   onQuestion, onCloseList, onShowList, onOpenedAnswered, onPastDays, onHome, controls, onSaves, belowDone,
 }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
@@ -81,9 +83,8 @@ export function CheckIn({
     [db, scope, date, questionnaire],
   )
 
-  // What may be said about each question's save (D186, D187). The check-in draws
-  // itself again after every change to it.
-  const saves = useMemo(() => createSaveState(), [openDay])
+  // The check-in draws itself again after every change to what may be said about a save
+  // (D186, D187).
   const [, drawAgain] = useState(0)
   const shownKey = useRef(currentKey)
   shownKey.current = currentKey
@@ -92,15 +93,22 @@ export function CheckIn({
   // on coming back to the app, never on a tap.
   const label = useMemo(() => dayLabel(date, new Date()), [date, currentKey, showList, onScreen, visit])
 
-  // On opening (and after a reload): load this day, go to the first gap.
+  // On opening (and after a reload): load this day, go to the first gap. If an answer of
+  // this day wasn't saved when it was open before, go to that question first (D195).
   useEffect(() => {
+    const begunByThen = saves.savesBegun()
     openDay.load((loaded) => {
+      saves.readAgain(begunByThen, loaded)
+      const steps = buildSteps(questionnaire, loaded)
+      const toCheck = saves.toCheck(steps.map((s) => s.key))
+      const opensAt = carryOnKey(steps, loaded, '', toCheck)
       setAnswers(loaded)
-      setCurrentKey(firstUnansweredKey(buildSteps(questionnaire, loaded), loaded))
+      setCurrentKey(opensAt)
       if (isPast) {
+        saves.opened(opensAt)
         const status = dayStatus(questionnaire, loaded)
         setOpeningNote(status === 'Not recorded' ? RECALL_NOTE : SAVES_NOTE)
-        if (status === 'All answered') onOpenedAnswered()
+        if (status === 'All answered' && toCheck.length === 0) onOpenedAnswered()
       }
     })
     return () => openDay.close()
@@ -179,7 +187,8 @@ export function CheckIn({
     controls.current = {
       carryOn() {
         goesToTab.current = true
-        if (answers) goTo(carryOnKey(buildSteps(questionnaire, answers), answers, currentKey, saves.notSaved()))
+        const steps = answers ? buildSteps(questionnaire, answers) : []
+        if (answers) goTo(carryOnKey(steps, answers, currentKey, saves.toCheck(steps.map((s) => s.key))))
         else onQuestion() // still loading: it opens at the first empty question
       },
     }
@@ -212,25 +221,28 @@ export function CheckIn({
   // Show the new answer straight away, then save it. If saving fails,
   // say so and show what is really saved.
   function save<T>(key: string, update: DayAnswers, write: () => Promise<T>, kept?: (saved: T) => void) {
-    const mine = saves.begin(key)
+    const mine = saves.begin(key, update.bleeding.anyBleeding === false)
     let begunByThen = mine
     tell('')
     setAnswers(update)
     openDay.saveAnswer(write, {
+      ended: (worked) => {
+        if (worked) saves.worked(mine)
+        else saves.failed(mine)
+        onSaveEnded()
+      },
       saved: () => {
-        saves.worked(mine)
         if (saves.isNewest(mine) && shownKey.current === key) tell('Saved')
         drawAgain((n) => n + 1)
       },
       failed: () => {
-        saves.failed(mine)
         begunByThen = saves.savesBegun()
         if (saves.isNewest(mine) && shownKey.current === key) tell(NOT_SAVED)
         drawAgain((n) => n + 1)
       },
       // The day as it was read again. A question with a newer save keeps its answer.
       stored: (stored) => {
-        const keep = saves.readAgain(begunByThen)
+        const keep = saves.readAgain(begunByThen, stored)
         setAnswers((shown) => shown && takeStored(shown, stored, keep))
         drawAgain((n) => n + 1)
       },
@@ -333,7 +345,7 @@ export function CheckIn({
   // what is really saved. First it waits for any save still running (D187).
   if (!step) {
     if (saves.isRunning()) return <p class="loading">Loading…</p>
-    const done = doneScreen(steps, answers, saves.notSaved())
+    const done = doneScreen(steps, answers, saves.toCheck(steps.map((s) => s.key)))
     // These buttons can appear where Next was, so they use the tap guard (D187).
     const questionButtons = (list: Step[]) => (
       <ul class="question-list">

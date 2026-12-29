@@ -1,6 +1,7 @@
 // Which greeting Home and "Done" show, and its words (D190, D193). Pure functions.
 // How it looks is in src/Greeting.tsx.
 
+import { dayHeading } from '../checkin/day.ts'
 import type { DoneScreen } from '../checkin/flow.ts'
 import type { DayStatus } from '../checkin/pastDays.ts'
 
@@ -17,6 +18,8 @@ export interface GreetingWords {
 }
 
 export const HOME_NOT_SAVED = "An answer wasn't saved. Carry on to check it."
+// The box below the greeting, about a past day (D195). It names the day only.
+export const dayNotSaved = (date: string) => `An answer for ${dayHeading(date)} wasn't saved. Open that day to check it.`
 const NOTHING_YET = "Nothing is answered yet. It's fine to leave this day empty."
 
 export interface HomeFacts {
