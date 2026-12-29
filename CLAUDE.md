@@ -52,8 +52,8 @@ Privacy by architecture is a core pillar: we never receive your data. No account
 - `ratings`: one per date + itemId. value 1–6 or empty; firstSavedAt, lastEditedAt.
 - `bleeding`: one per date; no record = not recorded. Holds the day's three answers as given: anyBleeding (yes/no), value (none, spotting or bleeding; none after a No), periodStart (yes/no; a No is saved and stays answered after a reload, D38). Empty = null. A periodStart Yes adds a confirmed `cycleStarts` entry for that date; anything else removes it, in the same step, with history.
 - `cycleStarts`: confirmed period starts. date, confirmedAt, estimated.
-- `history`: every edit, with old and new value, written in the same step as the change.
-- `notes`: one per day (D161, D255). Approved, not built yet.
+- `history`: every edit, with old and new value, written in the same step as the change. Never a word of a note: only whether there was one (see "Notes").
+- `notes`: one per day and set, test or real: the words, firstSavedAt, lastEditedAt (D161, D255). No record = no note; clearing removes it. See "Notes".
 - `settings`: the loaded question file (`questionnaire`), and the entries below.
   - `lastRealInstrumentId`: the instrumentId of the last real question file, so that loading a different one can warn (D6).
   - `lastBackup`: when a backup was last saved on this device (share sheet not cancelled, or a laptop download), and when that backup file was made (D106; an older record has only the first). Kept on the device only: never in a backup, never restored.
@@ -61,6 +61,8 @@ Privacy by architecture is a core pillar: we never receive your data. No account
   - D196, D197: `homeBlocks` = which blocks Home shows, and their order. See "Customise".
   - D199, D203: `colour` = the ID of the chosen theme. See "Look and feel".
 Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed, never stored.
+The database is at version 3 (`DB_VERSION`, D256). Every upgrade is all or nothing: any error undoes the whole of it, and the next opening tries again (the safety catch in `src/storage/db.ts`; every step is tested from versions 1 and 2 in `src/storage/upgrade.test.ts`). Never publish an older version again once a newer database version is out: the older app can't open the database. Fix forward, and keep version 3.
+One named exception to keeping everything in the database (D256): unsaved words of a note, kept over a reload. See "Notes".
 
 ## Cycle rules
 - Daily bleeding questions (D39), in this order: "Did you have any bleeding or spotting today?" then, only after Yes, "Spotting or bleeding?" and "Is this the start of your monthly period?" (asked after either answer, with a note that spotting for other reasons isn't a period start). In the check-in they come before the 14 items (`BLEEDING_FIRST` in `src/checkin/flow.ts`).
@@ -83,6 +85,7 @@ Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed,
 
 ## Check-in screen
 - One question per screen, Back and Next, section names and a progress bar (D63), the day at the top. Saved on every tap; tapping a chosen answer again clears it, except for a very fast second tap (D108).
+- The day's note has its own button on every question (D255): see "Notes".
 - D186, D187, D189 and D190 change how the check-in looks and where its buttons sit: see "Home build, part 1", "The menu" and "Home". Where they differ from a rule here, the newest wins.
 - "Get help now" on every screen except the help page itself (D88), and in the open menu (D189). Its numbers are tap-to-call links (tel:999, tel:116123).
 - D70 (SAF-01): the help page shows no draft label. Its two lines (999 / A&E, and Samaritans 116 123) and their links stay exactly as they are; add no new wording. The fuller D19 wording is still held back pending clinical review.
@@ -119,7 +122,7 @@ Published 28 Dec (version 11d0ca88), laptop hand test and phone check passed, in
 - Colours: only named variables, written once in `src/theme.css`. The theme's three colours (D203 to D208; Lavender until someone chooses) = today, how much of a day is answered on the calendar (D190), "Shown" on Customise (D196), the boxes on Home and the drawings: see "Look and feel". No colour or name ever says anything about a rating or a mood. Grey = a past day, the same in every theme; one switch (`.past-day`) changes the pair on the question, list and "Done" screens. Pale blue has no fixed meaning any more. Green = "saved" or "it worked". Amber with a border = something went wrong, and the TEST banner. Black = the one main button (Next, or Reload); a screen has at most one. One approved exception: "Open" on Home's calendar (D193). "Get help now" keeps a neutral outline.
 - Lines (1px every 32px) on Home, the question and "Done" screens only, starting below the panel. Pinned bars are solid. "Get help now" is plain cream in the device's own font: no lines, handwriting or drawings.
 - Sizes are written in rem from an 18px base. Answers, instructions and warnings never get smaller.
-- Fonts: Literata 600 for headings, questions, the menu's titles and the word "Today" or "Past day"; Nanum Pen Script for greetings only; the device's own font for the rest. They load while "Loading…" shows, for half a second at most. The choice is then fixed until the app is next opened, so text never changes width (`src/fonts.ts`). Fonts and licences are in the offline file list, but aren't needed to open the app.
+- Fonts: Literata 600 for headings, questions, the menu's titles and the word "Today" or "Past day"; Nanum Pen Script for greetings only, and the title of the day's note (a named exception, D255); the device's own font for the rest. They load while "Loading…" shows, for half a second at most. The choice is then fixed until the app is next opened, so text never changes width (`src/fonts.ts`). Fonts and licences are in the offline file list, but aren't needed to open the app.
 - Tab: "Today" and the date, only if the phone's calendar date is the check-in date. Otherwise, such as before 03:00, "Check-in for" and the date. It changes only when a screen opens or on coming back to the app. A past day has the same tab, in grey: "Past day" and the date (D189).
 - D193: the tab and the panel are 12px from the screen's edges on Home, "Done" and the questions. On the questions, what is in them stays in line with the page.
 - Section bars: three, 1, 2 and 1 parts wide. Passed sections are full, later ones empty. D94 still applies.
@@ -186,10 +189,29 @@ Published 28 Dec together with the menu (version e851f7b2). Laptop hand test and
 - "Last 7 days": "5 of 7 days recorded", or in the record's first week "2 days recorded". Any answer counts, bleeding included; a cleared day doesn't. Hidden at 0.
 - "Last backup": hidden without real answers, or when the reminder is due.
 
+## Notes (D161, D255, D256). Built, NOT PUBLISHED YET
+Laptop hand test and phone check still to do. One optional note a day, not one per question. Nobody reads or checks it, and the app never searches, scores or looks at what is in it.
+- Files: `src/storage/notes.ts` (saving), `src/notes/noteEditor.ts` (when it saves, and what may be said), `src/notes/appNotes.ts` (the write gate and the watch), `src/notes/rescue.ts` (the temporary copy), `src/notes/noteWords.ts` (the words), `src/notes/noteBox.ts` (the size of the box), `src/notes/NotePage.tsx` and `NoteButton.tsx` (the screens).
+- The button: "+ Day note" or "Day note" on every question, at the right of the status row, and a wide one on "Done", below the empty questions. 44px high; 38px where that row is closed up, still taking taps across 44px. The answers are in the same place with and without it. Named exception to D52: it ignores taps for 0.4 seconds after a screen opens. If the note isn't saved it is amber and says so. A note is never listed as empty.
+- The page: the title gets the focus, and the phone's keyboard opens only when the box is tapped. The box is 5 to 7 lines high, so that "Done" fits on a small phone. It is marked in the same way whenever it is in use, and has no keyboard outline (D212). `autocomplete` is off; spelling and dictation stay as the phone has them.
+- "Done" goes back to where the note was opened, with the focus on its button. "Get help now" and the pages in the menu come back to the note. A new check-in day opens Home. Named exceptions to D52: the whole page ignores taps for 0.4 seconds after it opens or closes, and its buttons do when a message appears or goes, because they move.
+- In all words about notes, "today" is "this day" on a past day and before 03:00.
+- Saving: 0.8 seconds after typing stops, at least every 5 seconds while typing, and at once on leaving the page or the app. Through the write gate and the 5 second watch, like an answer. "✓ Saved" or "✓ Note removed" shows only when exactly those words are stored.
+- If a save fails, the words stay, for as long as the app is open. "Done" stays on the page the first time; a second tap tries again and then leaves either way. The note's buttons, and a box on Home, go on saying it. D254 applies beside that box too. "Done" for the day doesn't change.
+- 10,000 characters at most. Longer is never cut: the page says how much to take out.
+- History: one entry for each visit to the page, with only whether there was a note, and the times. Named exception to "history is only added to": that one entry is brought up to date while the visit lasts, and goes if nothing changed in the end.
+- A note is not an answer. It never changes "Last 7 days", the cycle day, the welcome, a day's status or whether a day counts as recorded. An earlier day with only a note is listed as "Not recorded" and can be opened, but not the days between it and the first recorded day. Counts use `recorded`, screens use `all` (`loadDays` in `src/checkin/pastDays.ts`).
+- Only the open day's own note is ever shown. No list, and nothing on Home, has a word of one. Test and real notes never mix (D6).
+- The temporary copy (D256), the one named exception to keeping everything in the database. Written only when the app has to reload while a note isn't saved, in the browser's storage for that one tab (`sessionStorage`), with the day and the set. After the reload the app saves it and deletes the copy. It is also deleted if the person clears the note, and after a restore. Never in a backup, the spreadsheet or the history. If it can't be written, the reload screen shows the words, to be copied, and the app doesn't reload by itself.
+  - If the stored note has changed since, it is never overwritten. The page shows the stored note, and below it the unsaved words with "Add them to the note" and "Leave them out". If the unsaved change was a clearing, the stored note stays.
+- With two open copies of the app, the last save wins (D151).
+- Known gaps: if someone reloads or closes the app by hand while a note isn't saved, its words are lost. A stuck note holds up answers too, because both write to the history: the reload screen then comes after 5 seconds.
+- Hand-test switches (D48): `&notefailing`, `&notestuck`, `&notechanged`, `&nocopy`.
+
 ## Customise: "What's on Home" (D196, D197). Published (version 246a3bdc)
 Laptop hand test passed 28 Dec (D198); phone check passed 29 Dec (D211). What VoiceOver says here is still unchecked. The five choices made while building it are accepted (D198) and are in the rules below. The page is `src/CustomisePage.tsx`; its rules are pure functions in `src/home/homeBlocks.ts`. The way to "Look and feel" is above it (D199).
 - Three blocks can be hidden, or moved up and down: Calendar, Last 7 days, Last backup. That is the normal order, all shown, until someone changes it. The welcome and today's check-in always stay at the top.
-- Home follows the stored order and leaves out what is hidden. A past day's failed save, a due backup reminder, or "A new version is ready", one of them at most and in that order (D253), always shows straight below the greeting, whatever is hidden. "Last 7 days" and "Last backup" are side by side when nothing that shows is between them; otherwise each takes the full width. A block with nothing to show today, such as after a gap, counts as not showing.
+- Home follows the stored order and leaves out what is hidden. A past day's failed save, a note that isn't saved, a due backup reminder, or "A new version is ready", one of them at most and in that order (D253, D255), always shows straight below the greeting, whatever is hidden. "Last 7 days" and "Last backup" are side by side when nothing that shows is between them; otherwise each takes the full width. A block with nothing to show today, such as after a gap, counts as not showing.
 - Accepted (D197): hiding the calendar also hides the cycle day line, which is inside it. "Shown" on a block that isn't on Home at the moment, such as "Last 7 days" after a gap, has no explanation.
 - Every change saves at once, through the write gate and the 5 second watch (D147). It is applied to what is stored at that moment, in one step, so quick changes are all kept, in the order they were tapped. With two open copies, the last change to the same thing wins.
 - The page changes only once the save has worked, so it never looks saved when it isn't. If a save fails, "Not saved. Try again." shows in amber inside the row that was tapped, until a change to that row works.
@@ -197,7 +219,7 @@ Laptop hand test passed 28 Dec (D198); phone check passed 29 Dec (D211). What Vo
 - Up on the first row and down on the last look faint and do nothing, but a keyboard can reach them. After a move the focus stays on the same button of the row that moved. Screen readers hear each change once, such as "Calendar moved down, 2 of 3". Each button's name says its row.
 - The buttons never shrink, wrap or go under 44 by 44. On a narrow screen the block's name takes two lines instead.
 - Stored as `homeBlocks` in `settings` (no database version change), only once something has been changed. Test and real answers share it, because it holds no answers. If it is missing or damaged, or doesn't name exactly these three blocks, the order is the normal one, and a block is hidden only if the entry clearly says so. If only this setting can't be read, Home still opens, in the normal order; the Customise page shows the reload screen.
-- Not in the backup or the spreadsheet for now, and a restore doesn't change it. It joins the backup when notes give that file a new version (D73, D161, D196).
+- In the backup since format 2, with the colour (D196, D255), never in the spreadsheet. A restore replaces the phone's own choice, on every kind of restore, if the backup has one. A damaged choice is left out of the file, and one in a file is ignored: neither ever stops a backup or a restore.
 - When a new block is added to Home, decide what happens to the order people have already chosen: today, an entry that doesn't name every block goes back to the normal order.
 
 ## Look and feel (D199, D201, D203 to D208). Published (version 246a3bdc)
@@ -207,7 +229,7 @@ Laptop hand test passed (D209); phone check passed 29 Dec, grey past days includ
 - A theme is three colours. Their values are only in `src/theme.css`, one block for each theme, so a designer can change them in one place. Nothing else changes with the theme:
   - strong: today's accent, "all answered", and links. In the drawings: the mug, the notebooks' covers and the leaves.
   - soft: today's panel, a chosen answer, and "partly" (with its strong outline).
-  - second: the boxes "Last 7 days", "Last backup" and the backup reminder, on Home and on "Done". In the drawings: the flower and the ribbons.
+  - second: the boxes "Last 7 days", "Last backup" and the backup reminder, on Home and on "Done", and the button for the day's note (D255), on past days too. In the drawings: the flower and the ribbons.
   - The same in every theme: the menu's tabs (D235), the band behind the current cycle, grey for a past day, amber for a problem, green for "saved" or "it worked", the black button, the page, the lines, the grey outlines, and the white and black in the drawings.
 - "Why?" in the backup reminder is in the main text colour, still underlined: the accent is too faint on some second colours.
 - `scripts/theme-contrast.test.ts` checks the values, that text is at least 4.5 to 1 and the calendar's outlines at least 3 to 1 (the 2.95 exception of D201 is gone), and that no soft or second colour looks like the past-day grey, or a second colour like the amber.
@@ -216,10 +238,10 @@ Laptop hand test passed (D209); phone check passed 29 Dec, grey past days includ
 - The colour is read together with the question file, before the first screen, so no other colour ever shows first. Missing, damaged or unreadable: Lavender, and the app opens as normal. On this page only, a setting that can't be read shows the reload screen.
 - Another open copy takes the new colour over when it is next opened, or when its "Look and feel" page is opened, never by itself.
 - The picture at the top, with "Preview" above it in quiet text (D201), is only a picture: nothing in it can be tapped or reached by keyboard, screen readers skip all of it, and its words can't be selected. Its days are made up.
-- Stored as `colour` in `settings` (no database version change). Not in the backup or the spreadsheet for now, and a restore doesn't change it, the same as `homeBlocks`. Test and real answers share it.
+- Stored as `colour` in `settings` (no database version change). In the backup since format 2, and brought back by a restore, the same as `homeBlocks` (D255). Never in the spreadsheet. Test and real answers share it.
 - After a tap that opens this page, the whole page ignores taps for 0.4 seconds, as in D194.
 - For the designer (D209):
-  - Lavender's second colour, a sage, is close to the green of "it worked".
+  - Lavender's second colour, a sage, is close to the green of "it worked". On a question the note's sage button is in the same row as the green "✓ Saved" (D256).
   - Cocoa: "all answered" days are a reddish brown, and many period apps mark period days in red or pink. Its two pale colours are the closest to the past-day grey, together with Lavender's sage.
 
 ## Page titles (D200, D201). Published (version 246a3bdc)
@@ -259,7 +281,7 @@ Laptop hand test and phone check passed 29 Dec (D233, D234): no box shows on an 
 ## Editing past days (D96, D103, D104), built 23 Dec, laptop hand tests and phone check passed
 D189 replaced the pinned past-day bar, "Back to today" and most "Past days" links (published 28 Dec).
 - Hard rule 4 applies. A past day shows only its own saved answers.
-- Days run from the first recorded day up to yesterday (D28 days). Missed days in that range can be filled in, with no time limit. No earlier days, no future dates. A day whose answers were all cleared still counts when finding the first recorded day.
+- Days run from the first recorded day up to yesterday (D28 days). Missed days in that range can be filled in, with no time limit. No earlier days, except a day that has a note (D256; see "Notes"), and no future dates. A day whose answers were all cleared still counts when finding the first recorded day.
 - Existing save times are kept, and history keeps the old value. No database change.
 - A day with no record shows, on its first screen: "Only fill in what you remember. It's fine to leave this day empty." It replaces the D63 note there. D103: the note is chosen when the day opens and never swapped or removed after an answer, so the answer buttons don't move.
 - D189: "Past days" is in the menu, and as a link on "Done" of a past day only, with the 0.4 second guard. Home's calendar opens a past day too (D190), by the same rules. The questions in the "All questions" list use the guard too (D186).
@@ -325,17 +347,18 @@ Part 2, the spreadsheet (D7): built 20 Dec (`src/export/spreadsheet.ts`). Laptop
 - D71: a passed phone hand test of backup and restore meets D62's safety condition, but only after a successful restore drill (step H: restoring the backup file into a Safari Private tab on the same phone, without loading the question file there). The drill has passed, so this condition is met.
 D68 rules:
 1. The backup leaves out the question file's wording and scale labels. It keeps only the loaded file's instrumentId and load time (D4, D36).
-2. The backup is the real record only. Test answers and their history are never in it, the same rule as the spreadsheet (D6).
-3. Restoring onto a phone that already holds real records is blocked by default. "Replace everything on this phone" first saves a safety backup, then asks a second time, then replaces the real record in one step. Never merge. Test answers are never touched.
+2. The backup is the real record only, real notes included (D255). Test answers, test notes and their history are never in it, the same rule as the spreadsheet (D6).
+3. Restoring onto a phone that already holds real records, or only a real note (D255), is blocked by default. "Replace everything on this phone" first saves a safety backup, then asks a second time, then replaces the real record in one step. Never merge. Test answers are never touched.
 4. Spreadsheet: item ids only (item01…) plus a section column. No item wording.
 5. Spreadsheet: real answers under every instrumentId, with an instrumentId column.
 6. Spreadsheet: no late flag for now; `first_saved_at` and `last_edited_at` are enough. The late flag belongs to the grid and report later (D10).
 7. Saving uses the phone's share sheet. Laptop browsers fall back to a download. Wording on the page: "Choose where to save it. On My iPhone keeps it on this phone, so it's lost if the phone is lost. For a safer copy, use AirDrop to send it to your own computer. iCloud Drive or another app sends a copy to your own account." (D152; the same under the backup, the safety backup and the spreadsheet)
-8. Backup reminder: shown when real answers exist and it is due on that screen (D106, below). Wording: "Your answers are stored only on this phone. Back up to keep a safe copy." with a "Why?" link that opens: "Your answers can be lost if this app is deleted, if the phone is lost or broken, or if iOS clears its data. A backup saved off this phone covers all three." (D152). It never blocks answering. Where it shows: D69.
+8. Backup reminder: shown when real answers or notes exist (D255) and it is due on that screen (D106, below). Wording: "Your answers are stored only on this phone. Back up to keep a safe copy." with a "Why?" link that opens: "Your answers can be lost if this app is deleted, if the phone is lost or broken, or if iOS clears its data. A backup saved off this phone covers all three." (D152). It never blocks answering. Where it shows: D69.
 9. Build order: backup and restore first, then a phone hand test, then the spreadsheet.
 - D69, D190: the backup reminder shows in two places only: on Home, straight below the greeting (D196), and last on "Done" for today. Never on a question or a past day. On Home it takes the place of "Last backup".
-- D106: when the reminder is due (`src/export/reminderDue.ts`). Never been a backup: due on both screens. Home: 7 or more days after the last one. "Done for today": from the third check-in day after it (Monday, then Thursday), and only if a real answer was added, changed or cleared since the backup FILE WAS MADE, not since Save was tapped. A backup dated in the future counts as due on both. It never depends on what the answers are. Only a backup that was really saved changes either time.
+- D106: when the reminder is due (`src/export/reminderDue.ts`). Never been a backup: due on both screens. Home: 7 or more days after the last one. "Done for today": from the third check-in day after it (Monday, then Thursday), and only if a real answer or note was added, changed or cleared since the backup FILE WAS MADE, not since Save was tapped. A backup dated in the future counts as due on both. It never depends on what the answers are. Only a backup that was really saved changes either time.
 - How it works: the backup is a JSON file named `daily-record-backup-YYYY-MM-DD.json` (`…-before-restore.json` for the safety backup), made on the device. Every file is checked in full before a restore, and messages never quote it. A restore is one all-or-nothing step and doesn't change the database version (D62). History entries get new ids but keep their order and times. A restore never changes the loaded question file or the D46 storage answer.
+- Format 2 (D255): notes, `homeBlocks` and `colour` are new. Files of format 1 still restore, and leave the phone's two choices alone. Older versions of the app refuse a format 2 file with their own message about a newer version. A file whose history holds any word of a note, or anything about a note besides whether there was one, is refused (D256).
 - A backup counts only if the share sheet wasn't cancelled (checked on the phone, including Cancel inside Files).
 - No network code: the file is made in memory and handed to the share sheet, or downloaded from a local `blob:` link.
 - D72 (spreadsheet):
@@ -352,6 +375,7 @@ D68 rules:
   - Every date from the first recorded day to the export day (D28) is included.
   - Statuses: answered, not answered, not asked, cleared, day not recorded. Missing is blank, never 0.
   - The code is never given the question file, so no wording can get in.
+  - It is never given the notes either, and the page says they are left out (D255). It only takes ratings and bleeding answers.
   - Cells that could be read as formulas get a leading `'`.
   - The three bleeding rows share the day's bleeding record save times.
   - With no ratings at all, there are no item rows.
@@ -413,6 +437,7 @@ Can only be checked on an iPhone, in the Home Screen app (still to do unless mar
 - What VoiceOver says on "Daily reminder" and in "Why I made this app" (D234), the button, the time and the two messages included (D236).
 - Done (29 Dec, version 6590698f): the button on "Daily reminder" opens the event and leads back to the app; the event repeats every day, and its alert comes at the chosen time (D237, D253).
 - The button on "Daily reminder": adding it twice; using it without a connection (D253).
+- Notes (D255, D256): whether the keyboard ever covers the line being typed; whether the faint lines scroll with the words; what VoiceOver says on the page, on the buttons and after a failed save; the note's button beside "✓ Saved" in daylight, in all four colours; whether the temporary copy is gone once the app has been closed.
 - The four colours in daylight and at low brightness (D199).
 
 A reload or "Update now" always opens Home (D190).
@@ -438,17 +463,18 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Planned, not built (D8, D110, D111, Home build)
-- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four themes (D199, D203 to D208) are published too (D211). Not built: notes, feedback, dark mode. The look: cream background, a theme of three colours (Lavender unless someone chooses another), two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "saved" or "it worked", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
+- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four themes (D199, D203 to D208) are published too (D211). Notes are built, not published yet: see "Notes". Not built: feedback, dark mode. The look: cream background, a theme of three colours (Lavender unless someone chooses another), two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "saved" or "it worked", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
   - The design is final (D182): "Welcome back. Start with today." after 3 or more missed days; "✓ Saved" above the question; no cycle day or band before the first period start; "5 of 7 days recorded" hidden while that welcome shows; the week starts on Monday.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses. Built (D227, D236): see "Daily reminder".
 - D110: deleting all data comes after the Home build, in its own session.
+- D256: deleting all data must also remove the temporary copy of unsaved notes (`drop` in `src/notes/rescue.ts`).
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D257 onwards (D255 and D256 are the notes session; D183 is covered; D245, D246 and D249 need nothing in the code; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D257 onwards (D255 and D256 are the notes session, in "Notes"; D183 is covered; D245, D246 and D249 need nothing in the code; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
 Build order (D251, replaces D89 and D181; this order wins over any other in this file). Each is its own session:
   1. Three small changes (D252; published, version e22a7fdc, laptop hand test and phone check passed 29 Dec): the line under the reminder button (D250), a past day's failed save shown on Home (D195, D253, D254), the word check (D84, D174).
-  2. Notes (D161, D255, D256): approved, being built. The Customise choices, `homeBlocks` and `colour`, join the backup file then.
+  2. Notes (D161, D255, D256): built, not published yet. The Customise choices, `homeBlocks` and `colour`, joined the backup file with them.
   3. Text that follows the phone's text size, with the calendar fix (see the known gaps).
   4. Deleting all data (D110, D111).
   5. The tap bar trial (D64).
@@ -473,7 +499,6 @@ Build order (D251, replaces D89 and D181; this order wins over any other in this
 - D25 "How I'd describe it" line (needs clinical review first).
 - D133, D170: no new daily items. One optional question about other conditions comes later, with no separate version of the app.
 - D138 (a gentle prompt on "Done for today" for a question left empty 3 days running): with the D23 progress screens, after clinical review of its wording (D253).
-- D161 (one optional note a day; it changes the database and the backup file): see the build order (D251).
 - npm's 5 "moderate" security warnings. All come from Preact's build helper (`@preact/preset-vite`), which runs on the computer only and isn't shipped. npm's suggested fix (`--force`) makes breaking changes.
 - Network scanner gaps 3, 4, 7, 8 (later task; gap 6 moved into Stage 5, D44): bare `fetch` without a bracket; `//host` addresses without http; WebRTC and WebTransport; a narrow exception for the service worker.
 - D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size, and light or dark, are planned before the beta (D200, D251).
@@ -481,7 +506,7 @@ Build order (D251, replaces D89 and D181; this order wins over any other in this
 
 ## Not now / before wider release
 - Known gaps to fix before wider release:
-  - A failed save is forgotten when the app reloads or closes, and Home says nothing about a day that can't be opened (D195, D253). The calendar shows what is really stored.
+  - A failed save of an answer is forgotten when the app reloads or closes, and Home says nothing about a day that can't be opened (D195, D253). The calendar shows what is really stored.
   - If changing an answer fails, the question later shows the older, stored answer with "✓ Saved", on today's check-in and on a past day (D254).
   - The cycle line and the band come back the day after a gap, when a period may have started without being recorded. How to show the cycle day after a gap is still open (D194).
   - At 1.5 times the text size the calendar breaks: Sunday is cut off, dates sit under the wrong weekday, and the "Open" bar overflows. Fix it before or together with following the phone's text size (D73, D195).
@@ -497,6 +522,7 @@ Build order (D251, replaces D89 and D181; this order wins over any other in this
 - Parked: a very long list of past days if a phone's clock was once set years back.
 - D56: consider pushing with a fine-grained token limited to this repository instead of the browser sign-in. (Branch protection and two-factor sign-in moved to D60.)
 - D153: the future privacy page says a phone's own backup may include the answers and the question file, but we can't promise that it does or that they would come back.
+- D256, for the privacy page and the beta information sheet: dictation or an added keyboard may send the words of a note elsewhere, which the app can't see or stop; and backups saved earlier keep words that were deleted later.
 
 ## Still open (ask, don't decide)
 A rule for very short cycles (open research task 6).

@@ -337,7 +337,7 @@ export function BackupPage({ db, current, onRestored, onClose }: Props) {
       <p class="note">
         A spreadsheet of your answers to read in Numbers or Excel: one row for each day and question. Days with
         nothing recorded are included and say so. It shows question numbers (item01 to item14), not the question
-        wording. It doesn't include test answers, and it can't be used to restore.
+        wording. It doesn't include your notes or test answers, and it can't be used to restore.
       </p>
       {sheetFailed && (
         <div class="message message-problem" role="status"><p>The spreadsheet could not be made. Close this page and try again.</p></div>
@@ -375,7 +375,8 @@ async function prepare(db: TrackerDatabase, kind: 'backup' | 'safety'): Promise<
 
 async function prepareSheet(db: TrackerDatabase): Promise<PreparedSheet> {
   const now = new Date()
-  const rows = buildSpreadsheetRows(await readSnapshot(db), checkInDate(now))
+  const { ratings, bleeding } = await readSnapshot(db)
+  const rows = buildSpreadsheetRows({ ratings, bleeding }, checkInDate(now))
   const { dayCount, firstDate, lastDate } = spreadsheetRange(rows)
   return {
     file: rows.length === 0 ? null : makeCsvFile(spreadsheetCsv(rows), spreadsheetFileName(now)),

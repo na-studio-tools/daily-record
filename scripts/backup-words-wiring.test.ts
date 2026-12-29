@@ -19,10 +19,16 @@ it.each([
   'first, save a safety backup of the answers and notes on this phone now.',
   "The answers and notes on this phone now will be removed from the app. Your safety backup keeps a copy of them. Test answers and test notes aren't changed.",
   'This backup holds no notes, so there will be no notes on this phone afterwards.',
+  "It doesn't include your notes or test answers, and it can't be used to restore.",
 ])('says: %s', (words) => {
   expect(text).toContain(words)
 })
 
 it('says which Customise choices will change before both ways of restoring', () => {
   expect(page.match(/\{customiseChange\(restore\.backup\) && <p>/g)).toHaveLength(2)
+})
+
+it('the spreadsheet is made from the answers only: it is never handed the notes (D255)', () => {
+  expect(page).toMatch(/const \{ ratings, bleeding \} = await readSnapshot\(db\)\s*const rows = buildSpreadsheetRows\(\{ ratings, bleeding \}, /)
+  expect(page.match(/buildSpreadsheetRows\(/g)).toHaveLength(1)
 })

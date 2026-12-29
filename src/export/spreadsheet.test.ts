@@ -4,7 +4,6 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { describe, expect, it } from 'vitest'
-import type { Snapshot } from './backup.ts'
 import { readSnapshot } from './restore.ts'
 import {
   BLEEDING_QUESTION_IDS,
@@ -16,8 +15,10 @@ import {
   spreadsheetFileName,
   spreadsheetRange,
   type SpreadsheetRow,
+  type SpreadsheetSource,
 } from './spreadsheet.ts'
 import { TEST_SCOPE, openTrackerDB, type BleedingRecord, type RatingRecord, type Scope } from '../storage/db.ts'
+import { saveNote } from '../storage/notes.ts'
 import { answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating } from '../storage/records.ts'
 
 const T1 = '2026-12-18T20:00:00.000Z'
@@ -32,9 +33,7 @@ const rating = (date: string, itemId: string, value: RatingRecord['value'], inst
 const bleed = (date: string, answers: Pick<BleedingRecord, 'anyBleeding' | 'value' | 'periodStart'>, dataset: 'real' | 'test' = 'real'): BleedingRecord => ({
   dataset, date, ...answers, firstSavedAt: T1, lastEditedAt: T2,
 })
-const snap = (parts: Partial<Snapshot>): Snapshot => ({
-  ratings: [], bleeding: [], cycleStarts: [], history: [], notes: [], settings: [], ...parts,
-})
+const snap = (parts: Partial<SpreadsheetSource>): SpreadsheetSource => ({ ratings: [], bleeding: [], ...parts })
 const find = (rows: SpreadsheetRow[], date: string, questionId: string, instrumentId = '') =>
   rows.find((r) => r.date === date && r.questionId === questionId && r.instrumentId === (questionId.startsWith('item') ? instrumentId || 'instrument-a' : ''))!
 
@@ -206,10 +205,10 @@ describe('the CSV file', () => {
   })
 
   it('never contains question wording, even when the stored question file has some (rule 4)', () => {
-    const withWording = snap({
-      ratings: [rating('2026-12-18', 'item01', 3)],
+    const withWording = {
+      ...snap({ ratings: [rating('2026-12-18', 'item01', 3)] }),
       settings: [{ key: 'questionnaire', value: { loadedAt: T1, questionnaire: { items: [{ id: 'item01', text: SECRET }] } } }],
-    })
+    }
     expect(spreadsheetCsv(buildSpreadsheetRows(withWording, '2026-12-18'))).not.toContain(SECRET)
   })
 
@@ -272,9 +271,17 @@ describe('from the database', () => {
     await saveRating(db, A, '2026-12-18', 'item05', 4, at)
     await saveRating(db, A, '2026-12-20', 'item14', 2, at)
     await saveRating(db, TEST_SCOPE, '2026-12-19', 'item01', 6, at) // test: never shown
+    // Notes (D255): one on a recorded day, and one long before, which must not stretch the dates.
+    await saveNote(db, 'real', '2026-12-18', 'MADE-UP-NOTE-WORDS', at, at)
+    await saveNote(db, 'real', '2026-12-01', 'MADE-UP-NOTE-WORDS', at, at)
 
-    const rows = buildSpreadsheetRows(await readSnapshot(db), '2026-12-20')
+    const snapshot = await readSnapshot(db)
+    expect(snapshot.notes).toHaveLength(2)
+    // @ts-expect-error: anything with notes in it is refused before the app is even built.
+    buildSpreadsheetRows(snapshot, '2026-12-20')
+    const rows = buildSpreadsheetRows({ ratings: snapshot.ratings, bleeding: snapshot.bleeding }, '2026-12-20')
     db.close()
+    expect(spreadsheetCsv(rows)).not.toMatch(/note|MADE-UP/i)
 
     expect(rows).toHaveLength(3 * 17)
     expect(rows.slice(0, 3).map((r) => r.answer)).toEqual(['yes', 'bleeding', 'yes'])

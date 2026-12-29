@@ -5,6 +5,8 @@
 // Long format: one row per date per question, for every date from the first
 // recorded day to the export day, including days with nothing recorded.
 // - Real answers only (D6). Test answers never appear.
+// - Never a note, nor that there is one (D255): this code can't be given them, and the page
+//   says that they are left out.
 // - Item ids only (item01…), never wording: this code is never given the
 //   question file (rule 4, D36).
 // - Every instrumentId gets its own full set of item rows across the dates,
@@ -51,9 +53,12 @@ export interface SpreadsheetRow {
   lastEditedAtUtc: string
 }
 
+// All it may look at. Anything with notes in it is refused before the app is even built.
+export type SpreadsheetSource = Pick<Snapshot, 'ratings' | 'bleeding'> & { notes?: never }
+
 // Builds every row. lastDate is the export day (the check-in day, D28).
 // Returns no rows if there are no real answers.
-export function buildSpreadsheetRows(snapshot: Snapshot, lastDate: string): SpreadsheetRow[] {
+export function buildSpreadsheetRows(snapshot: SpreadsheetSource, lastDate: string): SpreadsheetRow[] {
   const ratings = snapshot.ratings.filter((r) => r.instrumentId !== PLACEHOLDER_INSTRUMENT_ID)
   const bleeding = snapshot.bleeding.filter((b) => b.dataset === 'real')
   if (ratings.length === 0 && bleeding.length === 0) return []

@@ -114,7 +114,7 @@ describe('the colour (D199)', () => {
 describe('the backup, the spreadsheet and a restore', () => {
   const files = async () => {
     const snapshot = await readSnapshot(db)
-    return { backup: backupText(buildBackup(snapshot, AT)), spreadsheet: spreadsheetCsv(buildSpreadsheetRows(snapshot, '2026-12-19')) }
+    return { backup: backupText(buildBackup(snapshot, AT)), spreadsheet: spreadsheetCsv(buildSpreadsheetRows({ ratings: snapshot.ratings, bleeding: snapshot.bleeding }, '2026-12-19')) }
   }
 
   it('the backup holds them (D255), the answers in it don\'t change, and the spreadsheet is exactly the same', async () => {
