@@ -216,6 +216,13 @@ Laptop hand test passed (D209); phone check passed 29 Dec (D211).
 - "Get help now": its two lines are 20px, 24px apart, and "Back" is 60px high with bold 19px words. The words, links and order are unchanged (D70), and so is the empty top row (D88). It fits a 375 by 647 screen without scrolling.
 - "Past days" and "All questions" keep their smaller titles, because those sit in a pinned bar. The questions, Home and "Done" are unchanged.
 
+## Outlines (D212, D232). Built 29 Dec, not published
+Hand test and phone check still to do.
+- Titles, the greeting, the day tab and the menu itself get the focus, for screen readers, but never have an outline, because they can't be pressed. Where the focus goes hasn't changed.
+- Buttons and links have one only while a keyboard is in use (`src/keyboard.ts`, drawn in `src/index.css`). A key going down means a keyboard, except Shift, Control, Alt or Meta alone. A finger, pen or mouse going down means not, and never a click, because Enter and Space make a click too.
+- Never draw an outline from `:focus-visible`: on some iPhones it also says yes after a tap (WebKit bug 278019).
+- `CustomisePage.tsx` and `QuestionFrame.tsx` still use `:focus-visible`, on purpose (D232). They decide about scrolling, not drawing, and a screen reader makes no key presses, so the new signal could leave an item hidden behind the bottom bar. See the known gaps.
+
 ## Editing past days (D96, D103, D104), built 23 Dec, laptop hand tests and phone check passed
 D189 replaced the pinned past-day bar, "Back to today" and most "Past days" links (published 28 Dec).
 - Hard rule 4 applies. A past day shows only its own saved answers.
@@ -362,6 +369,7 @@ Can only be checked on an iPhone, in the Home Screen app (still to do unless mar
 - The remove worker's reload.
 - The update message and "About this app" with the largest text size and with VoiceOver.
 - On Customise and "Look and feel", whether VoiceOver says a change twice, because the button itself changes too (D197, D199).
+- No box around titles, or around the three lines when the menu closes (D212).
 - The four colours in daylight and at low brightness (D199).
 
 A reload or "Update now" always opens Home (D190).
@@ -390,7 +398,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four themes (D199, D203 to D208) are published too (D211). Not built: notes, feedback, dark mode. The look: cream background, a theme of three colours (Lavender unless someone chooses another), two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "saved" or "it worked", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
   - The design is final (D182): "Welcome back. Start with today." after 3 or more missed days; "✓ Saved" above the question; no cycle day or band before the first period start; "5 of 7 days recorded" hidden while that welcome shows; the week starts on Monday.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses. How: D226 to D232, next.
-- Decided, not built (D212, D223, D227, D229 to D231): no box around titles or the three lines when using touch; "Why I made this app" on "About this app"; the "Daily reminder" page, with the steps for doing it by hand.
+- Decided, not built (D223, D227, D229 to D231): "Why I made this app" on "About this app"; the "Daily reminder" page, with the steps for doing it by hand.
 - The button on "Daily reminder" (D226, D228, D229): planned, not built, and still to be decided (D232). Don't start it, or a trial page for it, without the owner's yes.
   - The idea: on an iPhone or iPad only, the offline worker makes a calendar file on the device, at one fixed address with only a time and a start date in it. That would be a named exception to D105 rule 4. Everywhere else the page keeps only the steps.
   - Why it is still open: one developer reports that a calendar file opened this way in a Home Screen app leaves a blank page with no way back. Nobody has reported trying it on an iPhone with a file made by an offline worker. The app couldn't notice a blank page.
@@ -428,6 +436,7 @@ Build order (D89, D181; this order wins over any other in this file): the Home b
   - If a past day's answer fails to save after the person has already gone Home, nothing tells them (checked, D194). The calendar shows what is really stored, and the question is empty when it is opened again. Planned for January: an amber box on Home naming the day. The wording is still to be agreed (D195).
   - The cycle line and the band come back the day after a gap, when a period may have started without being recorded. How to show the cycle day after a gap is still open (D194).
   - At 1.5 times the text size the calendar breaks: Sunday is cut off, dates sit under the wrong weekday, and the "Open" bar overflows. Fix it before or together with following the phone's text size (D73, D195).
+  - On an iPhone with the Safari fault in "Outlines", a tap can count as a keyboard where the app decides about scrolling, on Customise and on the questions (D232). The page may then scroll a little, to bring the item with the focus into view. Nothing is lost or changed.
   - A tap ignored by a 0.4 second guard (D52, D189, D193, D194, D197) or the fast second tap rule (D108) gives no sign.
   - If someone answers, leaves the app at once and comes back on a later day, "Not saved" can appear on a screen that has gone, so nobody sees it.
   - Can still hang on "Loading…" or with no message: opening the database or reading the question file; the "Past days" list; the three "Getting … ready" lines on "Back up and export"; a stuck restore; a stuck load or unload of a question file.

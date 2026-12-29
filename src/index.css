@@ -96,7 +96,12 @@ button {
 
 button:disabled { opacity: 0.4; cursor: default; }
 
-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* D212: an outline only while a keyboard is in use (see keyboard.ts), and never around
+   something that can't be pressed, such as a title. The focus itself still moves there,
+   for screen readers. */
+[tabindex='-1']:focus { outline: none; }
+button:focus, a:focus { outline: none; }
+.keyboard-in-use :is(button, a):focus { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .test-banner {
   margin: 0 0 0.75rem;
