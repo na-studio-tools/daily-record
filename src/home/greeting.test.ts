@@ -7,7 +7,7 @@ import { placeholderQuestionnaire as q } from '../questions/placeholderItems.ts'
 import { dayNotSaved, doneGreeting, HOME_NOT_SAVED, homeGreeting, type HomeFacts } from './greeting.ts'
 
 const facts = (changes: Partial<HomeFacts> = {}): HomeFacts => ({
-  status: 'Not recorded', afterGap: false, saveFailed: false, pastDayBox: false, isToday: true, ...changes,
+  status: 'Not recorded', afterGap: false, saveFailed: false, notSavedBox: false, isToday: true, ...changes,
 })
 
 it('the box about a past day names only the day (D195)', () => {
@@ -94,7 +94,7 @@ describe('Home', () => {
   ])('%s, after missed days: %s, today: %s, save failed: %s. The small line, without and with the box about a past day (D254)',
     (status, afterGap, isToday, saveFailed, without, withBox) => {
       const plain = homeGreeting(facts({ status, afterGap, isToday, saveFailed }))
-      const boxed = homeGreeting(facts({ status, afterGap, isToday, saveFailed, pastDayBox: true }))
+      const boxed = homeGreeting(facts({ status, afterGap, isToday, saveFailed, notSavedBox: true }))
       expect(plain.small).toBe(without)
       expect(boxed).toEqual({ ...plain, small: withBox }) // nothing else changes
     })

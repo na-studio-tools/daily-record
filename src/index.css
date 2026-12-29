@@ -367,6 +367,56 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
   line-height: 1.2;
 }
 .answer-saved { color: var(--good-text); font-weight: 600; }
+
+/* ----- The day's note (notes/, D255) ----- */
+/* The button, on a question: at the right end of the row above it. 44px high, or as high as
+   the row where that is closed up; it always takes taps across 44px. */
+.note-button { background: var(--box); color: var(--text); font-weight: 700; }
+.note-button.note-failed { border-color: var(--warn-border); background: var(--warn-bg); color: var(--warn-text); }
+.note-small {
+  position: relative;
+  flex-shrink: 0;
+  height: min(2.4444rem, 100%);
+  min-height: 0;
+  margin-left: auto;
+  padding: 0 1rem;
+  font-size: 0.9444rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.note-small::after { content: ''; position: absolute; inset: min(0px, (100% - 2.4444rem) / 2) 0; }
+/* On "Done": 20px below the questions that are still empty. */
+.note-wide { width: 100%; min-height: 3rem; }
+.question-list + .note-wide { margin-top: 1.1111rem; }
+/* The page: 16px above, 20px at the sides, 22px below, as in the greeting. */
+.panel.note-panel { padding: 0.8889rem 1.1111rem 1.2222rem; }
+.note-title { margin: 0; font-family: var(--font-greeting); font-size: min(10.5vw, 2.1111rem); font-weight: 400; line-height: 1; text-align: center; white-space: nowrap; } /* 38px, smaller only where it wouldn't fit */
+html:not(.has-nanum-pen) .note-title { font-size: min(8vw, 1.6111rem); }
+.note-panel label { display: block; margin-top: 0.4444rem; font-weight: 700; line-height: 1.3; }
+.note-panel > p { margin: 0.2222rem 0 0.4444rem; font-size: 0.8333rem; line-height: 1.35; } /* 15px */
+/* Whole lines of 32px, with faint lines that scroll with the words. */
+.note-box {
+  display: block;
+  width: 100%;
+  height: calc(var(--note-lines, 7) * var(--row) + 0.6667rem + 4px);
+  padding: 0.3333rem 0.6667rem;
+  border: 2px solid var(--border);
+  border-radius: 0.7778rem;
+  background: var(--ruled) 0 0.3333rem / 100% var(--row) local var(--card);
+  color: inherit;
+  font: inherit;
+  line-height: var(--row);
+  resize: none;
+}
+/* Marked in the same way whenever it is in use, also with the phone's own keyboard. */
+.note-box:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.note-panel > .note-state { display: flex; justify-content: space-between; gap: 0.6667rem; margin: 0.4444rem 0 0; }
+.note-problem { margin-top: 0.6667rem; }
+.kept-words { overflow-wrap: anywhere; white-space: pre-wrap; }
+.note-problem .kept-words { max-height: 12rem; overflow-y: auto; }
+.note-under { margin: 0.6667rem 0; font-size: 0.9444rem; line-height: 1.35; }
+.note-done { width: 100%; min-height: 3.3333rem; margin: 0 0 var(--keyboard-room, 0px); border-radius: 1.6667rem; font-size: 1.0556rem; font-weight: 700; } /* 60px */
+
 .question { margin: 0; font-size: 1.2778rem; line-height: var(--row); } /* 23px */
 .two-answers .question { font-size: 1.4444rem; } /* 26px */
 
@@ -514,7 +564,6 @@ html:not(.has-nanum-pen) .handwritten { font-size: 1.4444rem; }
 .chosen-day button { min-height: 2.4444rem; padding: 0 1.3333rem; font-weight: 600; }
 .done-sheet { padding-top: 1.1111rem; } /* 20px */
 .done-sheet h3 { margin: 0; font-size: 1.1111rem; line-height: var(--row); } /* 20px on a 32px line */
-.done-sheet .past-days-link:first-child { margin-top: 0; }
 .empty-hint { margin: 0 0 0.6667rem; line-height: var(--row); } /* 12px below */
 
 /* ----- The small boxes on Home (home/Blocks.tsx) ----- */
@@ -617,6 +666,9 @@ h3 { font-size: 1.1rem; margin: 1.5rem 0 0.25rem; }
 
 /* D42: shown in place of the check-in when the database isn't usable. */
 .status-screen { font-size: 1.1rem; }
+/* A note that isn't saved yet, below the Reload button (D256). */
+.status-screen button + p { margin-top: 0.8889rem; }
+.status-screen .kept-words { padding: 0.6667rem; border-radius: 0.7778rem; background: var(--card); -webkit-user-select: text; user-select: text; }
 /* DEV ONLY hand-test line (npm run dev with ?handtest in the address). */
 .dev-note { font-size: 0.85rem; padding: 0.3rem 0.6rem; border: 1px dashed var(--border); color: var(--muted); border-radius: 0.3rem; }
 

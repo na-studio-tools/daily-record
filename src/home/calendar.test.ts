@@ -184,3 +184,12 @@ describe('the band behind the current cycle', () => {
     expect(bands(calendarPage('month', r.today, r))[2]).toBe('--o----')
   })
 })
+
+it('an earlier day that only has a note can be opened, and the days between it and the record stay quiet (D256)', () => {
+  const record = { today: '2026-12-23', band: null, days: [
+    { date: '2026-12-14', status: 'Not recorded' as const }, { date: '2026-12-22', status: 'All answered' as const }, { date: '2026-12-23', status: 'Not recorded' as const },
+  ] }
+  const page = calendarPage('month', '2026-12-23', record)
+  const kinds = Object.fromEntries(page.rows.flat().flatMap((day) => (day ? [[day.date, day.kind]] : [])))
+  expect(['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-21', '2026-12-22', '2026-12-23'].map((date) => kinds[date])).toEqual(['quiet', 'past', 'quiet', 'quiet', 'past', 'today'])
+})

@@ -23,6 +23,9 @@ describe('navigation buttons are never blocked (D52)', () => {
       'guard.answer(onPastDays)', // on "Done" of a past day
       'guard.answer(c.onTap)',
     ])
+    // The day's note (D255): it can be where a question in "All questions" was, or where Next was.
+    expect(checkIn.match(/<NoteButton [^\n]*onTap=\{\(\) => guard\.answer\(onNote\)\} \/>/g)).toHaveLength(2)
+    expect(checkIn.match(/<NoteButton/g)).toHaveLength(2)
     // Back, Next, All questions and "Close list" (D65) are not guarded.
     expect(clickLines.length).toBeGreaterThan(guarded.length)
     const free = clickLines.filter((line) => /onClick=\{(back|next|openList|closeList)/.test(line))

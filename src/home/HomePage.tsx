@@ -18,7 +18,7 @@ import { offline } from '../offline/updates.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import type { Scope, TrackerDatabase } from '../storage/db.ts'
 import type { Watch } from '../storage/stuck.ts'
-import { DayNotSaved, LastBackup, LastSevenDays } from './Blocks.tsx'
+import { DayNotSaved, LastBackup, LastSevenDays, NoteNotSaved, type UnsavedNote } from './Blocks.tsx'
 import { Calendar } from './Calendar.tsx'
 import type { CalendarTab } from './calendar.ts'
 import { homeGreeting } from './greeting.ts'
@@ -32,15 +32,17 @@ interface Props {
   watch: Watch // notices a read that never finishes (D147)
   onCannotRead: () => void
   today: CheckInDay // a new object each time the person comes back to the app
-  saving: boolean // a save, for today or a past day, is still running
+  saving: boolean // a save, for today or a past day, or of a note, is still running
   saveFailed: boolean // an answer for today wasn't saved (D187)
   failedDays: string[] // past days with an answer that wasn't saved, newest first (D195)
+  unsavedNote: UnsavedNote | null // the newest day whose note isn't saved (D255)
   takesFocus: boolean // false when the app has just started
   onQuestions: () => void // "Start" and "Carry on"
   onChangeAnswer: () => void
   calendarTab: CalendarTab
   onCalendarTab: (tab: CalendarTab) => void
   onOpenDay: (day: string) => void
+  onOpenNote: (day: string) => void
   onBackUp: () => void
   onUpdateNow: () => void
 }
@@ -50,11 +52,12 @@ interface Shown extends HomeRecord {
   label: ReturnType<typeof dayLabel>
   saveFailed: boolean
   dayToCheck: string | null
+  unsavedNote: UnsavedNote | null
   updateWaiting: boolean
 }
 
 export function HomePage(props: Props) {
-  const { db, questionnaire, scope, watch, onCannotRead, today, saving, saveFailed, failedDays, takesFocus } = props
+  const { db, questionnaire, scope, watch, onCannotRead, today, saving, saveFailed, failedDays, unsavedNote, takesFocus } = props
   const [shown, setShown] = useState<Shown | null>(null)
 
   // Read when Home opens, after any save in progress, and again on coming back to
@@ -73,7 +76,7 @@ export function HomePage(props: Props) {
         isReading.current = false
         const next = {
           ...record, date: today.date, label, saveFailed, updateWaiting: offline.isNewVersionWaiting(),
-          dayToCheck: dayToCheck(failedDays, record.calendar.days, today.date),
+          dayToCheck: dayToCheck(failedDays, record.calendar.days, today.date), unsavedNote,
         }
         setShown((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
       },
@@ -83,7 +86,7 @@ export function HomePage(props: Props) {
       current = false
       stopWatching()
     }
-  }, [db, questionnaire, scope, today, saving, saveFailed, failedDays.join()])
+  }, [db, questionnaire, scope, today, saving, saveFailed, failedDays.join(), unsavedNote?.date, unsavedNote?.kind])
 
   // D193: everything on Home ignores taps for a moment after it appears or changes:
   // its main button is where "Back to Home" was. The top row is outside it, so
@@ -109,7 +112,7 @@ export function HomePage(props: Props) {
 
   const words = homeGreeting({
     status: shown.todayStatus, afterGap: shown.afterGap, saveFailed: shown.saveFailed,
-    pastDayBox: shown.dayToCheck !== null, isToday: shown.label === 'Today',
+    notSavedBox: shown.dayToCheck !== null || shown.unsavedNote !== null, isToday: shown.label === 'Today',
   })
   // Each block, or null if it has nothing to show today, such as after a gap.
   const blocks: Record<HomeBlock, ComponentChild> = {
@@ -135,10 +138,12 @@ export function HomePage(props: Props) {
         onButton={words.button.goesTo === 'list' ? props.onChangeAnswer : props.onQuestions}
       />
       <div class="home-sheet">
-        {/* One of the three at most. A past day's failed save comes first, because a reload,
-            such as "Update now", forgets it (D253). Then the reminder (D117). All are decided
-            when Home is read, never while someone is looking at it. */}
+        {/* One of the four at most. A past day's failed save comes first, because a reload,
+            such as "Update now", forgets it (D253). Then an unsaved note (D255), and the
+            reminder (D117). All are decided when Home is read, never while someone is
+            looking at it. */}
         {shown.dayToCheck ? <DayNotSaved day={shown.dayToCheck} onOpen={props.onOpenDay} />
+          : shown.unsavedNote ? <NoteNotSaved note={shown.unsavedNote} today={shown.date} isToday={shown.label === 'Today'} onOpen={props.onOpenNote} />
           : shown.reminderDue ? <BackupReminderBox onBackUp={props.onBackUp} />
           : shown.updateWaiting && <UpdateBox onUpdateNow={props.onUpdateNow} />}
         {homeRows(shown.layout, (block) => blocks[block] !== null).map((row) =>

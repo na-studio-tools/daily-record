@@ -16,7 +16,9 @@ const checkIn = read('../src/checkin/CheckIn.tsx')
 describe('the check-in', () => {
   it('reads and saves only through the open day', () => {
     expect(checkIn.match(/loadDayAnswers\(/g)).toHaveLength(1)
-    expect(checkIn).toContain('createOpenDay({ read: () => loadDayAnswers(db, scope, date), gate: appWriteGate, watch, cannotRead: onCannotRead })')
+    // Together with the day's note (D255).
+    expect(checkIn).toContain('const readDay = () => Promise.all([loadDayAnswers(db, scope, date), note.read()]).then(([stored]) => stored)')
+    expect(checkIn).toContain('createOpenDay({ read: readDay, gate: appWriteGate, watch, cannotRead: onCannotRead })')
     expect(checkIn).not.toContain('appWriteGate.run')
     expect(checkIn.match(/openDay\.saveAnswer\(/g)).toHaveLength(1)
   })
@@ -81,6 +83,8 @@ describe('the app', () => {
     const free = changes.filter((line) => !/s\.kind === '(opening|ready)'/.test(line)).map((line) => line.trim())
     expect(free).toEqual([
       'show: (outcome) => setStatus({ kind, outcome }),',
+      // An unsaved note that can't be kept over that reload: its words are shown instead (D256).
+      "reload: () => (holdNotes() ? window.location.reload() : setStatus({ kind: 'lost' })),",
       "blocked: () => setStatus({ kind: 'blocked' }),",
       "setStatus({ kind: 'lost' })",
       '(error) => setStatus({ kind: openProblem(error) }),',

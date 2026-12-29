@@ -36,6 +36,7 @@ export interface Note {
   isRunning(): boolean
   // What the page may say. 'saved': the words in the box are exactly the stored ones.
   // 'removed': the note was cleared during this visit, and that has really been stored.
+  // null while other words are waiting next to it ('changed-elsewhere').
   line(): 'saved' | 'removed' | null
   problem(): NoteProblem | null
   addWords(): void // 'changed-elsewhere': put them below the note
@@ -211,7 +212,7 @@ function createNote(dataset: Dataset, date: string, parts: NotesParts): InnerNot
     },
     isRunning: () => running > 0,
     line() {
-      if (!isLoaded || running > 0 || failed || !same(text, storedText())) return null
+      if (!isLoaded || running > 0 || failed || extra || !same(text, storedText())) return null
       if (!isBlank(text)) return 'saved'
       return removed ? 'removed' : null
     },

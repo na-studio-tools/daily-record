@@ -25,11 +25,22 @@
 //   &broken        every save and every read fails.
 //   &late          only the third save fails, after 3 seconds: time to go Home first (D195).
 //                  Every other save works.
+// Four for the day's note (D255, D256):
+//   &notefailing   no note can be saved or removed.
+//   &notestuck     saving a note never finishes, so after 5 seconds the reload screen
+//                  shows. (Answers wait behind it: both write to the history.) After
+//                  "Reload" notes work again, and the words are saved.
+//   &notechanged   the same, but after "Reload" the stored note has other words, as if
+//                  another open copy of the app had changed it meanwhile.
+//   &nocopy        with one of these two: the words can't be kept over the reload, so the
+//                  reload screen shows them.
 
 import { EXPECTED_ITEMS } from './questions/loadQuestions.ts'
 import { placeholderQuestionnaire } from './questions/placeholderItems.ts'
 import type { Questionnaire } from './questions/types.ts'
+import { createRescue } from './notes/rescue.ts'
 import { DB_NAME, TEST_SCOPE, type RatingValue, type Scope, type TrackerDatabase } from './storage/db.ts'
+import { saveNote } from './storage/notes.ts'
 import { answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating } from './storage/records.ts'
 import { recordBackupMade, storeQuestionnaire } from './storage/settings.ts'
 
@@ -44,6 +55,8 @@ export interface HandTestOptions {
   awayHours: number // 0 = the clock doesn't jump
   trouble: 'stuck' | 'failing' | 'broken' | 'late' | null
   backedUpDaysAgo: number // 0 = no made-up backup
+  noteTrouble: 'notefailing' | 'notestuck' | 'notechanged' | null
+  noCopy: boolean
 }
 
 export function readHandTestOptions(search: string): HandTestOptions | null {
@@ -67,6 +80,8 @@ export function readHandTestOptions(search: string): HandTestOptions | null {
     awayHours: /^[1-9]\d?$/.test(away) ? Number(away) : 0,
     trouble: (['stuck', 'failing', 'broken', 'late'] as const).find((name) => params.has(name)) ?? null,
     backedUpDaysAgo: /^[1-9]\d?$/.test(backedUp) ? Number(backedUp) : 0,
+    noteTrouble: (['notefailing', 'notestuck', 'notechanged'] as const).find((name) => params.has(name)) ?? null,
+    noCopy: params.has('nocopy'),
   }
 }
 
@@ -191,22 +206,46 @@ export async function addMadeUpBackup(db: TrackerDatabase, { backedUpDaysAgo }: 
   await recordBackupMade(db, at(21).toISOString(), at(21, 5))
 }
 
+// The browser's storage for this tab, where unsaved words of a note are kept over a reload.
+export function tabStorage({ noCopy }: HandTestOptions): Storage {
+  if (noCopy) throw new Error('Hand test: a made-up failure.')
+  return window.sessionStorage
+}
+
+export const hasHeldNotes = ({ dbName }: HandTestOptions, storage: Storage) => createRescue(() => storage, dbName).held().length > 0
+
+// &notechanged: after the reload, the stored notes have other words.
+export async function changeHeldNotes(db: TrackerDatabase, { dbName, noteTrouble }: HandTestOptions, storage: Storage): Promise<void> {
+  if (noteTrouble !== 'notechanged') return
+  if (!db.name.startsWith(`${DB_NAME}-handtest-`)) throw new Error('Only for a hand test database.')
+  for (const { dataset, date } of createRescue(() => storage, dbName).held()) {
+    await saveNote(db, dataset, date, 'Made-up words from another copy of the app.', new Date(), new Date())
+  }
+}
+
 const GOOD_SAVES = 2
 const LATE_MS = 3000
 interface Slow { abort: () => void; objectStore: (name: 'ratings') => { count: () => Promise<number> } }
 
 // The database as the app sees it, with the trouble asked for (D147).
-export function withTrouble(db: TrackerDatabase, { dbName, trouble }: HandTestOptions): TrackerDatabase {
+// hasHeld: the app has just reloaded with unsaved words, so a stuck note works again.
+export function withTrouble(db: TrackerDatabase, { dbName, trouble, noteTrouble }: HandTestOptions, hasHeld = false): TrackerDatabase {
   if (!dbName.startsWith(`${DB_NAME}-handtest-`)) throw new Error('Only for a hand test database.')
-  if (trouble === null) return db
+  if (trouble === null && noteTrouble === null) return db
 
   let saves = 0
   const refuse = () => { throw new Error('Hand test: a made-up failure.') }
   // A step on every store that never ends, so everything after it has to wait,
   // as it would behind a save that is really stuck.
   const holdForEver = () => {
-    const settings = db.transaction(['ratings', 'bleeding', 'cycleStarts', 'history', 'settings'], 'readwrite').objectStore('settings')
+    const settings = db.transaction(['ratings', 'bleeding', 'cycleStarts', 'history', 'settings', 'notes'], 'readwrite').objectStore('settings')
     const again = (): Promise<void> => settings.get('none').then(again, () => {})
+    void again()
+  }
+  // The same, on the notes only.
+  const holdNotes = () => {
+    const notes = db.transaction('notes', 'readwrite').objectStore('notes')
+    const again = (): Promise<void> => notes.count().then(again, () => {})
     void again()
   }
   // One save that takes its time, then is undone as a whole, as when the browser cancels it.
@@ -222,6 +261,10 @@ export function withTrouble(db: TrackerDatabase, { dbName, trouble }: HandTestOp
       if (typeof value !== 'function') return value
       if (name === 'transaction') {
         return (stores: 'ratings', mode?: 'readwrite') => {
+          if (mode === 'readwrite' && [stores].flat().includes('notes' as 'ratings')) {
+            if (noteTrouble === 'notefailing') refuse()
+            if (noteTrouble !== null && !hasHeld) holdNotes()
+          }
           if (mode === 'readwrite') saves++
           if (saves > GOOD_SAVES && (trouble === 'broken' || (trouble === 'failing' && mode === 'readwrite'))) refuse()
           if (saves === GOOD_SAVES + 1 && trouble === 'stuck' && mode === 'readwrite') holdForEver()

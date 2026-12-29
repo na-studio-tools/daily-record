@@ -10,6 +10,9 @@ import type { ComponentChildren, RefObject } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { GreetingPanel } from '../Greeting.tsx'
 import { doneGreeting } from '../home/greeting.ts'
+import type { Note } from '../notes/noteEditor.ts'
+import { NoteButton } from '../notes/NoteButton.tsx'
+import { doneButton, questionButton } from '../notes/noteWords.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { appWriteGate } from '../storage/connection.ts'
 import type { BleedingRecord, RatingValue, Scope, TrackerDatabase } from '../storage/db.ts'
@@ -41,6 +44,9 @@ interface Props {
   questionnaire: Questionnaire
   scope: Scope
   saves: SaveState // what may be said about this day's saves, kept after it closes (D195)
+  note: Note // this day's note, which is not an answer (D255)
+  onNote: () => void
+  cameFromNote: RefObject<boolean> // true for a moment after "Done" on the note
   onSaveEnded: () => void // also after this check-in has closed
   watch: Watch // notices a save or a read that never finishes (D147)
   onCannotRead: () => void // this day's answers can't be read
@@ -65,7 +71,7 @@ interface Props {
 }
 
 export function CheckIn({
-  db, questionnaire, scope, saves, onSaveEnded, watch, onCannotRead, date, isPast, visit, afterMidnightNote, showList, onScreen, behindMenu,
+  db, questionnaire, scope, saves, note, onNote, cameFromNote, onSaveEnded, watch, onCannotRead, date, isPast, visit, afterMidnightNote, showList, onScreen, behindMenu,
   onQuestion, onCloseList, onShowList, onOpenedAnswered, onPastDays, onHome, controls, onSaves, belowDone,
 }: Props) {
   const [answers, setAnswers] = useState<DayAnswers | null>(null)
@@ -76,10 +82,13 @@ export function CheckIn({
   const [openingNote, setOpeningNote] = useState(SAVES_NOTE)
   const timer = useRef<number | undefined>(undefined)
 
+  // The note is read together with the day, so its button is right from the start and
+  // nothing appears later.
+  const readDay = () => Promise.all([loadDayAnswers(db, scope, date), note.read()]).then(([stored]) => stored)
   // This day's reads and saves. Closed when this check-in is replaced, so a
   // late result can't touch the next one (D147).
   const openDay = useMemo(
-    () => createOpenDay({ read: () => loadDayAnswers(db, scope, date), gate: appWriteGate, watch, cannotRead: onCannotRead }),
+    () => createOpenDay({ read: readDay, gate: appWriteGate, watch, cannotRead: onCannotRead }),
     [db, scope, date, questionnaire],
   )
 
@@ -178,6 +187,14 @@ export function CheckIn({
     if (!showList) tab.current!.focus({ preventScroll: true })
   })
 
+  // "Done" on the note leads back to the button that opened it, and brings it into view.
+  const noteButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!cameFromNote.current || !onScreen || !noteButton.current) return
+    cameFromNote.current = false
+    noteButton.current.focus()
+  })
+
   // Home waits for a save that is still running, and never says "saved" after a failed one.
   const saving = saves.isRunning()
   const hasFailed = saves.notSaved().length > 0
@@ -205,6 +222,7 @@ export function CheckIn({
   const step: Step | undefined = steps[index]
   const wording = dayWording(isPast ? dayHeading(date) : null)
   const tabLabel = isPast ? 'Past day' : label
+  const isToday = !isPast && label === 'Today'
 
   // Told to screen readers once, and cleared soon after, so it isn't read again
   // next to the same words on screen. (On screen, NOT_SAVED is hidden from them.)
@@ -366,7 +384,7 @@ export function CheckIn({
           <GreetingPanel
             label={tabLabel}
             day={dayHeading(date)}
-            words={doneGreeting(done, isPast, !isPast && label === 'Today')}
+            words={doneGreeting(done, isPast, isToday)}
             tab={tab}
             onButton={() => guard.answer(onHome)}
           >
@@ -380,6 +398,8 @@ export function CheckIn({
                 {questionButtons(done.empty)}
               </>
             )}
+            {/* D255: it is optional, so it is never listed as empty. */}
+            <NoteButton look="wide" words={doneButton(note, isToday)} button={noteButton} onTap={() => guard.answer(onNote)} />
             {/* D189: on a past day only. It can appear where Next was, so it uses the tap guard (D187). */}
             {isPast && (
               <p class="past-days-link">
@@ -396,7 +416,7 @@ export function CheckIn({
   // ----- One question -----
   let question: string
   let choices: { label: string; detail?: string; pressed: boolean; onTap: () => void }[]
-  let note: string | undefined
+  let underAnswers: string | undefined
   let dayNote: string | null = null
 
   if (step.kind === 'item') {
@@ -427,7 +447,7 @@ export function CheckIn({
   } else {
     const current = answers.bleeding.periodStart
     question = BLEEDING_QUESTIONS.periodStart
-    note = PERIOD_START_NOTE
+    underAnswers = PERIOD_START_NOTE
     choices = [
       { label: 'Yes', pressed: current === true, onTap: () => tapPeriodStart(true) },
       { label: 'No', pressed: current === false, onTap: () => tapPeriodStart(false) },
@@ -448,6 +468,8 @@ export function CheckIn({
               {statusLine === 'not-answered' && 'Not answered yet'}
               {statusLine === 'saved' && '✓ Saved'}
             </span>
+            {/* It can be where a question in "All questions" was, so it uses the tap guard. */}
+            <NoteButton look="small" words={questionButton(note, isToday)} button={noteButton} onTap={() => guard.answer(onNote)} />
           </p>
         </div>
         <h2 class="question">{question}</h2>
@@ -466,7 +488,7 @@ export function CheckIn({
             </button>
           ))}
         </div>
-        {note && <p class="note">{note}</p>}
+        {underAnswers && <p class="note">{underAnswers}</p>}
         <p class="hint">Tap a chosen answer again to clear it. You can skip any question.</p>
         <BottomBar
           screenKey={currentKey}

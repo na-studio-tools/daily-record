@@ -24,8 +24,8 @@ describe('colours', () => {
 
   it('every name that is used exists', () => {
     const names = new Set([...(theme + css).matchAll(/(--[\w-]+):/g)].map((m) => m[1]))
-    // Measured on the screen: the bar's height, how far the spacing is closed up, and where the menu goes.
-    for (const path of ['checkin/QuestionFrame.tsx', 'Menu.tsx']) {
+    // Measured on the screen: the bar's height, how far the spacing is closed up, where the menu goes, the note's size.
+    for (const path of ['checkin/QuestionFrame.tsx', 'Menu.tsx', 'notes/NotePage.tsx']) {
       for (const [, name] of read(path).matchAll(/setProperty\('(--[\w-]+)'/g)) names.add(name)
     }
     const used = [theme, css, ...screens.map(read)].flatMap((text) => [...text.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))
@@ -35,7 +35,7 @@ describe('colours', () => {
   it('one switch changes the pair for a past day, and nothing else uses them (D204)', () => {
     expect(theme).toMatch(/\.past-day \{\s*--panel: var\(--past-panel\);\s*--accent: var\(--past-accent\);\s*\}/)
     expect(app.match(/past-day'/g)).toHaveLength(1)
-    expect(app).toContain("<main class={onCheckIn && pastDay !== null ? 'past-day' : undefined} ")
+    expect(app).toContain("<main class={(onCheckIn || onNote) && pastDay !== null ? 'past-day' : undefined} ")
     expect(css + screens.map(read).join('')).not.toMatch(/--(past|today)-/)
   })
 
@@ -48,7 +48,7 @@ describe('colours', () => {
 
   it('the boxes on Home and the reminder take the theme\'s second colour; "saved" and "it worked" stay green (D205)', () => {
     const uses = (name: string) => css.split('}').filter((rule) => rule.includes(`var(${name})`)).map((rule) => rule.split('{')[0].trim())
-    expect(uses('--box')).toEqual(['.block', '.preview .preview-box', '.backup-reminder'])
+    expect(uses('--box')).toEqual(['.note-button', '.block', '.preview .preview-box', '.backup-reminder'])
     expect([...uses('--good'), ...uses('--good-text')]).toEqual(['.message-ok', '.answer-saved'])
     expect(css).toContain('.backup-reminder .link-button { color: var(--text); }') // "Why?"
   })

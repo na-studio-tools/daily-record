@@ -4,7 +4,7 @@
    Each colour has one meaning, and none of them, and no theme's name, ever says
    anything about a rating or a mood:
    the theme's three colours = today, the calendar, what is switched on or chosen,
-   the boxes on Home and the drawings, grey = a past day, green = saved, or it
+   the boxes on Home, the note's button and the drawings, grey = a past day, green = saved, or it
    worked, amber with a border = something went wrong.
    Only the menu's tabs mean nothing at all: they are decoration. */
 
@@ -13,8 +13,8 @@
    strong = the accent for today and "all answered" on the calendar, and in the drawings
             the mug, the notebooks' covers and the leaves,
    soft   = today's panel, a chosen answer, and "partly" on the calendar,
-   second = the boxes "Last 7 days", "Last backup" and the reminder to back up, and in
-            the drawings the flower and the ribbons.
+   second = the boxes "Last 7 days", "Last backup" and the reminder to back up, the button
+            for the day's note, and in the drawings the flower and the ribbons.
    They must stay easy to read: scripts/theme-contrast.test.ts checks them.
    If you change one, also check the words screen readers hear for it (THEME_COLOURS
    in look/themes.ts). */
@@ -58,7 +58,7 @@
   --panel: var(--today-panel);
   --accent: var(--today-accent);
 
-  /* The boxes on Home, and the reminder to back up */
+  /* The boxes on Home, the reminder to back up, and the button for the day's note */
   --box: var(--theme-second);
 
   /* It worked: saved, loaded, updating */

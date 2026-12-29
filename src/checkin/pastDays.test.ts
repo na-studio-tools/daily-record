@@ -8,13 +8,14 @@ import { addMadeUpPastDays } from '../devHandTest.ts'
 import { placeholderQuestionnaire } from '../questions/placeholderItems.ts'
 import type { Questionnaire } from '../questions/types.ts'
 import { openTrackerDB, TEST_SCOPE, type RatingRecord, type Scope, type TrackerDatabase } from '../storage/db.ts'
+import { saveNote } from '../storage/notes.ts'
 import {
   answerAnyBleeding, answerBleedingKind, answerPeriodStart, getBleeding, getCycleStart, getCycleStarts, getHistory,
   getRating, ratingKey, saveRating,
 } from '../storage/records.ts'
 import { buildSteps, firstUnansweredKey } from './flow.ts'
 import { loadDayAnswers } from './loadDay.ts'
-import { canOpenPastDay, loadRecordedDays, pastDaysList, recordedDays } from './pastDays.ts'
+import { canOpenPastDay, loadDays, pastDaysList, recordedDays, withEarlierNotes } from './pastDays.ts'
 
 const R: Scope = { dataset: 'real', instrumentId: 'instrument-a' }
 const q: Questionnaire = { ...placeholderQuestionnaire, mode: 'licensed', instrumentId: 'instrument-a' }
@@ -36,7 +37,7 @@ async function reload() {
 }
 // The "Past days" list, as the page makes it.
 const buildPastDays = (...record: Parameters<typeof recordedDays>) => pastDaysList(recordedDays(...record), record[3])
-const loadPastDays = async (...from: Parameters<typeof loadRecordedDays>) => pastDaysList(await loadRecordedDays(...from), from[3])
+const loadPastDays = async (...from: Parameters<typeof loadDays>) => pastDaysList((await loadDays(...from)).all, from[3])
 const list = () => loadPastDays(db, q, R, TODAY)
 const rating = (date: string, value: RatingRecord['value'] = 3): RatingRecord => ({
   instrumentId: 'instrument-a', date, itemId: 'item01', value, firstSavedAt: 'x', lastEditedAt: 'x',
@@ -176,6 +177,44 @@ describe('test and real answers never mix (D6)', () => {
     const test = await loadPastDays(db, placeholderQuestionnaire, TEST_SCOPE, TODAY)
     expect(test.at(-1)).toEqual({ date: '2026-12-10', status: 'Partly answered' })
     expect(test.find((d) => d.date === PAST)?.status).toBe('Not recorded')
+  })
+})
+
+describe('a day with only a note (D256)', () => {
+  const note = (date: string, dataset: 'test' | 'real' = 'real') => saveNote(db, dataset, date, 'Made-up note.', THEN, THEN)
+
+  it('before the first recorded day: listed as "Not recorded", and can be opened. Not the days in between', async () => {
+    await saveRating(db, R, PAST, 'item01', 2, THEN)
+    await note('2026-12-10')
+    const days = await list()
+    expect(days.map((d) => d.date)).toEqual(['2026-12-22', '2026-12-21', PAST, '2026-12-10'])
+    expect(days.at(-1)).toEqual({ date: '2026-12-10', status: 'Not recorded' })
+    expect(canOpenPastDay(days, '2026-12-10', TODAY)).toBe(true)
+    expect(canOpenPastDay(days, '2026-12-11', TODAY)).toBe(false)
+  })
+
+  it('with nothing else recorded at all', async () => {
+    await note('2026-12-21')
+    await note(TODAY)
+    expect(await list()).toEqual([{ date: '2026-12-21', status: 'Not recorded' }])
+  })
+
+  it('is never among the days that are counted, and never changes the status of one that is', async () => {
+    await saveRating(db, R, PAST, 'item01', 2, THEN)
+    const before = (await loadDays(db, q, R, TODAY)).recorded
+    for (const date of ['2026-12-10', PAST, '2026-12-22', TODAY]) await note(date)
+    expect((await loadDays(db, q, R, TODAY)).recorded).toEqual(before)
+  })
+
+  it('a TEST note never adds a day to the real list, or the other way round (D6)', async () => {
+    await note('2026-12-10', 'test')
+    expect(await list()).toEqual([])
+    await note('2026-12-11')
+    expect((await loadPastDays(db, placeholderQuestionnaire, TEST_SCOPE, TODAY)).map((d) => d.date)).toEqual(['2026-12-10'])
+  })
+
+  it('a future day or a damaged date is left out', () => {
+    expect(withEarlierNotes([], ['2026-12-25', TODAY, 'nonsense', '2026-12-01', '2026-12-01'], TODAY).map((d) => d.date)).toEqual(['2026-12-01'])
   })
 })
 

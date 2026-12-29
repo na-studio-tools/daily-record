@@ -1,7 +1,8 @@
 // The greeting at the top of Home and "Done" (D186, D190): the tab with the day, and
 // the panel with the handwritten words, a drawing, one button and a small line.
 // Nothing else in the app uses the handwriting font, except the small picture of this
-// panel on "Look and feel" (look/LookPage.tsx).
+// panel on "Look and feel" (look/LookPage.tsx) and the title of the day's note
+// (notes/NotePage.tsx, D255).
 //
 // To change how it looks, edit this file and the "Greeting" part of index.css.
 // Which greeting shows, and its words, are in src/home/greeting.ts.

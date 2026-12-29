@@ -1,7 +1,7 @@
 // Everything Home shows, read in one go for ONE set of answers, test or real (D6).
 // It returns only how much was answered, never a rating (hard rule 4).
 
-import { loadRecordedDays, type DayStatus } from '../checkin/pastDays.ts'
+import { loadDays, type DayStatus } from '../checkin/pastDays.ts'
 import { localDateText } from '../export/backup.ts'
 import { isBackupReminderDue } from '../export/reminderDue.ts'
 import { countRealRecords, hasSomethingToBackUp } from '../export/restore.ts'
@@ -24,22 +24,22 @@ export interface HomeRecord {
 }
 
 export async function loadHome(db: TrackerDatabase, questionnaire: Questionnaire, scope: Scope, today: string, now: Date = new Date()): Promise<HomeRecord> {
-  const [layout, days, starts, reminderDue, realRecords, backup] = await Promise.all([
+  const [layout, { recorded, all }, starts, reminderDue, realRecords, backup] = await Promise.all([
     // D197: this setting can never stop Home from opening.
     getHomeLayout(db).catch(() => NORMAL_LAYOUT),
-    loadRecordedDays(db, questionnaire, scope, today),
+    loadDays(db, questionnaire, scope, today),
     getCycleStarts(db, scope.dataset),
     isBackupReminderDue(db, 'home', now),
     countRealRecords(db),
     getLastBackup(db),
   ])
-  const afterGap = isAfterGap(days, today)
+  const afterGap = isAfterGap(recorded, today)
   return {
     layout,
-    todayStatus: days.find((day) => day.date === today)?.status ?? 'Not recorded',
+    todayStatus: recorded.find((day) => day.date === today)?.status ?? 'Not recorded',
     afterGap,
-    calendar: { today, days, band: cycleBand(today, starts, afterGap) },
-    lastSevenDays: lastSevenDays(days, today),
+    calendar: { today, days: all, band: cycleBand(today, starts, afterGap) },
+    lastSevenDays: lastSevenDays(recorded, today),
     reminderDue,
     lastBackup: !reminderDue && backup && hasSomethingToBackUp(realRecords) ? localDateText(new Date(backup.savedAt)) : null,
   }

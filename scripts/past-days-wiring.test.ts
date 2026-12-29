@@ -17,7 +17,7 @@ const css = read('../src/index.css')
 
 describe('the open past day (D96)', () => {
   it('coming back follows the tested rule, with the place that is showing (D147)', () => {
-    const onReturn = app.slice(app.indexOf('const onReturn'), app.indexOf("removeEventListener('visibilitychange'"))
+    const onReturn = app.slice(app.indexOf('const onReturn'), app.indexOf("removeEventListener('visibilitychange', onReturn)"))
     expect(onReturn).toMatch(/const next = comeBack\(place, new Date\(\)\)\s*setPlace\(next\)/)
     expect(app).toMatch(/useLayoutEffect\(\(\) => \{\s*const onReturn/)
     expect(app).toMatch(/removeEventListener\('visibilitychange', onReturn\)\s*\}, \[place\]\)/)
@@ -52,7 +52,7 @@ describe("today's check-in stays open underneath a past day (D194)", () => {
   it('only one is ever on screen, so one day\'s ratings never show with another day (hard rule 4)', () => {
     expect(app).toContain("const onToday = onCheckIn && pastDay === null")
     expect(app).toMatch(/<div hidden=\{!onToday\}>\s*<CheckIn\s+key=\{`\$\{answerSet\}\|today/)
-    expect(app).toMatch(/\{checkIn && pastDay !== null && \(\s*<div hidden=\{!onCheckIn\}>\s*<CheckIn\s+key=\{`\$\{answerSet\}\|past/)
+    expect(app).toMatch(/\{checkIn && pastDay !== null && place\.noteFrom !== 'home' && \(\s*<div hidden=\{!onCheckIn\}>\s*<CheckIn\s+key=\{`\$\{answerSet\}\|past/)
   })
 
   it('only the one on screen reacts to "All questions"', () => {
@@ -77,7 +77,7 @@ describe("today's check-in stays open underneath a past day (D194)", () => {
   it('only the one on screen takes the focus', () => {
     // The list's heading: showList is never true for a hidden one. The tab: only when on screen.
     expect(checkIn).toContain('if (!goesToTab.current || !onScreen || !loaded')
-    expect([...checkIn.matchAll(/(\w+)\.current!?\??\.focus\(/g)].map((m) => m[1])).toEqual(['listHeading', 'tab'])
+    expect([...checkIn.matchAll(/(\w+)\.current!?\??\.focus\(/g)].map((m) => m[1])).toEqual(['listHeading', 'tab', 'noteButton'])
   })
 
   it('a new check-in day, a restore, and loading or unloading a question file replace both', () => {
@@ -85,7 +85,7 @@ describe("today's check-in stays open underneath a past day (D194)", () => {
     expect(app).toContain('const answerSet = scope ? `${scope.dataset}|${scope.instrumentId}|${replaced}` : \'\'')
     expect(app).toMatch(/const replaceCheckIns = \(\) => \{\s*setPlace\(\(p\) => answersReplaced\(p, new Date\(\)\)\)\s*setReplaced\(\(n\) => n \+ 1\)/)
     expect(app).toMatch(/onChanged=\{\(loaded\) => \{\s*replaceCheckIns\(\)/)
-    expect(app).toMatch(/onRestored=\{\(\) => \{\s*replaceCheckIns\(\)/)
+    expect(app).toMatch(/onRestored=\{\(\) => \{\s*notes\.restored\(\)\s*replaceCheckIns\(\)/)
   })
 
   it('Home knows about today\'s saves only from today\'s check-in', () => {

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { openTrackerDB, TEST_SCOPE } from '../storage/db.ts'
 import { saveRating } from '../storage/records.ts'
 import {
-  answersReplaced, appOpened, changeAnAnswer, comeBack, goBack, goHome, openPage, openPastDay, openToday,
+  answersReplaced, appOpened, changeAnAnswer, comeBack, goBack, goHome, openNote, openNoteFromHome, openPage, openPastDay, openToday,
   type Page, type Place, type View,
 } from './comingBack.ts'
 import { checkInDay } from './day.ts'
@@ -16,7 +16,7 @@ const evening = new Date(2026, 11, 18, 20) // Friday
 const laterThatNight = new Date(2026, 11, 19, 1) // still Friday's check-in
 const nextEvening = new Date(2026, 11, 19, 20)
 const PAST = '2026-12-16'
-const ALL: View[] = ['home', 'checkin', 'list', 'help', 'setup', 'backup', 'pastdays', 'dailyreminder', 'customise', 'look', 'about']
+const ALL: View[] = ['home', 'checkin', 'list', 'note', 'help', 'setup', 'backup', 'pastdays', 'dailyreminder', 'customise', 'look', 'about']
 const MENU_PAGES: Page[] = ['setup', 'backup', 'pastdays', 'dailyreminder', 'customise', 'about']
 
 const place = (changes: Partial<Place> = {}): Place => ({ ...appOpened(evening), view: 'checkin', pastDay: PAST, ...changes })
@@ -146,7 +146,7 @@ describe('coming back on another check-in day', () => {
     for (const view of ['home', 'checkin', 'list'] as View[]) {
       expect(comeBack(place({ view, underneath: 'list', listFrom: 'home' }), nextEvening)).toEqual({
         today: { date: '2026-12-19', afterMidnightNote: null }, pastDay: null, view: 'home',
-        underneath: 'home', helpFrom: 'home', listFrom: 'checkin', menuOpen: false,
+        underneath: 'home', helpFrom: 'home', listFrom: 'checkin', noteFrom: 'checkin', menuOpen: false,
       })
     }
   })
@@ -194,4 +194,46 @@ it('a save already in progress goes to the day it was made for', async () => {
   expect((await loadDayAnswers(db, TEST_SCOPE, checkInDay(nextEvening).date)).ratings).toEqual({})
   expect(after.pastDay).toBeNull()
   db.close()
+})
+
+describe("the day's note (D255)", () => {
+  it('"Done" goes back to the question of the same day, today or a past day', () => {
+    for (const pastDay of [null, PAST]) {
+      const note = openNote(place({ pastDay }))
+      expect(note).toMatchObject({ view: 'note', pastDay })
+      expect(back(note)).toMatchObject({ view: 'checkin', pastDay })
+    }
+  })
+
+  it('"Get help now" and the pages in the menu go back to the note, and then on to the same question', () => {
+    for (const page of ['help', ...MENU_PAGES] as Page[]) {
+      const again = back(openPage(openNote(place()), page))
+      expect(again).toMatchObject({ view: 'note', pastDay: PAST })
+      expect(back(again)).toMatchObject({ view: 'checkin', pastDay: PAST })
+    }
+  })
+
+  it('opened from the box on Home, of today or a past day: "Done" goes back to Home, also after help', () => {
+    const home = place({ view: 'home', pastDay: null })
+    expect(openNoteFromHome(home, '2026-12-18', evening)).toMatchObject({ view: 'note', pastDay: null, noteFrom: 'home' })
+    const past = openNoteFromHome(home, PAST, evening)
+    expect(past).toMatchObject({ view: 'note', pastDay: PAST, noteFrom: 'home' })
+    expect(back(back(openPage(past, 'help')))).toMatchObject({ view: 'home', pastDay: null, noteFrom: 'checkin' })
+  })
+
+  it('if the check-in day has changed since Home was drawn, the note stays with its own day', () => {
+    const home = place({ view: 'home', pastDay: null })
+    expect(openNoteFromHome(home, '2026-12-18', nextEvening)).toMatchObject({ pastDay: '2026-12-18', today: { date: '2026-12-19' } })
+  })
+
+  it('a new check-in day closes it and opens Home; the same day leaves it open', () => {
+    expect(comeBack(openNote(place()), laterThatNight)).toMatchObject({ view: 'note', pastDay: PAST })
+    expect(comeBack(openNote(place()), nextEvening)).toMatchObject({ view: 'home', pastDay: null })
+    expect(comeBack(openPage(openNote(place()), 'help'), nextEvening)).toMatchObject({ view: 'help', helpFrom: 'home' })
+  })
+
+  it('a restore, or another question file, leads to Home', () => {
+    const backup = openPage(openNote(place()), 'backup')
+    expect(back(answersReplaced(backup, evening))).toMatchObject({ view: 'home', pastDay: null })
+  })
 })

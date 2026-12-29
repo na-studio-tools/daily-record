@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Questionnaire } from '../questions/types.ts'
 import type { Scope, TrackerDatabase } from '../storage/db.ts'
 import { checkInDate, dayHeading } from './day.ts'
-import { canOpenPastDay, loadRecordedDays, pastDaysList, type PastDay } from './pastDays.ts'
+import { canOpenPastDay, loadDays, pastDaysList, type PastDay } from './pastDays.ts'
 import { createTapGuard } from './tapGuard.ts'
 
 interface Props {
@@ -22,8 +22,8 @@ export function PastDaysPage({ db, questionnaire, scope, onOpen, onClose }: Prop
   useEffect(() => {
     let current = true
     const today = checkInDate(new Date())
-    loadRecordedDays(db, questionnaire, scope, today).then(
-      (loaded) => current && setDays(pastDaysList(loaded, today)),
+    loadDays(db, questionnaire, scope, today).then(
+      ({ all }) => current && setDays(pastDaysList(all, today)),
       () => current && setDays('failed'),
     )
     return () => {

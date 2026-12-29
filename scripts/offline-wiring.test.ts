@@ -68,7 +68,7 @@ describe('reloading for a new version', () => {
   })
 
   it('a page that has begun to leave never starts a second reload (D119)', () => {
-    expect(app).toMatch(/if \(leaving\.current\) return\s*\n\s*leaving\.current = true\s*\n\s*moveToNewVersion\(/)
+    expect(app).toMatch(/if \(leaving\.current\) return\s*\n\s*leaving\.current = true\s*\n\s*notes\.saveAll\(\)[^\n]*\n\s*moveToNewVersion\(/)
     expect(app.match(/moveToNewVersion\(/g)).toHaveLength(1)
   })
 

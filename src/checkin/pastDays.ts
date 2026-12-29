@@ -3,7 +3,8 @@
 // are, so the list can't show a rating (hard rule 4).
 //
 // The days run from the first recorded day up to yesterday. Missed days in
-// between are listed too. Nothing earlier, and never today or a future date.
+// between are listed too. Nothing earlier, except a day that has a note (D256): it is "Not
+// recorded", because a note is not an answer. Never today or a future date.
 
 import { datesFrom } from '../export/spreadsheet.ts'
 import type { Questionnaire } from '../questions/types.ts'
@@ -62,31 +63,48 @@ export function recordedDays(
     .map((date) => ({ date, status: dayStatus(questionnaire, answersFor(date)) }))
 }
 
+// Pure: the same days, and before them any earlier day that has a note (D256), so that the
+// note can be opened. Only those days, not the ones in between.
+export function withEarlierNotes(recorded: readonly PastDay[], noteDates: readonly string[], today: string): PastDay[] {
+  const first = recorded[0]?.date ?? today
+  const earlier = [...new Set(noteDates)].filter((date) => isValidDate(date) && date < first).sort()
+  return [...earlier.map((date): PastDay => ({ date, status: 'Not recorded' })), ...recorded]
+}
+
 // Pure: the "Past days" list, from those days: newest first, without today.
 export function pastDaysList(days: readonly PastDay[], today: string): PastDay[] {
   return days.filter((day) => day.date < today).reverse()
 }
 
-// Reads the days of ONE set of answers, test or real (D6), oldest first.
-export async function loadRecordedDays(
+// The days of ONE set of answers, test or real (D6), oldest first.
+export interface Days {
+  recorded: PastDay[] // from the first recorded day. All counts use these: a note never changes one.
+  all: PastDay[] // these, and earlier days with a note: the days that show and can be opened
+}
+
+export async function loadDays(
   db: TrackerDatabase,
   questionnaire: Questionnaire,
   scope: Scope,
   today: string,
-): Promise<PastDay[]> {
-  const tx = db.transaction(['ratings', 'bleeding'], 'readonly')
-  const [ratings, bleeding] = await Promise.all([
+): Promise<Days> {
+  const tx = db.transaction(['ratings', 'bleeding', 'notes'], 'readonly')
+  // Of the notes only their days are read, never the words.
+  const [ratings, bleeding, noteKeys] = await Promise.all([
     tx.objectStore('ratings').getAll(),
     tx.objectStore('bleeding').getAll(),
+    tx.objectStore('notes').getAllKeys(),
   ])
   await tx.done
   const isTest = (r: RatingRecord) => r.instrumentId === PLACEHOLDER_INSTRUMENT_ID
-  return recordedDays(
+  const recorded = recordedDays(
     questionnaire,
     ratings.filter((r) => isTest(r) === (scope.dataset === 'test')),
     bleeding.filter((b) => b.dataset === scope.dataset),
     today,
   )
+  const noteDates = noteKeys.filter(([dataset]) => dataset === scope.dataset).map(([, date]) => date)
+  return { recorded, all: withEarlierNotes(recorded, noteDates, today) }
 }
 
 // The last check before a day opens: it must be on the list, and before today.

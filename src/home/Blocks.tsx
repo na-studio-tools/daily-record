@@ -4,6 +4,8 @@
 // how a day felt.
 
 import { dayHeading } from '../checkin/day.ts'
+import type { NoteProblem } from '../notes/noteEditor.ts'
+import { homeNoteWords } from '../notes/noteWords.ts'
 import { dayNotSaved } from './greeting.ts'
 
 // recorded: "5 of 7 days recorded"
@@ -34,6 +36,27 @@ export function DayNotSaved({ day, onOpen }: { day: string; onOpen: (day: string
     <div class="message message-problem day-not-saved" role="note">
       <p>{dayNotSaved(day)}</p>
       <button type="button" class="wide" onClick={() => onOpen(day)}>Open that day</button>
+    </div>
+  )
+}
+
+// D255: a note that isn't saved yet, of today or a past day. In the same place, and never
+// a word of the note.
+export interface UnsavedNote {
+  date: string
+  kind: NoteProblem['kind']
+}
+
+export function NoteNotSaved({ note, today, isToday, onOpen }: {
+  note: UnsavedNote
+  today: string
+  isToday: boolean
+  onOpen: (day: string) => void
+}) {
+  return (
+    <div class="message message-problem day-not-saved" role="note">
+      <p>{homeNoteWords(note.date, note.kind, today, isToday)}</p>
+      <button type="button" class="wide" onClick={() => onOpen(note.date)}>Open the note</button>
     </div>
   )
 }

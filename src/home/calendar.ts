@@ -17,7 +17,7 @@ export interface CycleBand {
 }
 
 // What the calendar is made from. `days`: every day from the first recorded one to
-// today, oldest first (see recordedDays in src/checkin/pastDays.ts).
+// today, and earlier days that have a note, oldest first (see src/checkin/pastDays.ts).
 export interface CalendarRecord {
   today: string
   days: readonly PastDay[]
@@ -26,7 +26,7 @@ export interface CalendarRecord {
 
 export interface CalendarDay {
   date: string
-  // past: can be opened. quiet: before the first recorded day, or in the future.
+  // past: can be opened. quiet: any other day before the first recorded one, or in the future.
   kind: 'past' | 'today' | 'quiet'
   status: DayStatus | null // null for a quiet day
   // The band behind it, and whether it is rounded there. null = no band.
@@ -86,7 +86,7 @@ export function calendarPage(tab: CalendarTab, showing: string, { today, days, b
     rows: rows.map((row) =>
       row.map((date, i) => {
         if (date === null) return null
-        const kind = date === today ? 'today' : date < today && date >= first ? 'past' : 'quiet'
+        const kind = date === today ? 'today' : date < today && status.has(date) ? 'past' : 'quiet'
         const hasBand = (other: string | null | undefined) => other != null && isInBand(other)
         return {
           date,

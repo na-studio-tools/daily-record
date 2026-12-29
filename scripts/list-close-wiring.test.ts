@@ -99,7 +99,8 @@ describe('"All questions" close button (D65)', () => {
   it('no parent of the list sets an overflow that would stop the bar sticking', () => {
     // On .visually-hidden, "clip" on <main> for the ruled lines (D186), the one kind
     // of overflow that leaves sticky bars alone, and the menu (D189): in it, and on
-    // the page behind it only while it is open.
+    // the page behind it only while it is open. And words of a note that are shown on
+    // their own (D256), which have nothing pinned in them.
     const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
     const overflowRules = withoutComments.split('\n').map((line) => line.trim()).filter((line) => /overflow/.test(line))
     expect(overflowRules).toEqual([
@@ -108,6 +109,8 @@ describe('"All questions" close button (D65)', () => {
       'overflow: hidden;', // .menu
       'html:has(.menu[open]) { overflow: hidden; }',
       'overflow-y: auto;', // .menu-scroll
+      '.kept-words { overflow-wrap: anywhere; white-space: pre-wrap; }', // not "overflow" at all
+      '.note-problem .kept-words { max-height: 12rem; overflow-y: auto; }',
       expect.stringMatching(/^\.visually-hidden/),
     ])
   })

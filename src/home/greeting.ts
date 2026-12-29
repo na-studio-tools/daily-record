@@ -26,13 +26,13 @@ export interface HomeFacts {
   status: DayStatus // today's
   afterGap: boolean // the 3 or more check-in days before today are empty (see lastDays.ts)
   saveFailed: boolean // an answer for today wasn't saved, and hasn't been looked at since
-  pastDayBox: boolean // the box about a past day's failed save shows below the greeting
+  notSavedBox: boolean // a box about a past day's failed save, or an unsaved note, shows below the greeting
   isToday: boolean // false: the check-in day isn't the phone's date, such as before 03:00
 }
 
-export function homeGreeting({ status, afterGap, saveFailed, pastDayBox, isToday }: HomeFacts): GreetingWords {
-  // D254: never next to that box, which says that one answer wasn't saved.
-  const savesInGeneral = (line: string) => (pastDayBox ? null : line)
+export function homeGreeting({ status, afterGap, saveFailed, notSavedBox, isToday }: HomeFacts): GreetingWords {
+  // D254, D256: never next to that box, which says that something wasn't saved.
+  const savesInGeneral = (line: string) => (notSavedBox ? null : line)
   // A failed save comes first, whatever is stored: never "All done", or "saved", then (D187).
   if (saveFailed || status === 'Partly answered') {
     return {

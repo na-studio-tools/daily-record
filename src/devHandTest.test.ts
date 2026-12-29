@@ -5,9 +5,11 @@ import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadDayAnswers } from './checkin/loadDay.ts'
 import { isBackupReminderDue } from './export/reminderDue.ts'
-import { addMadeUpBackup, addMadeUpRecord, clockNote, readHandTestOptions, startPretendClock, withTrouble, type HandTestOptions } from './devHandTest.ts'
+import { addMadeUpBackup, addMadeUpRecord, changeHeldNotes, clockNote, hasHeldNotes, readHandTestOptions, startPretendClock, tabStorage, withTrouble, type HandTestOptions } from './devHandTest.ts'
 import { DB_NAME, openTrackerDB, TEST_SCOPE, type TrackerDatabase } from './storage/db.ts'
+import { getNote, saveNote } from './storage/notes.ts'
 import { saveRating } from './storage/records.ts'
+import { createRescue } from './notes/rescue.ts'
 import { getStoredQuestionnaire } from './storage/settings.ts'
 
 const RealDate = globalThis.Date
@@ -151,5 +153,65 @@ describe('the made-up backup (D106)', () => {
     const db = await openTrackerDB()
     await expect(addMadeUpBackup(db, options('?handtest=d1&backedup=3'), NOW)).rejects.toThrow('Only for a hand test database.')
     db.close()
+  })
+})
+
+describe('trouble with a note only (D255, D256)', () => {
+  const DAY = '2026-12-29'
+  const now = new Date(2026, 11, 29, 20)
+  const kept = new Map<string, string>()
+  const storage = {
+    getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key),
+  } as unknown as Storage
+  let db: TrackerDatabase
+  beforeEach(async () => {
+    globalThis.indexedDB = new IDBFactory()
+    kept.clear()
+    db = await openTrackerDB(`${DB_NAME}-handtest-n`)
+  })
+  afterEach(() => db.close())
+  const save = (to: TrackerDatabase) => saveNote(to, 'test', DAY, 'Made-up note.', now, now)
+  const holdOne = () => createRescue(() => storage, db.name).hold([{ dataset: 'test', date: DAY, text: 'Made-up unsaved words.', basis: null, mine: [] }])
+
+  it('&notefailing: no note can be saved, but answers can, and the note can be read', async () => {
+    const trouble = withTrouble(db, options('?handtest=n&notefailing'))
+    await expect(save(trouble)).rejects.toThrow('made-up failure')
+    await saveRating(trouble, TEST_SCOPE, DAY, 'item01', 2)
+    expect(await getNote(trouble, 'test', DAY)).toBeUndefined()
+  })
+
+  it.each(['notestuck', 'notechanged'])('&%s: a note never finishes saving, and after the reload it works', async (name) => {
+    const trouble = withTrouble(db, options(`?handtest=n&${name}`), hasHeldNotes(options('?handtest=n'), storage))
+    let done = false
+    save(trouble).then(() => { done = true }, () => {})
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(done).toBe(false)
+    db.close()
+
+    globalThis.indexedDB = new IDBFactory() // what the reload does to the step that hangs
+    db = await openTrackerDB(`${DB_NAME}-handtest-n`)
+    holdOne()
+    expect(hasHeldNotes(options('?handtest=n'), storage)).toBe(true)
+    expect((await save(withTrouble(db, options(`?handtest=n&${name}`), true)))?.text).toBe('Made-up note.')
+  })
+
+  it('&notechanged: only after such a reload, the stored note has other words', async () => {
+    await changeHeldNotes(db, options('?handtest=n&notechanged'), storage)
+    expect(await db.count('notes')).toBe(0)
+    holdOne()
+    await changeHeldNotes(db, options('?handtest=n'), storage)
+    expect(await db.count('notes')).toBe(0)
+    await changeHeldNotes(db, options('?handtest=n&notechanged'), storage)
+    expect((await getNote(db, 'test', DAY))?.text).toBe('Made-up words from another copy of the app.')
+  })
+
+  it('&nocopy: the browser refuses to keep anything', () => {
+    expect(() => tabStorage(options('?handtest=n&nocopy'))).toThrow('made-up failure')
+    expect(options('?handtest=n').noCopy).toBe(false)
+  })
+
+  it('refuses any database that is not for hand tests', async () => {
+    const normal = { ...options('?handtest=n&notechanged'), dbName: DB_NAME }
+    expect(() => withTrouble(db, normal)).toThrow('Only for a hand test database.')
   })
 })

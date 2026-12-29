@@ -18,7 +18,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { AboutPage } from './AboutPage.tsx'
 import { CheckIn, type CheckInControls } from './checkin/CheckIn.tsx'
 import {
-  answersReplaced, appOpened, changeAnAnswer, comeBack, goBack, goHome, openPage, openPastDay, openToday, type Page, type Place,
+  answersReplaced, appOpened, changeAnAnswer, comeBack, goBack, goHome, openNote, openNoteFromHome, openPage, openPastDay, openToday,
+  type Page, type Place,
 } from './checkin/comingBack.ts'
 import { createDaySaves } from './checkin/daySaves.ts'
 import { PastDaysPage } from './checkin/PastDaysPage.tsx'
@@ -26,7 +27,9 @@ import { createTapGuard } from './checkin/tapGuard.ts'
 import { CustomisePage } from './CustomisePage.tsx'
 import { offerButton } from './dailyReminder.ts'
 import { DailyReminderPage } from './DailyReminderPage.tsx'
-import { addMadeUpBackup, addMadeUpPastDays, addMadeUpRecord, clockNote, readHandTestOptions, startPretendClock, withTrouble } from './devHandTest.ts'
+import {
+  addMadeUpBackup, addMadeUpPastDays, addMadeUpRecord, changeHeldNotes, clockNote, hasHeldNotes, readHandTestOptions, startPretendClock, tabStorage, withTrouble,
+} from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
 import { BackupReminder } from './export/BackupReminder.tsx'
 import { chooseFonts } from './fonts.ts'
@@ -37,6 +40,10 @@ import { LookPage } from './look/LookPage.tsx'
 import { NORMAL_THEME, showTheme } from './look/themes.ts'
 import { Menu, MenuButton, type MenuItem } from './Menu.tsx'
 import { UpdateMessage } from './offline/UpdateMessage.tsx'
+import { createAppNotes } from './notes/appNotes.ts'
+import { NotePage } from './notes/NotePage.tsx'
+import { reloadNote } from './notes/noteWords.ts'
+import { createRescue } from './notes/rescue.ts'
 import { moveToNewVersion, offline, tidyAddress } from './offline/updates.ts'
 import { placeholderQuestionnaire } from './questions/placeholderItems.ts'
 import type { Questionnaire } from './questions/types.ts'
@@ -127,16 +134,21 @@ export function App() {
   // Every way of leaving for another version goes through here, and ends in one
   // reload (D105, D118). Once this page has begun to leave, a second reason
   // to leave is ignored, so it can't cut the first one's message short (D119).
+  // Words of a note that aren't saved yet are kept over that reload, and only then (D256).
+  // If they can't be, it doesn't reload by itself: the reload screen shows them, to be copied.
   const leaving = useRef(false)
+  const isNoteHeld = useRef(true)
+  const holdNotes = () => (isNoteHeld.current = notes.hold())
   const leaveFor = (db: TrackerDatabase, kind: 'updating' | 'update-now', takeOver: () => Promise<void>) => {
     if (leaving.current) return
     leaving.current = true
+    notes.saveAll() // before the gate closes
     moveToNewVersion({
       db,
       gate: appWriteGate,
       show: (outcome) => setStatus({ kind, outcome }),
       takeOver,
-      reload: () => window.location.reload(),
+      reload: () => (holdNotes() ? window.location.reload() : setStatus({ kind: 'lost' })),
     })
   }
 
@@ -144,11 +156,39 @@ export function App() {
   // saves, and the reload screen. Never in the way of a reload that has begun.
   const cannotGoOn = () => {
     if (leaving.current) return
+    notes.saveAll()
     void appWriteGate.close()
+    holdNotes()
     setStatus((s) => (s.kind === 'ready' ? { kind: 'lost' } : s))
   }
   // One watch for the whole app, so a save is still watched after its day closed.
   const [watch] = useState(() => createStuckWatch(document, appWriteGate, cannotGoOn))
+
+  // The words of the notes (D255). Kept here, so that they are never lost because a page or a
+  // day closed. Everything on screen is drawn again when one is typed, saved or not saved.
+  const openedDb = useRef<TrackerDatabase | null>(null)
+  const [, drawAgain] = useState(0)
+  const [notes] = useState(() => createAppNotes({
+    db: () => openedDb.current,
+    gate: appWriteGate,
+    watch,
+    cannotRead: cannotGoOn,
+    changed: () => drawAgain((n) => n + 1),
+    rescue: createRescue(import.meta.env.DEV && HAND_TEST ? () => tabStorage(HAND_TEST) : () => sessionStorage, HAND_TEST?.dbName ?? DB_NAME),
+  }))
+  const cameFromNote = useRef(false)
+  useEffect(() => {
+    // Leaving the app: save now, because it may never come back.
+    const onLeave = () => {
+      if (document.visibilityState === 'hidden') notes.saveAll()
+    }
+    document.addEventListener('visibilitychange', onLeave)
+    window.addEventListener('pagehide', notes.saveAll)
+    return () => {
+      document.removeEventListener('visibilitychange', onLeave)
+      window.removeEventListener('pagehide', notes.saveAll)
+    }
+  }, [notes])
 
   useEffect(() => {
     let opened: TrackerDatabase | undefined
@@ -172,15 +212,17 @@ export function App() {
       // The browser closed the database. No new saves until the page reloads.
       terminated: () => {
         appWriteGate.close()
+        holdNotes()
         setStatus({ kind: 'lost' })
       },
     }).then(
-      async (openedDb) => {
-        opened = openedDb
-        if (import.meta.env.DEV && HAND_TEST?.pastDays) await addMadeUpPastDays(openedDb, new Date())
-        if (import.meta.env.DEV && HAND_TEST) await addMadeUpRecord(openedDb, HAND_TEST, new Date())
-        if (import.meta.env.DEV && HAND_TEST) await addMadeUpBackup(openedDb, HAND_TEST, new Date())
-        const db = import.meta.env.DEV && HAND_TEST ? withTrouble(openedDb, HAND_TEST) : openedDb
+      async (justOpened) => {
+        opened = justOpened
+        if (import.meta.env.DEV && HAND_TEST?.pastDays) await addMadeUpPastDays(justOpened, new Date())
+        if (import.meta.env.DEV && HAND_TEST) await addMadeUpRecord(justOpened, HAND_TEST, new Date())
+        if (import.meta.env.DEV && HAND_TEST) await addMadeUpBackup(justOpened, HAND_TEST, new Date())
+        if (import.meta.env.DEV && HAND_TEST) await changeHeldNotes(justOpened, HAND_TEST, window.sessionStorage)
+        const db = import.meta.env.DEV && HAND_TEST ? withTrouble(justOpened, HAND_TEST, hasHeldNotes(HAND_TEST, window.sessionStorage)) : justOpened
         // D199: the colour is read together with the question file, so no screen ever
         // shows in another one first. It can never stop the app from opening.
         const [stored, theme] = await Promise.all([
@@ -191,6 +233,9 @@ export function App() {
         const questionnaire = stored ? stored.questionnaire : placeholderQuestionnaire
         await lookedEarly
         await fontsChosen
+        openedDb.current = db
+        // Words that weren't saved before a reload: save them now. Home waits for it.
+        notes.takeHeld()
         // Only if nothing else (such as giving way) happened in the meantime.
         setStatus((s) => (s.kind === 'opening' || s.kind === 'blocked' ? { kind: 'ready', db, questionnaire } : s))
       },
@@ -257,8 +302,10 @@ export function App() {
 
   const ready = status.kind === 'ready' ? status : null
   const outcome = 'outcome' in status ? status.outcome : null // did the saves in progress succeed?
+  const noteToKeep = status.kind === 'lost' ? reloadNote(notes.unsaved(), isNoteHeld.current) : null
   const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')
   const onToday = onCheckIn && pastDay === null
+  const onNote = ready !== null && view === 'note'
 
   // "Update now" (D105 rule 6): finish saving, let the new version take over, reload.
   const updateNow = () => {
@@ -312,6 +359,8 @@ export function App() {
     questionnaire: ready.questionnaire,
     scope,
     onSaveEnded: () => saveEnded((n) => n + 1),
+    onNote: () => openScreen(openNote),
+    cameFromNote,
     watch,
     onCannotRead: cannotGoOn,
     visit: today,
@@ -323,10 +372,11 @@ export function App() {
     onPastDays: toPastDays,
     onHome: toHome,
   }
+  const unsavedNote = scope ? notes.problems(scope.dataset)[0] : undefined
   const answerSet = scope ? `${scope.dataset}|${scope.instrumentId}|${replaced}` : ''
 
   return (
-    <main class={onCheckIn && pastDay !== null ? 'past-day' : undefined} onClickCapture={ignoreEarlyTaps}>
+    <main class={(onCheckIn || onNote) && pastDay !== null ? 'past-day' : undefined} onClickCapture={ignoreEarlyTaps}>
       {HAND_TEST && (
         <p class="dev-note">
           HAND TEST (dev only): made-up database "{HAND_TEST.dbName}"
@@ -370,6 +420,18 @@ export function App() {
               Reload
             </button>
           )}
+          {/* Below the button, so it never moves. */}
+          {noteToKeep && (
+            <>
+              <p>{noteToKeep.line}</p>
+              {noteToKeep.words.map(({ day, text }) => (
+                <Fragment key={day}>
+                  {day && <p><strong>{day}</strong></p>}
+                  <p class="kept-words">{text}</p>
+                </Fragment>
+              ))}
+            </>
+          )}
         </div>
       )}
 
@@ -390,6 +452,7 @@ export function App() {
           db={ready.db}
           current={ready.questionnaire}
           onRestored={() => {
+            notes.restored()
             replaceCheckIns()
             // The backup may have brought its colour (D255).
             getTheme(ready.db).then((theme) => showTheme(theme, document.documentElement.classList)).catch(() => {})
@@ -434,9 +497,10 @@ export function App() {
           watch={watch}
           onCannotRead={cannotGoOn}
           today={today}
-          saving={todaySaves.saving || daySaves.isSavingPastDay(answerSet, today.date)}
+          saving={todaySaves.saving || daySaves.isSavingPastDay(answerSet, today.date) || notes.isRunning()}
           saveFailed={todaySaves.failed}
           failedDays={daySaves.failedDays(answerSet, today.date)}
+          unsavedNote={unsavedNote ? { date: unsavedNote.date, kind: unsavedNote.problem.kind } : null}
           takesFocus={hasMoved.current}
           onQuestions={() => {
             pageGuard.screenOpened()
@@ -448,8 +512,24 @@ export function App() {
           calendarTab={calendarTab}
           onCalendarTab={setCalendarTab}
           onOpenDay={openDay}
+          onOpenNote={(day) => openScreen((p) => openNoteFromHome(p, day, new Date()))}
           onBackUp={() => openScreen((p) => openPage(p, 'backup'))}
           onUpdateNow={updateNow}
+        />
+      )}
+
+      {onNote && scope && (
+        <NotePage
+          key={`${scope.dataset}|${pastDay ?? today.date}`}
+          note={notes.of(scope.dataset, pastDay ?? today.date)}
+          isPast={pastDay !== null}
+          visit={today}
+          behindMenu={showsMenu}
+          onCannotRead={cannotGoOn}
+          onDone={() => {
+            cameFromNote.current = place.noteFrom === 'checkin'
+            back()
+          }}
         />
       )}
 
@@ -460,6 +540,7 @@ export function App() {
             key={`${answerSet}|today|${today.date}`}
             {...checkIn}
             saves={daySaves.of(answerSet, today.date)}
+            note={notes.of(scope.dataset, today.date)}
             date={today.date}
             isPast={false}
             afterMidnightNote={today.afterMidnightNote}
@@ -478,12 +559,14 @@ export function App() {
           />
         </div>
       )}
-      {checkIn && pastDay !== null && (
+      {/* Not under a note that was opened from Home: nobody has opened that day's questions. */}
+      {checkIn && pastDay !== null && place.noteFrom !== 'home' && (
         <div hidden={!onCheckIn}>
           <CheckIn
             key={`${answerSet}|past|${pastDay}`}
             {...checkIn}
             saves={daySaves.of(answerSet, pastDay)}
+            note={notes.of(scope.dataset, pastDay)}
             date={pastDay}
             isPast={true}
             afterMidnightNote={null}

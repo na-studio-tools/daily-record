@@ -137,6 +137,25 @@ it('"Last 7 days" counts any answer, bleeding included, but not a cleared day', 
   expect((await load()).lastSevenDays).toBe('2 days recorded')
 })
 
+it('a note never changes a count, the welcome, the cycle day or a status, only which days can be opened (D256)', async () => {
+  await answerAnyBleeding(db, 'real', '2026-12-18', true)
+  await answerPeriodStart(db, 'real', '2026-12-18', true)
+  await saveRating(db, REAL, '2026-12-19', 'item01', 3)
+  const before = await load()
+  expect(before).toMatchObject({ afterGap: true, todayStatus: 'Not recorded', lastSevenDays: null })
+  for (const date of ['2026-12-10', '2026-12-20', '2026-12-21', '2026-12-22', TODAY]) await saveNote(db, 'real', date, 'Made-up note.', new Date(), new Date())
+  const after = await load()
+  expect(after.calendar.days[0]).toEqual({ date: '2026-12-10', status: 'Not recorded' })
+  expect({ ...after, calendar: { ...after.calendar, days: after.calendar.days.slice(1) } }).toEqual(before)
+  expect(JSON.stringify(after)).not.toContain('Made-up')
+})
+
+it('"Last 7 days" in the first week of a record stays the same with an older note (D256)', async () => {
+  await saveRating(db, REAL, '2026-12-22', 'item01', 3)
+  for (const day of [10, 11, 12, 13, 14, 15]) await saveNote(db, 'real', `2026-12-${day}`, 'Made-up note.', new Date(), new Date())
+  expect((await load()).lastSevenDays).toBe('1 day recorded')
+})
+
 it('nothing it returns is a rating, only how much was answered (hard rule 4)', async () => {
   await saveRating(db, REAL, '2026-12-22', 'item01', 5)
   expect(JSON.stringify(await load())).not.toMatch(/item\d|ratings|"value"/)
