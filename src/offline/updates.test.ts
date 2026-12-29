@@ -16,6 +16,7 @@ import {
 class FakeWorker extends EventTarget {
   messages: unknown[] = []
   takesOver = true
+  makesReminder = true // false: an older worker, which doesn't know the question
   state: ServiceWorkerState
   constructor(state: ServiceWorkerState) {
     super()
@@ -29,6 +30,7 @@ class FakeWorker extends EventTarget {
     this.messages.push(message)
     if (message === 'take-over' && this.takesOver) setTimeout(() => this.become('activated'), 10)
     if (message === 'are-files-saved' && this.takesOver) ports[0].postMessage(true)
+    if (message === 'can-make-reminder' && this.makesReminder) ports[0].postMessage(true)
   }
 }
 
@@ -96,6 +98,7 @@ describe('looking for a new version', () => {
     await Promise.all([offline.lookEarly(), offline.start(), offline.lookAgain(), offline.takeOver('load')])
     expect(offline.isNewVersionWaiting()).toBe(false)
     expect(await offline.isReady()).toBe(false)
+    expect(await offline.canMakeReminder()).toBe(false)
   })
 })
 
@@ -179,6 +182,30 @@ describe('with the clock under control', () => {
     createOfflineSupport(container).isReady().then((ready) => { answer = ready })
     await vi.advanceTimersByTimeAsync(1000)
     expect(answer).toBe(false)
+  })
+
+  // ----- The calendar file for "Daily reminder" (D236) -----
+
+  it('can it make the calendar file? Asks the worker in charge, never one that is waiting', async () => {
+    const active = new FakeWorker('activated')
+    const waiting = new FakeWorker('installed')
+    let answer: boolean | undefined
+    createOfflineSupport(browserWith({ active, waiting }).container).canMakeReminder().then((can) => { answer = can })
+    await vi.waitFor(() => expect(answer).toBe(true))
+    expect(active.messages).toEqual(['can-make-reminder'])
+    expect(waiting.messages).toEqual([])
+  })
+
+  it('an older worker never answers, which is a no after a second. So is having no worker', async () => {
+    const old = new FakeWorker('activated')
+    old.makesReminder = false
+    let answer: boolean | undefined
+    createOfflineSupport(browserWith({ active: old }).container).canMakeReminder().then((can) => { answer = can })
+    await vi.advanceTimersByTimeAsync(999)
+    expect(answer).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(answer).toBe(false)
+    expect(await createOfflineSupport(browserWith({}).container).canMakeReminder()).toBe(false)
   })
 
   // ----- "Update now" -----

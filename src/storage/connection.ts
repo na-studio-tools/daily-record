@@ -18,6 +18,9 @@ export interface WriteGate {
   run<T>(write: () => Promise<T>, kind?: 'long'): Promise<T>
   // Resolves once the long jobs in progress now have ended. null = there are none.
   longJobs(): Promise<unknown> | null
+  // Resolves once the saves in progress now have ended, however they ended. The gate stays
+  // open (D236).
+  savesDone(): Promise<unknown>
   // Closes the gate and waits for the saves already in progress.
   // Resolves true if every one of them succeeded.
   close(): Promise<boolean>
@@ -44,6 +47,7 @@ export function createWriteGate(): WriteGate {
       return saving
     },
     longJobs: () => (long.size === 0 ? null : Promise.allSettled([...long])),
+    savesDone: () => Promise.allSettled([...inProgress]),
     async close(): Promise<boolean> {
       isOpen = false
       const results = await Promise.allSettled([...inProgress])

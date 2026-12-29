@@ -5,6 +5,9 @@
 // It never touches the saved answers (they live in the browser's database,
 // which this file never mentions in code), the question file, or anything else.
 //
+// One exception (D236): it also makes the calendar file for "Daily reminder", from the time
+// and the date in its address. See the end of this file.
+//
 // This is hand-written. The build fills in the two marked values, so this file
 // changes whenever any app file changes, and is published as sw.js next to
 // index.html. That address must never change. See scripts/offline-build.ts.
@@ -90,11 +93,14 @@ self.addEventListener('message', (event) => {
     const [reply] = event.ports
     event.waitUntil(areSaved(NEEDED).then((ready) => reply.postMessage(ready)))
   }
+  // Can this worker make the calendar file (D236)? An older one never answers.
+  if (event.data === 'can-make-reminder') event.ports[0].postMessage(typeof crypto.randomUUID === 'function')
 })
 
 // ----- Answering from the saved files -----
 
 self.addEventListener('fetch', (event) => {
+  if (isReminder(event.request)) return event.respondWith(answerReminder(event.request))
   const path = listedPath(event.request)
   if (path === null) return // not ours: the browser handles it
   event.respondWith(event.request.mode === 'navigate' ? openApp() : answer(path))
@@ -134,4 +140,71 @@ async function removeItself() {
   } catch {
     // Still in place: it tries again the next time the app is opened.
   }
+}
+
+// ----- The calendar file for "Daily reminder" (D236) -----
+//
+// The one answer that isn't a saved file. It is made here, on the device, from a time and
+// a start date. It reads nothing and saves nothing, and is never passed on to the host.
+
+const REMINDER = 'daily-check-in.ics'
+// Exactly a real time and eight figures for the date, such as ?time=2000&start=20270131
+const REMINDER_DETAILS = /^\?time=((?:[01]\d|2[0-3])[0-5]\d)&start=(\d{8})$/
+
+function isReminder(request) {
+  const url = new URL(request.url)
+  return url.origin + url.pathname === addressOf(REMINDER)
+}
+
+// Anything but a real time, starting today or tomorrow, leads back to the app.
+function answerReminder(request) {
+  try {
+    const details = request.method === 'GET' && REMINDER_DETAILS.exec(new URL(request.url).search)
+    if (details && [calendarDay(0), calendarDay(1)].includes(details[2])) {
+      return new Response(reminderFile(details[1], details[2]), {
+        headers: {
+          'content-type': 'text/calendar; charset=utf-8',
+          'content-disposition': `inline; filename="${REMINDER}"`,
+          'cache-control': 'no-store',
+        },
+      })
+    }
+  } catch {
+    // The file can't be made here.
+  }
+  return Response.redirect(HOME)
+}
+
+// Today, or a number of days later, by the phone's own clock. At noon, so that a clock
+// change can't matter.
+function calendarDay(later) {
+  const now = new Date()
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + later, 12)
+  return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((part) => String(part).padStart(2, '0')).join('')
+}
+
+// One event, by the calendar standard (RFC 5545). The time has no time zone, so it stays
+// right when the clocks change. It has a length instead of an end time, so that a clock
+// change can't stretch it. The alert must have a description; the event has none.
+function reminderFile(time, start) {
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Daily check-in//EN',
+    'BEGIN:VEVENT',
+    `UID:${crypto.randomUUID()}`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
+    `DTSTART:${start}T${time}00`,
+    'DURATION:PT5M',
+    'RRULE:FREQ=DAILY',
+    'SUMMARY:Daily check-in',
+    'TRANSP:TRANSPARENT',
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:Daily check-in',
+    'TRIGGER:PT0S',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].map((line) => `${line}\r\n`).join('')
 }

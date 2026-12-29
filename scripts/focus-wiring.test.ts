@@ -18,9 +18,9 @@ it('what gets the focus but can\'t be pressed never has an outline', () => {
   expect(new Set(focusable)).toEqual(new Set(['h2 -1', 'p -1', 'dialog -1']))
 })
 
-it('buttons and links have one only while a keyboard is in use', () => {
+it('buttons and links have one only while a keyboard is in use, and a field gets the same one then', () => {
   expect(css).toContain('button:focus, a:focus { outline: none; }')
-  expect(css).toContain('.keyboard-in-use :is(button, a):focus { outline: 3px solid var(--accent); outline-offset: 2px; }')
+  expect(css).toContain('.keyboard-in-use :is(button, a, input):focus { outline: 3px solid var(--accent); outline-offset: 2px; }')
   // Nothing else draws one, and the browser's own answer isn't used for drawing.
   expect(css.match(/outline:(?! none)/g)).toHaveLength(1)
   expect(css).not.toContain(':focus-visible')

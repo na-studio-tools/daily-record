@@ -23,6 +23,7 @@ import {
 import { PastDaysPage } from './checkin/PastDaysPage.tsx'
 import { createTapGuard } from './checkin/tapGuard.ts'
 import { CustomisePage } from './CustomisePage.tsx'
+import { offerButton } from './dailyReminder.ts'
 import { DailyReminderPage } from './DailyReminderPage.tsx'
 import { addMadeUpBackup, addMadeUpPastDays, addMadeUpRecord, clockNote, readHandTestOptions, startPretendClock, withTrouble } from './devHandTest.ts'
 import { BackupPage } from './export/BackupPage.tsx'
@@ -104,6 +105,12 @@ export function App() {
       menuButton.current?.focus({ preventScroll: true })
     }
   }, [pageGuard, showsMenu])
+  // D236: whether "Daily reminder" gets its button. Asked each time the menu opens, the only
+  // way to that page, so the answer is there before the page is drawn.
+  const reminderOffer = useRef<Promise<boolean> | false>(false)
+  useLayoutEffect(() => {
+    if (showsMenu) reminderOffer.current = offerButton(navigator, offline.canMakeReminder)
+  }, [showsMenu])
   // "Get help now" and the help page are never blocked.
   const ignoreEarlyTaps = (event: MouseEvent) => {
     if ((event.target as Element).closest('.help-button, .help')) return
@@ -381,7 +388,7 @@ export function App() {
         />
       )}
 
-      {ready && view === 'dailyreminder' && <DailyReminderPage onClose={back} />}
+      {ready && view === 'dailyreminder' && <DailyReminderPage offer={reminderOffer.current} onClose={back} />}
 
       {ready && view === 'customise' && (
         <CustomisePage

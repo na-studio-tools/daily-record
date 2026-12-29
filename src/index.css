@@ -79,6 +79,18 @@ h2 { font-size: 1.35rem; line-height: 1.3; margin: 0.5rem 0 1rem; }
 .reading h3 + * { margin-top: 0; }
 .steps { padding-left: 1.5556rem; } /* room for the numbers, 28px */
 .steps li + li { margin-top: 0.4444rem; }
+/* The time on "Daily reminder", beside its label, and its button below (D236). */
+.reminder-time { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.6667rem; font-weight: 600; }
+.reminder-time input {
+  min-width: 8rem;
+  min-height: 3rem; /* 54px */
+  padding: 0.3rem 1rem;
+  border: 2px solid var(--border);
+  border-radius: 1.2222rem;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
 /* "Get help now": 20px words, 24px apart, and a button of 60px. */
 .help > h2, .help > p { margin: 0 0 1.3333rem; }
 .help > h2 { margin-top: 0.5rem; }
@@ -106,7 +118,7 @@ button:disabled { opacity: 0.4; cursor: default; }
    for screen readers. */
 [tabindex='-1']:focus { outline: none; }
 button:focus, a:focus { outline: none; }
-.keyboard-in-use :is(button, a):focus { outline: 3px solid var(--accent); outline-offset: 2px; }
+.keyboard-in-use :is(button, a, input):focus { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .test-banner {
   margin: 0 0 0.75rem;

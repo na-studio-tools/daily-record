@@ -54,6 +54,9 @@ export interface OfflineSupport {
   takeOver(how: 'waiting' | 'load'): Promise<void>
   // True if the app would open without a connection right now.
   isReady(): Promise<boolean>
+  // True if the worker in charge can make the calendar file for "Daily reminder" (D236).
+  // An older worker doesn't know the question, and never answers: false.
+  canMakeReminder(): Promise<boolean>
 }
 
 // container: navigator.serviceWorker, or null where there is no offline
@@ -76,6 +79,22 @@ export function createOfflineSupport(
       next.postMessage('take-over')
       if (await reaches(next, ['activated'])) return
     }
+  }
+
+  // A yes-or-no question for the worker in charge. No worker, or no answer in time = no.
+  async function ask(question: 'are-files-saved' | 'can-make-reminder'): Promise<boolean> {
+    if (!container) return false
+    const asking = async () => {
+      const worker = (await container.getRegistration())?.active
+      if (!worker) return false
+      const channel = new MessageChannel()
+      const answer = new Promise<boolean>((resolve) => {
+        channel.port1.onmessage = (event) => resolve(event.data === true)
+      })
+      worker.postMessage(question, [channel.port2])
+      return answer.finally(() => channel.port1.close())
+    }
+    return within(READY_ANSWER_MS, asking(), false)
   }
 
   return {
@@ -105,20 +124,8 @@ export function createOfflineSupport(
       if (!container) return
       await within(how === 'load' ? LOAD_AND_TAKE_OVER_MS : TAKE_OVER_MS, putNewVersionInCharge(how), undefined)
     },
-    async isReady() {
-      if (!container) return false
-      const ask = async () => {
-        const worker = (await container.getRegistration())?.active
-        if (!worker) return false
-        const channel = new MessageChannel()
-        const answer = new Promise<boolean>((resolve) => {
-          channel.port1.onmessage = (event) => resolve(event.data === true)
-        })
-        worker.postMessage('are-files-saved', [channel.port2])
-        return answer.finally(() => channel.port1.close())
-      }
-      return within(READY_ANSWER_MS, ask(), false)
-    },
+    isReady: () => ask('are-files-saved'),
+    canMakeReminder: () => ask('can-make-reminder'),
   }
 }
 

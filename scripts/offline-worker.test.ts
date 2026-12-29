@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const HOME = 'https://app.example/daily-record/'
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
@@ -34,6 +34,11 @@ class FakeRequest {
   method = 'GET'
   mode = 'cors'
   constructor(public url: string, public options: { cache?: string; integrity?: string } = {}) {}
+}
+
+// A real answer, except that sending the browser on is only written down.
+class FakeResponse extends Response {
+  static override redirect = (to: string | URL) => ({ redirectTo: String(to) }) as unknown as Response
 }
 
 // Delivers a page's answer straight away.
@@ -98,7 +103,7 @@ class Browser {
     }
     const forbidden = new Proxy({}, { get() { throw new Error('the worker touched IndexedDB') } })
     new Function('self', 'caches', 'Request', 'Response', 'MessageChannel', 'indexedDB', code)(
-      self, this.cacheStorage, FakeRequest, { redirect: (to: string) => ({ redirectTo: to }) }, FakeChannel, forbidden,
+      self, this.cacheStorage, FakeRequest, FakeResponse, FakeChannel, forbidden,
     )
     const send = async (type: string, event: AnyEvent = {}) => {
       const work: unknown[] = []
@@ -334,6 +339,125 @@ describe('when saved files are missing (D118)', () => {
     expect(await worker.open()).toMatchObject({ body: 'page v1' })
     expect(browser.steps).toEqual([])
     expect(await worker.ask('favicon.svg')).toEqual({ redirectTo: `${HOME}favicon.svg?direct` })
+  })
+})
+
+describe('the calendar file for "Daily reminder" (D236)', () => {
+  const home = { redirectTo: HOME }
+  const ics = (time: string, start: string) => `daily-check-in.ics?time=${time}&start=${start}`
+  const clock = (...now: [number, number, number, number?, number?]) => vi.setSystemTime(new Date(...now))
+  const lines = async (response: unknown) => (await (response as Response).text()).split('\r\n')
+  let worker: Awaited<ReturnType<typeof installed>>
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    clock(2027, 0, 5, 12)
+    worker = await installed('v1')
+    browser.requests.length = 0
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('is exactly this', async () => {
+    vi.setSystemTime(new Date('2027-01-05T12:34:56.789Z'))
+    const response = (await worker.open(ics('2000', '20270105'))) as Response
+    expect(response.status).toBe(200)
+    expect(Object.fromEntries(response.headers)).toEqual({
+      'content-type': 'text/calendar; charset=utf-8',
+      'content-disposition': 'inline; filename="daily-check-in.ics"',
+      'cache-control': 'no-store',
+    })
+    const text = await response.text()
+    expect(text.replace(/UID:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\r\n/, 'UID:made-up\r\n')).toBe([
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Daily check-in//EN',
+      'BEGIN:VEVENT', 'UID:made-up', 'DTSTAMP:20270105T123456Z', 'DTSTART:20270105T200000', 'DURATION:PT5M', 'RRULE:FREQ=DAILY',
+      'SUMMARY:Daily check-in', 'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Daily check-in', 'TRIGGER:PT0S', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR', '',
+    ].join('\r\n'))
+  })
+
+  it('has a new UID each time', async () => {
+    const uid = async () => (await lines(await worker.open(ics('2000', '20270105')))).find((line) => line.startsWith('UID:'))
+    expect(await uid()).not.toBe(await uid())
+  })
+
+  it('says nothing about what the app is for', async () => {
+    const response = (await worker.open(ics('2000', '20270105'))) as Response
+    const all = `${[...response.headers].join()} ${await response.text()}`
+    expect(all).not.toMatch(/pmdd|pme|symptom|cycle|period|tracker|record|bleed|mood|https?:|LOCATION|URL|TZID|VTIMEZONE/i)
+  })
+
+  it.each([
+    ['midnight', '0000', [2027, 0, 5, 12], '20270106'],
+    ['23:59', '2359', [2027, 0, 5, 12], '20270105'],
+    ['29 February, today', '0800', [2028, 1, 29, 7], '20280229'],
+    ['29 February, tomorrow', '0800', [2028, 1, 28, 9], '20280229'],
+    ['after 29 February', '0800', [2028, 1, 29, 9], '20280301'],
+    ['31 December', '0800', [2027, 11, 31, 7], '20271231'],
+    ['after 31 December', '0800', [2027, 11, 31, 9], '20280101'],
+    // Both clock changes, in the UK and in the US, the day before and just after midnight.
+    ...([[2027, 2, 27], [2027, 2, 28], [2027, 9, 30], [2027, 9, 31], [2027, 2, 13], [2027, 2, 14], [2027, 10, 6], [2027, 10, 7]] as const).flatMap(([y, m, d]) =>
+      [0, 1, 23].map((hour) => {
+        const next = `${y}${String(new Date(y, m, d + 1, 12).getMonth() + 1).padStart(2, '0')}${String(new Date(y, m, d + 1, 12).getDate()).padStart(2, '0')}`
+        return [`a clock change, ${d}.${m + 1}. at ${hour}:30`, '0130', [y, m, d, hour, 30], next] as const
+      })),
+  ] as const)('%s', async (_name, time, now, start) => {
+    clock(...(now as unknown as [number, number, number, number]))
+    expect(await lines(await worker.open(ics(time, start)))).toContain(`DTSTART:${start}T${time}00`)
+  })
+
+  it.each([
+    '', '?', '?direct', '?time=2000', '?start=20270105', '?start=20270105&time=2000', '?time=2000&start=20270105&more=1',
+    '?time=2400&start=20270105', '?time=1260&start=20270105', '?time=800&start=20270105', '?time=20:00&start=20270105', '?time=&start=20270105',
+    '?time=2000&start=20270104', '?time=2000&start=20270107', '?time=2000&start=20260105', '?time=2000&start=2027-01-05', '?time=2000&start=20270132',
+    '?time=2000&start=20270105%0D%0ALOCATION:x', '?time=2000%0A&start=20270105', '?TIME=2000&START=20270105',
+  ])('"%s" leads back to the app', async (details) => {
+    expect(await worker.open(`daily-check-in.ics${details}`)).toEqual(home)
+  })
+
+  it('nothing at that address is ever left to the browser, which would ask the host', async () => {
+    expect(await worker.ask(ics('2000', '20270105'))).toBeInstanceOf(Response)
+    expect(await worker.ask(ics('2000', '20270105'), { method: 'POST', mode: 'navigate' })).toEqual(home)
+    expect(await worker.open('daily-check-in.ics#here')).toEqual(home)
+    expect(browser.requests).toEqual([])
+  })
+
+  it('only that address, in the app\'s own folder', async () => {
+    const left = 'left to the browser'
+    for (const path of ['x/daily-check-in.ics', '/daily-check-in.ics', 'daily-check-in.ics/', 'other.ics', 'https://elsewhere.example/daily-record/daily-check-in.ics']) {
+      expect(await worker.open(`${path}?time=2000&start=20270105`), path).toBe(left)
+    }
+  })
+
+  it('reads and saves nothing: it works the same with the saved files gone', async () => {
+    browser.steps.length = 0
+    const before = [...browser.caches.keys()]
+    for (const call of ['has', 'open', 'match'] as const) {
+      browser.failing = call
+      expect(await worker.open(ics('2000', '20270105'))).toBeInstanceOf(Response)
+    }
+    expect([...browser.caches.keys()]).toEqual(before)
+    expect(browser.steps).toEqual([])
+  })
+
+  it('says yes when the page asks, and leads back to the app if the phone can\'t make a UID', async () => {
+    const reply = { postMessage: vi.fn() }
+    await worker.send('message', { data: 'can-make-reminder', ports: [reply] })
+    expect(reply.postMessage.mock.calls).toEqual([[true]])
+    vi.stubGlobal('crypto', {})
+    try {
+      await worker.send('message', { data: 'can-make-reminder', ports: [reply] })
+      expect(reply.postMessage).toHaveBeenLastCalledWith(false)
+      expect(await worker.open(ics('2000', '20270105'))).toEqual(home)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('the remove worker doesn\'t know the question, so the page gets no button from it', async () => {
+    const reply = { postMessage: vi.fn() }
+    await browser.run(read('../src/offline/remove-sw.js')).send('message', { data: 'can-make-reminder', ports: [reply] })
+    expect(reply.postMessage).not.toHaveBeenCalled()
   })
 })
 
