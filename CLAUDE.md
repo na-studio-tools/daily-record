@@ -214,19 +214,19 @@ Laptop hand test passed (D209); phone check passed 29 Dec, grey past days includ
 
 ## Page titles (D200, D201). Published (version 246a3bdc)
 Laptop hand test passed (D209); phone check passed 29 Dec (D211).
-- Customise, "Look and feel", "Back up and export", "Daily reminder" (D227, built 29 Dec, not published), "Question file", "About this app" and "Get help now": the title is 29px, starts at the same height on each page, and has 16px below it (24px on "Get help now"). One rule in `src/index.css` (`.screen > h2`). The fonts are as before: serif on the first six, the device's own on "Get help now" (D186).
+- Customise, "Look and feel", "Back up and export", "Daily reminder" (D227, built 29 Dec, laptop hand test passed 29 Dec, not published, phone check still to do: D233), "Question file", "About this app" and "Get help now": the title is 29px, starts at the same height on each page, and has 16px below it (24px on "Get help now"). One rule in `src/index.css` (`.screen > h2`). The fonts are as before: serif on the first six, the device's own on "Get help now" (D186).
 - "Get help now": its two lines are 20px, 24px apart, and "Back" is 60px high with bold 19px words. The words, links and order are unchanged (D70), and so is the empty top row (D88). It fits a 375 by 647 screen without scrolling.
 - "Past days" and "All questions" keep their smaller titles, because those sit in a pinned bar. The questions, Home and "Done" are unchanged.
 
 ## Pages to read (D223, D230). Built 29 Dec, not published
-Hand test and phone check still to do.
+Laptop hand test passed 29 Dec; phone check still to do. The choices made while building it are accepted (D233). The spacing on "Daily reminder" stays as it is, although "Back" is just out of view at 375 by 647 (D233).
 - "Why I made this app" is on "About this app", below the version and "Update now", which must always be in view without scrolling at 375 by 647. "Back" is at the end.
 - Its words are approved exactly as they are. `scripts/about-page.test.ts` checks them by fingerprint, so the test doesn't repeat the maker's bio, and checks that the maker is named nowhere else in the repo (hard rule 8, D218, D221).
 - "Daily reminder" (`src/DailyReminderPage.tsx`, D227, D229, D231): fixed steps for adding a daily event to the phone's own calendar by hand, the same on every device. It stores nothing, and the app never says a reminder is set, because it can't know. The button for iPhones is still to be decided: see "Planned, not built".
 - On these pages (class `reading`): 28px above a subheading and 8px below it. The page title and other pages don't change.
 
 ## Outlines (D212, D232). Built 29 Dec, not published
-Hand test and phone check still to do.
+Laptop hand test passed 29 Dec; phone check still to do. The choices made while building it are accepted (D233).
 - Titles, the greeting, the day tab and the menu itself get the focus, for screen readers, but never have an outline, because they can't be pressed. Where the focus goes hasn't changed.
 - Buttons and links have one only while a keyboard is in use (`src/keyboard.ts`, drawn in `src/index.css`). A key going down means a keyboard, except Shift, Control, Alt or Meta alone. A finger, pen or mouse going down means not, and never a click, because Enter and Space make a click too.
 - Never draw an outline from `:focus-visible`: on some iPhones it also says yes after a tap (WebKit bug 278019).
@@ -409,14 +409,14 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses. The page with the steps for doing it by hand is built (D227): see "Pages to read".
 - The button on "Daily reminder" (D226, D228, D229): planned, not built, and still to be decided (D232). Don't start it, or a trial page for it, without the owner's yes.
   - The idea: on an iPhone or iPad only, the offline worker makes a calendar file on the device, at one fixed address with only a time and a start date in it. That would be a named exception to D105 rule 4. Everywhere else the page keeps only the steps.
-  - Why it is still open: one developer reports that a calendar file opened this way in a Home Screen app leaves a blank page with no way back. Nobody has reported trying it on an iPhone with a file made by an offline worker. The app couldn't notice a blank page.
+  - Why it is still open: one developer reports that a calendar file opened this way in a Home Screen app leaves a blank page with no way back. For a file made by an offline worker, one developer reports that this worked on an iPhone, but it isn't known whether that was in a Home Screen app (D233). The app couldn't notice a blank page.
   - Accepted for when it is built (D232): the worker is asked again immediately before the page is left, though it could still go in between, and then the time and date would reach the host. The alert inside the file has the description "Daily check-in", because the calendar standard asks for one; the event itself has none. The address contains the app's own folder.
   - The words for "it didn't work" and for an empty time aren't approved yet.
 - D110: deleting all data comes after the Home build, in its own session.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D233 onwards (D183 is covered; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D234 onwards (D183 is covered; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
 Build order (D89, D181; this order wins over any other in this file): the Home build (published: D186 to D190, D193, D194), "What's on Home" and the four themes (published: D196 to D199, D201, D203 to D208, D211), the "Daily reminder" page (built, not published: D227), perhaps its button (D8, D179, D232: still to be decided), the D64 trial (a few days after the Home build), deleting all data (D110, D111), the word check (D84, D174), then the report. The report mock-ups are drafted outside the repo.
 - D200: everything on the final mock-up is finished before the beta. The page titles are published (D211). Still to build, each in its own session and in this order: notes (the Customise choices, `homeBlocks` and `colour`, join the backup file then), text that follows the phone's text size, then light or dark. The beta version of Feedback comes just before the beta. D202: where notes, text size and light or dark fit in the build order is decided at the review, by 3 Jan. The "Daily reminder" page is built (D227); the tap bar trial (D64) comes next, unless the button (D232) is decided first.
 - D147 (D180, three data-safety fixes), D148 and D106 (with the D152 wording): published 28 Dec (version 7e41504e), laptop hand test and phone check passed.
