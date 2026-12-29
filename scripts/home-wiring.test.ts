@@ -126,6 +126,12 @@ describe('the box about a past day whose answer was not saved (D195, D253)', () 
     expect(app).toContain('failedDays={daySaves.failedDays(answerSet, today.date)}')
   })
 
+  it('the greeting knows about the box from the same reading, and only when it really shows (D254)', () => {
+    expect(home).toMatch(/const words = homeGreeting\(\{[^}]*pastDayBox: shown\.dayToCheck !== null,[^}]*\}\)/)
+    expect(home.match(/pastDayBox/g)).toHaveLength(1)
+    expect(read('../src/checkin/CheckIn.tsx') + greeting).not.toContain('pastDayBox') // "Done" doesn't change
+  })
+
   it('Home waits for a past day\'s save too, and is drawn again when one ends, also after its day closed', () => {
     expect(app).toContain('saving={todaySaves.saving || daySaves.isSavingPastDay(answerSet, today.date)}')
     expect(app).toContain('onSaveEnded: () => saveEnded((n) => n + 1),')

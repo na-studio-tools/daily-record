@@ -7,7 +7,7 @@ import { placeholderQuestionnaire as q } from '../questions/placeholderItems.ts'
 import { dayNotSaved, doneGreeting, HOME_NOT_SAVED, homeGreeting, type HomeFacts } from './greeting.ts'
 
 const facts = (changes: Partial<HomeFacts> = {}): HomeFacts => ({
-  status: 'Not recorded', afterGap: false, saveFailed: false, isToday: true, ...changes,
+  status: 'Not recorded', afterGap: false, saveFailed: false, pastDayBox: false, isToday: true, ...changes,
 })
 
 it('the box about a past day names only the day (D195)', () => {
@@ -70,6 +70,34 @@ describe('Home', () => {
     expect(night('All answered').small).toBe('Your answers for this day are saved.')
     for (const status of STATUSES) expect(JSON.stringify(night(status))).not.toMatch(/today/i)
   })
+
+  // Every greeting: today's status, after missed days or not, before 03:00 or not, and
+  // whether a save for today failed. Then the small line without the box, and with it.
+  const SO_FAR = 'Your answers so far are saved.'
+  const EVERY = 'Stop at any time. Every answer saves.'
+  const GAP = 'The days in between can stay empty.'
+  it.each<[DayStatus, boolean, boolean, boolean, string | null, string | null]>([
+    ['Not recorded', false, true, false, EVERY, null],
+    ['Not recorded', true, true, false, GAP, GAP],
+    ['Not recorded', false, false, false, EVERY, null],
+    ['Not recorded', true, false, false, EVERY, null],
+    ['Partly answered', false, true, false, SO_FAR, null],
+    ['Partly answered', true, true, false, SO_FAR, null],
+    ['Partly answered', false, false, false, SO_FAR, null],
+    ['Partly answered', true, false, false, SO_FAR, null],
+    ['All answered', false, true, false, 'Your answers for today are saved.', 'Your answers for today are saved.'],
+    ['All answered', true, true, false, 'Your answers for today are saved.', 'Your answers for today are saved.'],
+    ['All answered', false, false, false, 'Your answers for this day are saved.', 'Your answers for this day are saved.'],
+    ['All answered', true, false, false, 'Your answers for this day are saved.', 'Your answers for this day are saved.'],
+    ...STATUSES.flatMap((status) => [true, false].flatMap((afterGap) => [true, false].map((isToday) =>
+      [status, afterGap, isToday, true, null, null] as [DayStatus, boolean, boolean, boolean, null, null]))),
+  ])('%s, after missed days: %s, today: %s, save failed: %s. The small line, without and with the box about a past day (D254)',
+    (status, afterGap, isToday, saveFailed, without, withBox) => {
+      const plain = homeGreeting(facts({ status, afterGap, isToday, saveFailed }))
+      const boxed = homeGreeting(facts({ status, afterGap, isToday, saveFailed, pastDayBox: true }))
+      expect(plain.small).toBe(without)
+      expect(boxed).toEqual({ ...plain, small: withBox }) // nothing else changes
+    })
 })
 
 describe('"Done"', () => {

@@ -26,10 +26,13 @@ export interface HomeFacts {
   status: DayStatus // today's
   afterGap: boolean // the 3 or more check-in days before today are empty (see lastDays.ts)
   saveFailed: boolean // an answer for today wasn't saved, and hasn't been looked at since
+  pastDayBox: boolean // the box about a past day's failed save shows below the greeting
   isToday: boolean // false: the check-in day isn't the phone's date, such as before 03:00
 }
 
-export function homeGreeting({ status, afterGap, saveFailed, isToday }: HomeFacts): GreetingWords {
+export function homeGreeting({ status, afterGap, saveFailed, pastDayBox, isToday }: HomeFacts): GreetingWords {
+  // D254: never next to that box, which says that one answer wasn't saved.
+  const savesInGeneral = (line: string) => (pastDayBox ? null : line)
   // A failed save comes first, whatever is stored: never "All done", or "saved", then (D187).
   if (saveFailed || status === 'Partly answered') {
     return {
@@ -37,7 +40,7 @@ export function homeGreeting({ status, afterGap, saveFailed, isToday }: HomeFact
       drawing: 'mug',
       handwritten: 'Pick up where you left off.',
       button: { words: isToday ? 'Carry on with today' : 'Carry on with this check-in', main: true, goesTo: 'questions' },
-      small: saveFailed ? null : 'Your answers so far are saved.',
+      small: saveFailed ? null : savesInGeneral('Your answers so far are saved.'),
       notSaved: saveFailed ? HOME_NOT_SAVED : null,
     }
   }
@@ -61,7 +64,7 @@ export function homeGreeting({ status, afterGap, saveFailed, isToday }: HomeFact
   }
   return {
     title: ['Hello'], drawing: 'plant', handwritten: 'Ready when you are.', button: start,
-    small: 'Stop at any time. Every answer saves.', notSaved: null,
+    small: savesInGeneral('Stop at any time. Every answer saves.'), notSaved: null,
   }
 }
 

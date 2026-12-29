@@ -108,7 +108,8 @@ export function HomePage(props: Props) {
   if (!shown) return <p class="loading">Loading…</p>
 
   const words = homeGreeting({
-    status: shown.todayStatus, afterGap: shown.afterGap, saveFailed: shown.saveFailed, isToday: shown.label === 'Today',
+    status: shown.todayStatus, afterGap: shown.afterGap, saveFailed: shown.saveFailed,
+    pastDayBox: shown.dayToCheck !== null, isToday: shown.label === 'Today',
   })
   // Each block, or null if it has nothing to show today, such as after a gap.
   const blocks: Record<HomeBlock, ComponentChild> = {

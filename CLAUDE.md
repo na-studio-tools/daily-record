@@ -178,6 +178,7 @@ Published 28 Dec together with the menu (version e851f7b2). Laptop hand test and
   - The notes about failed saves are kept for each day in `src/checkin/daySaves.ts` while the app is open, so a save that fails after its day has closed is noted too. They are kept apart by day and by set of answers, test or real (D6). Never stored.
   - The box goes by the same rule as the one on "Done" (D187). Today's failed save is in the greeting as before, and both can show. With several past days, the newest first, then the next. Two answers on one day: the same sentence.
   - Named exception to D69, D106, D118 and D196: while the box really shows, the backup reminder and "A new version is ready" don't show on Home, because a reload would forget the note. If no box shows, they show as usual.
+  - D254: while the box really shows, the greeting leaves out its small line if that says answers save in general: "Your answers so far are saved." and "Stop at any time. Every answer saves." The lines that name the day, and "The days in between can stay empty.", stay. Decided when Home is read, together with the box. "Done" doesn't change.
   - No box for a day that can't be opened (D96), such as when nothing at all is stored up to that day.
   - A reload, "Update now" or closing the app forgets it, and so does a restore, or loading or unloading a question file. A new check-in day doesn't: a failed save for the day that has just ended then shows in the box.
   - Home waits for a past day's save as it does for today's. One that never finishes still brings the reload screen after 5 seconds (D147).
@@ -442,9 +443,9 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D254 onwards (D183 is covered; D245, D246 and D249 need nothing in the code; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Every session still starts with the sync check. Decisions to expect at the next sync check: D255 onwards (D183 is covered; D245, D246 and D249 need nothing in the code; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
 Build order (D251, replaces D89 and D181; this order wins over any other in this file). Each is its own session:
-  1. Three small changes (D252): the line under the reminder button (D250), a past day's failed save shown on Home (D195), the word check (D84, D174).
+  1. Three small changes (D252): the line under the reminder button (D250), a past day's failed save shown on Home (D195, D253, D254), the word check (D84, D174).
   2. Notes (D161). The Customise choices, `homeBlocks` and `colour`, join the backup file then.
   3. Text that follows the phone's text size, with the calendar fix (see the known gaps).
   4. Deleting all data (D110, D111).
@@ -479,6 +480,7 @@ Build order (D251, replaces D89 and D181; this order wins over any other in this
 ## Not now / before wider release
 - Known gaps to fix before wider release:
   - A failed save is forgotten when the app reloads or closes, and Home says nothing about a day that can't be opened (D195, D253). The calendar shows what is really stored.
+  - If changing an answer fails, the question later shows the older, stored answer with "✓ Saved", on today's check-in and on a past day (D254).
   - The cycle line and the band come back the day after a gap, when a period may have started without being recorded. How to show the cycle day after a gap is still open (D194).
   - At 1.5 times the text size the calendar breaks: Sunday is cut off, dates sit under the wrong weekday, and the "Open" bar overflows. Fix it before or together with following the phone's text size (D73, D195).
   - On an iPhone with the Safari fault in "Outlines", a tap can count as a keyboard where the app decides about scrolling, on Customise and on the questions (D232). The page may then scroll a little, to bring the item with the focus into view. Nothing is lost or changed.
