@@ -298,9 +298,15 @@ These rules cover the clinician report and the appointment page.
 - a) The report always shows the raw daily ratings.
 - b) Only simple, checkable counts: days rated, and how often each item was rated at each level. No scores, thresholds, comparisons between the premenstrual and post-period weeks, or "meets criteria" statements. D9's minimum number of rated days still applies: it describes how complete the record is, not the symptoms.
 - c) ICD-11 headings are layout labels only, with no tick, verdict or summary against them.
-- d) User-facing text in the app and report never uses diagnose, detect, predict or their other forms (such as "diagnosis"), "screening", "screened", "screen for", or "meets criteria". These go on the banned-words list (D84, planned, not built). Also banned: finds, spots, measures, triage, symptom checker, prognosis, "risk of". Whole words only. An approved list holds the exact sentences and titles that may use them (D174). When the word check is built, that list needs this whole sentence, from "About this app": "It doesn't diagnose anything, and it doesn't replace your doctor." Only that sentence, in full.
+- d) User-facing text in the app and report never uses diagnose, detect, predict or their other forms (such as "diagnosis"), "screening", "screened", "screen for", or "meets criteria". `npm test` checks this (D84, see "The word check"). Also banned: finds, spots, measures, triage, symptom checker, prognosis, "risk of". Whole words only. An approved list holds the exact sentences and titles that may use them (D174), and only the owner adds to it. For now it holds one whole sentence, from "About this app": "It doesn't diagnose anything, and it doesn't replace your doctor." Only that sentence, in full.
 - e) Public wording is "record your symptoms and share them with your doctor", never "helps you get diagnosed". A "not a medical device" disclaimer is not relied on. Recheck these rules once the report mock-up exists.
 - f) Report (D130–D132, D136, D146, D168–D171), not built: one report for everyone, with its date; fixed headings in a fixed order; every recorded day; plain, formal, direct words a non-specialist can follow (D167); each cycle's length plus the same fixed line; a fixed "What this record doesn't cover" section and a fixed clinician guide, never changed by the ratings; "none reported" and "not answered" look different.
+
+## The word check (D84, D174, D253). Built 29 Dec
+`scripts/word-check.ts`, run by `npm test`. It fails if the app's own text uses a banned word: those in rule d above; "woman", "women", "female", "females" (D15); every form of "encrypt" (hard rule 6).
+- It checks every piece of text in `src/`, `index.html` and the styles, labels for screen readers, the page title and the calendar file included. Never comments, names in the code, test files or `private/`. It reads the code with Vite, so there is no new package.
+- If it fails, change the wording. Don't add to the approved list: ask the owner (D174). A sentence passes only if it is used whole, and one that is no longer in the app must come off the list.
+- It can't see words put together while the app runs, the question file, the phone's own messages, the font licences, anything outside the app such as GitHub's description, or what a sentence means.
 
 ## Build order (D26, D34)
 1. Basic check-in, working on a phone. No offline support at first: the app needs a connection to open, but data still stays on the device. Offline support came after cycle-day counting (D74) and is published (D121).
@@ -457,7 +463,7 @@ Build order (D251, replaces D89 and D181; this order wins over any other in this
 2. Offline support (the service worker): published 24 Dec, first phone check passed (D121). Still to do: the rest of the iPhone-only list. See "Offline support". If `viewport-fit=cover` is ever added, the "All questions" list bar (D65) needs top safe-area padding.
 3. The review, by Sun 3 Jan.
 - D77 open item: done (D85). `Edit(./package.json)`, `Bash(npm install *)`, `Bash(npm i *)` and `Bash(npm uninstall *)` are on the ask list in `.claude/settings.json`. The owner edits that file by hand.
-- D84 banned-words list (planned, not built): its own step, built before any report or appointment-page text goes into the repo. It checks user-facing text only, never code comments. Scope: the words in rule d of "Report and public wording"; "women", "females" (D15); "encrypt" and its forms (hard rule 6). Known exception for later: the name of IAPMD's "PMDs Self Screen" link (D21).
+- D84 word check: built, see "The word check". Known exception for later: the name of IAPMD's "PMDs Self Screen" link (D21).
 - SAF-01: settled by D70. Checked on the live app 20 Dec: no draft label, both lines shown. The fuller D19 wording is still held back pending clinical review.
 
 ## Not now
