@@ -61,7 +61,7 @@ Privacy by architecture is a core pillar: we never receive your data. No account
   - D196, D197: `homeBlocks` = which blocks Home shows, and their order. See "Customise".
   - D199, D203: `colour` = the ID of the chosen theme. See "Look and feel".
 Dates are "YYYY-MM-DD" strings. Derived values (cycle days, flags) are computed, never stored.
-The database is at version 3 (`DB_VERSION`, D256). Every upgrade is all or nothing: any error undoes the whole of it, and the next opening tries again (the safety catch in `src/storage/db.ts`; every step is tested from versions 1 and 2 in `src/storage/upgrade.test.ts`). Never publish an older version again once a newer database version is out: the older app can't open the database. Fix forward, and keep version 3.
+The database is at version 3 (`DB_VERSION`, D256). Every upgrade is all or nothing: any error undoes the whole of it, and the next opening tries again (the safety catch in `src/storage/db.ts`; every step is tested from versions 1 and 2 in `src/storage/upgrade.test.ts`). Never publish an older version again once a newer database version is out: the older app can't open the database. Fix forward, and keep version 3. This applies now: version 3 is live since the notes were published (30 Dec, version 18b5d079).
 One named exception to keeping everything in the database (D256): unsaved words of a note, kept over a reload. See "Notes".
 
 ## Cycle rules
@@ -189,10 +189,10 @@ Published 28 Dec together with the menu (version e851f7b2). Laptop hand test and
 - "Last 7 days": "5 of 7 days recorded", or in the record's first week "2 days recorded". Any answer counts, bleeding included; a cleared day doesn't. Hidden at 0.
 - "Last backup": hidden without real answers, or when the reminder is due.
 
-## Notes (D161, D255, D256, D258). Built, NOT PUBLISHED YET
-Laptop hand test passed 29 Dec (version 60d73bb8). Phone check still to do. One optional note a day, not one per question. Nobody reads or checks it, and the app never searches, scores or looks at what is in it.
+## Notes (D161, D255, D256, D258). Published (version 18b5d079)
+Published 30 Dec (commit 957043f). Laptop hand test and phone check passed 30 Dec (D258). What VoiceOver says on the note's button and page is still unchecked. One optional note a day, not one per question. Nobody reads or checks it, and the app never searches, scores or looks at what is in it.
 - Files: `src/storage/notes.ts` (saving), `src/notes/noteEditor.ts` (when it saves, and what may be said), `src/notes/appNotes.ts` (the write gate and the watch), `src/notes/rescue.ts` (the temporary copy), `src/notes/noteWords.ts` (the words), `src/notes/noteBox.ts` (the size of the box), `src/notes/NotePage.tsx` and `NoteButton.tsx` (the screens).
-- The button: "+ Note" when there is no note, "Note" when there is one (D258, 30 Dec, changes D256 point 1; still to be looked at on the laptop and a phone), on every question, at the right of the status row, and a wide one on "Done", below the empty questions. 44px high; 38px where that row is closed up, still taking taps across 44px. The answers are in the same place with and without it. Named exception to D52: it ignores taps for 0.4 seconds after a screen opens. If the note isn't saved it is amber and says so. A note is never listed as empty.
+- The button: "+ Note" when there is no note, "Note" when there is one (D258, 30 Dec, changes D256 point 1), on every question, at the right of the status row, and a wide one on "Done", below the empty questions. 44px high; 38px where that row is closed up, still taking taps across 44px. The answers are in the same place with and without it. Named exception to D52: it ignores taps for 0.4 seconds after a screen opens. If the note isn't saved it is amber and says so. A note is never listed as empty.
 - The page: the title gets the focus, and the phone's keyboard opens only when the box is tapped. The box is 5 to 7 lines high, so that "Done" fits on a small phone. It is marked in the same way whenever it is in use, and has no keyboard outline (D212). `autocomplete` is off; spelling and dictation stay as the phone has them.
 - "Done" goes back to where the note was opened, with the focus on its button. "Get help now" and the pages in the menu come back to the note. A new check-in day opens Home. Named exceptions to D52: the whole page ignores taps for 0.4 seconds after it opens or closes, and its buttons do when a message appears or goes, because they move.
 - In all words about notes, "today" is "this day" on a past day and before 03:00.
@@ -299,7 +299,7 @@ D189 replaced the pinned past-day bar, "Back to today" and most "Past days" link
 - Test and real answers never mix, in the list or on a past day (D6).
 
 ## New and changed screens (D75)
-- Any new or changed screen uses relative text sizes (`rem` or `em`, never `px` for text), so the phone's text-size setting can apply, and only the colour variables in `src/index.css` (never a colour written directly), so dark mode can be added later.
+- Any new or changed screen uses relative text sizes (`rem` or `em`, never `px` for text), so the phone's text-size setting can apply, and only the colour variables in `src/theme.css` (never a colour written directly), so dark mode can be added later.
 - Don't rework existing screens now. Note: the base text size in `src/index.css` is still a fixed `18px`, so on iOS the phone's text-size setting doesn't reach the app yet. Changing that belongs to the pre-beta accessibility pass (D73).
 
 ## Test answers are kept apart (D6)
@@ -463,20 +463,34 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
 - D57: commits were rewritten before the first push (done). Checked 20 Dec: every author and committer address on `main` is the GitHub noreply address.
 
 ## Planned, not built (D8, D110, D111, Home build)
-- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four themes (D199, D203 to D208) are published too (D211). Notes are built and passed the laptop hand test, not published yet: see "Notes". Not built: feedback, dark mode. The look: cream background, a theme of three colours (Lavender unless someone chooses another), two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "saved" or "it worked", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
+- Home build (D128, D129, D160, D162, D178; replaces D109): parts 1 and 2 are published, see above. "What's on Home" (D196) and the four themes (D199, D203 to D208) are published too (D211). Notes are published (30 Dec, version 18b5d079): see "Notes". Not built: feedback, dark mode. The look: cream background, a theme of three colours (Lavender unless someone chooses another), two bundled fonts, a Home screen and menu, tighter check-in layout. Green means "saved" or "it worked", never how a day felt. A chosen answer always keeps its thick outline and "✓ chosen", so colour is never the only sign. "Get help now" has no handwriting, lines or drawings. Colour never judges a rating.
   - The design is final (D182): "Welcome back. Start with today." after 3 or more missed days; "✓ Saved" above the question; no cycle day or band before the first period start; "5 of 7 days recorded" hidden while that welcome shows; the week starts on Monday.
 - D8, D179: no push notifications. A button makes a repeating daily reminder for the phone's own calendar, on the device, with a neutral title and a time the person chooses. Built (D227, D236): see "Daily reminder".
 - D110: deleting all data comes after the Home build, in its own session.
+- D263: following the phone's text size on Android too, before the beta.
+- D263: a line on "Look and feel" saying that the text follows the phone's size. It comes together with light or dark, and only once a phone check has shown that it is true.
 - D256: deleting all data must also remove the temporary copy of unsaved notes (`drop` in `src/notes/rescue.ts`).
 - D111: deleting all data goes through a backup first, needs "delete" to be typed, and is never one tap from anywhere. The backup can be skipped on purpose. If it isn't skipped, the "delete" step appears only once the backup has really been saved; cancelling the save doesn't count. The box for typing "delete" must be at least 16px in size, written in `rem` (D75).
 
+## Text size and floating buttons: what was decided (D259 to D263)
+- D259: this build comes before deleting all data.
+- D260: the text follows the iPhone's setting, up to twice the normal size.
+- D261: "Get help now" and the menu button float and stay on screen, at every size.
+- D262: the details of both. Below the normal size the text gets smaller too, down to 14/17 of it.
+- D263 (30 Dec), how the open questions were settled:
+  1. At normal size nothing changes at 390, 375 and 667 wide. At 320 wide only what was already cut off or touching changes. Calendar days may be 40px wide there: an accepted exception to 44px, because seven of 44px don't fit.
+  2. Handwriting never goes below its normal size.
+  3. "Back" returns to the same place on the page after "Get help now" and the pages opened from the menu, unless what is underneath has changed.
+  4. The menu's × has the same circle as the menu button.
+  5. Below normal, words in tight places get smaller too, down to 13px. Handwriting is the exception.
+
 ## Next tasks (D66), by "done by" date
-Every session still starts with the sync check. Decisions to expect at the next sync check: D257, and D259 onwards (D255, D256 and D258 are the notes session, in "Notes"; D183 is covered; D245, D246 and D249 need nothing in the code; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
-Build order (D251, replaces D89 and D181; this order wins over any other in this file). Each is its own session:
+Every session still starts with the sync check. Decisions to expect at the next sync check: D264 onwards (D257 needs nothing in the code; D259 to D263 are the text size and floating buttons session; D255, D256 and D258 are the notes session, in "Notes"; D183 is covered; D245, D246 and D249 need nothing in the code; D214 to D217, D219, D220, D222, D224 and D225 need nothing in the code; D191 and D192 need nothing in the code; D185 is about the report mock-up, nothing for the code). D78, D80–D82, D112–D116, D123, D126, D127, D155–D159, D163–D166, D172, D176, D177 and D179 are project direction, nothing for the code.
+Build order (D251, with the change in D259; replaces D89 and D181; this order wins over any other in this file). Each is its own session:
   1. Three small changes (D252; published, version e22a7fdc, laptop hand test and phone check passed 29 Dec): the line under the reminder button (D250), a past day's failed save shown on Home (D195, D253, D254), the word check (D84, D174).
-  2. Notes (D161, D255, D256): built, laptop hand test passed 29 Dec, not published yet; phone check still to do. The Customise choices, `homeBlocks` and `colour`, joined the backup file with them.
-  3. Text that follows the phone's text size, with the calendar fix (see the known gaps).
-  4. Deleting all data (D110, D111).
+  2. Notes (D161, D255, D256): published 30 Dec (version 18b5d079), laptop hand test and phone check passed (D258). The Customise choices, `homeBlocks` and `colour`, joined the backup file with them.
+  3. Text that follows the phone's text size, with the calendar fix, and two floating buttons (D259 to D263). In progress.
+  4. Deleting all data (D110, D111). It goes online on Sat 2 Jan at the earliest (D259).
   5. The tap bar trial (D64).
   6. Light or dark.
   - Waiting for clinical review: the cycle view, the report, and the D23 progress screens, with D138's prompt among them (D253).
