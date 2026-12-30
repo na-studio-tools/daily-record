@@ -486,7 +486,7 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
   4. The menu's × has the same circle as the menu button.
   5. Below normal, words in tight places get smaller too, down to 13px. Handwriting is the exception.
 
-Built 30 Dec, not published: the text follows the phone, the layout holds at every text size, and two buttons float (D260 to D263). Laptop hand test and phone check still to do.
+Built 30 Dec, not published: the text follows the phone, the layout holds at every text size, and two buttons float (D260 to D263). Laptop hand test passed 30 Dec (version bd5e62e5). Phone check still to do.
 - The phone's size (`src/textSize.ts`): on an iPhone or iPad only, never on a Mac, the app asks the browser how large the phone's own text is (`-apple-system-body`). 17 is the normal size and gives 18px; the rest go in step, from 14.8px to 36px. Anything else gives 18px. It is read before the first screen is drawn, and again when it changes while the app is open and on coming back. Nothing is stored, and nothing in the app sets it.
 - It is read from an empty box of one letter (`.phone-size`). It must stay measurable, so never `display: none`. Screen readers, keyboards and taps never reach it, and it doesn't make the page longer or wider.
 - HOW TO TURN IT OFF, if it goes wrong on a phone: in `src/textSize.ts`, change `FOLLOWS_PHONE` from `true` to `false`, run `npm run check` (every test still passes), commit, and the owner pushes. Everyone then gets the normal size. The two buttons still float.
@@ -511,7 +511,7 @@ Every session still starts with the sync check. Decisions to expect at the next 
 Build order (D251, with the change in D259; replaces D89 and D181; this order wins over any other in this file). Each is its own session:
   1. Three small changes (D252; published, version e22a7fdc, laptop hand test and phone check passed 29 Dec): the line under the reminder button (D250), a past day's failed save shown on Home (D195, D253, D254), the word check (D84, D174).
   2. Notes (D161, D255, D256): published 30 Dec (version 18b5d079), laptop hand test and phone check passed (D258). The Customise choices, `homeBlocks` and `colour`, joined the backup file with them.
-  3. Text that follows the phone's text size, with the calendar fix, and two floating buttons (D259 to D263). Built 30 Dec, not published.
+  3. Text that follows the phone's text size, with the calendar fix, and two floating buttons (D259 to D263). Built 30 Dec, laptop hand test passed 30 Dec, not published. Phone check still to do.
   4. Deleting all data (D110, D111). It goes online on Sat 2 Jan at the earliest (D259).
   5. The tap bar trial (D64).
   6. Light or dark.
@@ -542,6 +542,7 @@ Build order (D251, with the change in D259; replaces D89 and D181; this order wi
 ## Not now / before wider release
 - Known gaps to fix before wider release:
   - Safari doesn't tell the app about "Reduce Transparency" (checked in a Mac's Safari engine, 30 Dec), so on an iPhone the two floating buttons stay a little see-through with it on. "Increase Contrast" does make them solid (D263).
+  - At 320 wide and twice the text size, a long word (about 13 letters or more) in "All questions" can stick out of its button by a few pixels. Likely fix: `min-width: 0` on `.list-title`. Do it in the next build.
   - A failed save of an answer is forgotten when the app reloads or closes, and Home says nothing about a day that can't be opened (D195, D253). The calendar shows what is really stored.
   - If changing an answer fails, the question later shows the older, stored answer with "✓ Saved", on today's check-in and on a past day (D254).
   - The cycle line and the band come back the day after a gap, when a period may have started without being recorded. How to show the cycle day after a gap is still open (D194).
