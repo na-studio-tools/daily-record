@@ -137,8 +137,10 @@ export function CustomisePage({ db, watch, onCannotRead, onLook, onClose }: {
                     <span class="visually-hidden">{BLOCK_NAMES[block]}, </span>
                     {shown ? 'Shown' : 'Hidden'}
                   </button>
-                  {moveButton(layout, block, 'up')}
-                  {moveButton(layout, block, 'down')}
+                  <span class="move-buttons">
+                    {moveButton(layout, block, 'up')}
+                    {moveButton(layout, block, 'down')}
+                  </span>
                 </div>
                 {notSaved.includes(block) && <p class="message message-problem">{NOT_SAVED}</p>}
               </li>

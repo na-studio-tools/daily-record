@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { EARLIER_NOT_SAVED, EARLIER_NOT_SAVED_NAME, NOT_SAVED } from '../src/checkin/flow.ts'
+import { wrongTextSizes } from './css-rules.ts'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const checkIn = read('../src/checkin/CheckIn.tsx')
@@ -80,7 +81,7 @@ describe('the line above the question (D186)', () => {
 
   it('has a fixed height, so the answers never move', () => {
     const rule = css.match(/\n\.answer-state \{([^}]*)\}/)![1]
-    expect(rule).toMatch(/[^-]height: calc\(3\.7222rem - var\(--closed-above, 0rem\)\);\s*margin: 0;/) // 67px, less what is closed up
+    expect(rule).toMatch(/[^-]height: max\(66\.99px - var\(--closed-above, 0px\), 2\.3em\);[^\n]*\n\s*margin: 0;/) // 67px, less what is closed up
   })
 })
 
@@ -168,7 +169,7 @@ it('new styles use relative text sizes and colour variables only (D75)', () => {
   for (const name of names) {
     const body = css.match(new RegExp(`\\n\\.${name} \\{([^}]*)\\}`))?.[1]
     expect(body, name).toBeDefined()
-    for (const size of body!.match(/font-size:[^;]*/g) ?? []) expect(size, name).toMatch(/^font-size:\s*([\d.]+r?em|(min|clamp)\([^)]*rem\))$/)
+    expect(wrongTextSizes(`.${name} {${body}}`)).toEqual([])
     expect(body, name).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
   }
 })

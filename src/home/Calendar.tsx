@@ -12,6 +12,8 @@ import { createTapGuard } from '../checkin/tapGuard.ts'
 import { calendarPage, goTo, type CalendarDay, type CalendarRecord, type CalendarTab } from './calendar.ts'
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+// The longest day the foot of the calendar can show. Unseen: it only keeps the room.
+const LONGEST = { date: '2026-09-30', status: 'Partly answered' }
 const LOOKS = { 'All answered': 'all', 'Partly answered': 'part', 'Not recorded': 'none' }
 
 export function Calendar({ record, tab, onTab, onOpen }: {
@@ -95,16 +97,18 @@ export function Calendar({ record, tab, onTab, onOpen }: {
               </div>
             )}
           </div>
-          {!chosenDay && (
-            <>
-              <p class="calendar-key">
-                <span><i class="disc all" />All answered</span>
-                <span><i class="disc part" />Partly</span>
-                <span><i class="disc none" />Not recorded</span>
-              </p>
-              {record.band && <p class="cycle-line">Day {record.band.day} of this cycle, from {dayAndMonth(record.band.from)}</p>}
-            </>
-          )}
+          <div class={chosenDay ? 'foot-unseen' : undefined}>
+            <p class="calendar-key">
+              <span><i class="disc all" />All answered</span>
+              <span><i class="disc part" />Partly</span>
+              <span><i class="disc none" />Not recorded</span>
+            </p>
+            {record.band && <p class="cycle-line">Day {record.band.day} of this cycle, from {dayAndMonth(record.band.from)}</p>}
+          </div>
+          <div class="chosen-day foot-unseen" aria-hidden="true">
+            <p><strong>{dayHeading(LONGEST.date)}</strong><br />{LONGEST.status}</p>
+            <button type="button">Open</button>
+          </div>
         </div>
       </div>
     </section>

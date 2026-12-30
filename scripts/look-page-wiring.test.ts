@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { wrongTextSizes } from './css-rules.ts'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const page = read('../src/look/LookPage.tsx')
@@ -55,8 +56,8 @@ describe('choosing a colour', () => {
 describe('the colour buttons', () => {
   it('show the theme\'s three colours, the strong one in front', () => {
     expect(page).toContain('<span class="colour-discs" aria-hidden="true"><i class="disc-strong" /><i class="disc-soft" /><i class="disc-second" /></span>')
-    expect(css).toMatch(/\.disc-strong\.disc-strong \{ z-index: 2; width: 1\.2222rem; height: 1\.2222rem; margin-left: 0; border: none;/)
-    expect(css).toMatch(/\.colour-discs i \{[^}]*width: 0\.7778rem; height: 0\.7778rem; margin-left: -0\.3889rem; border: 0\.0556rem solid var\(--border\)/)
+    expect(css).toMatch(/\.disc-strong\.disc-strong \{ z-index: 2; width: 21\.99px; height: 21\.99px; margin-left: 0; border: none;/)
+    expect(css).toMatch(/\.colour-discs i \{[^}]*width: 14px; height: 14px; margin-left: -7px; border: 1px solid var\(--border\)/)
   })
 
   it('say the colours in words to screen readers; the message after choosing says only the name (D206)', () => {
@@ -82,6 +83,6 @@ describe('the picture', () => {
 it('no "Light or dark" yet, and new styles use relative text sizes and named colours only (D75)', () => {
   expect(page).not.toMatch(/light or dark|dark mode|text size/i)
   const part = css.slice(css.indexOf('/* ----- Look and feel'), css.indexOf('/* ----- Customise'))
-  for (const size of part.match(/font-size:[^;]*/g)!) expect(size).toMatch(/^font-size:\s*[\d.]+rem$/)
+  expect(wrongTextSizes(part)).toEqual([])
   expect(part).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
 })

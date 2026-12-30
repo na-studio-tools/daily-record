@@ -2,7 +2,7 @@
 // quite fit above the bottom bar (D188). Only the sum: QuestionFrame.tsx measures
 // the screen, and index.css holds the full spacing.
 //
-// All in design pixels (18 to 1rem).
+// All in pixels on the screen. The spacing doesn't grow with the text (D262).
 
 export const CLEAR_OF_BAR = 12 // the last answer ends at least this far above the bar
 export const MOST_CLOSED = 36 // never tighter than this

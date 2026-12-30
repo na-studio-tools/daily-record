@@ -75,10 +75,12 @@ describe('how it looks', () => {
   })
 
   it('the buttons never shrink: only the name gives way (D197)', () => {
-    expect(part).toMatch(/\.shown-button \{ flex-shrink: 0; min-width: 4\.8889rem; min-height: 2\.4444rem;/) // 88 by 44px
+    expect(part).toMatch(/\.shown-button \{ flex-shrink: 0; min-width: 88px; min-height: 43\.99px;/) // 88 by 44px
     expect(part).toContain('.move-button { flex-shrink: 0; }')
-    expect(css).toContain('.calendar-arrow, .move-button { width: 2.4444rem; height: 2.4444rem;')
-    expect(part).not.toContain('flex-wrap')
+    expect(css).toContain('.calendar-arrow, .move-button { width: 43.99px; height: 43.99px;')
+    // With larger text they go below the name, and the two arrows stay side by side (D263).
+    expect(part).toContain('.move-buttons { display: flex;')
+    expect(part).not.toMatch(/\.move-buttons \{[^}]*wrap/)
   })
 })
 

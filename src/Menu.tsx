@@ -8,6 +8,7 @@
 import type { RefObject } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { createTapGuard } from './checkin/tapGuard.ts'
+import { onTextSizeChange } from './textSize.ts'
 
 export type MenuItem = 'home' | 'pastdays' | 'backup' | 'dailyreminder' | 'customise' | 'setup' | 'about'
 
@@ -63,8 +64,10 @@ export function Menu({ topRow, onClose, onChoose, onHelp }: {
     place()
     guard.screenOpened()
     window.addEventListener('resize', place)
+    const stopFollowing = onTextSizeChange(place)
     return () => {
       window.removeEventListener('resize', place)
+      stopFollowing()
       menu.close()
     }
   }, [])

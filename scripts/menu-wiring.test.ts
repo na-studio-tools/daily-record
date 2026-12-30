@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { wrongTextSizes } from './css-rules.ts'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const app = read('../src/app.tsx')
@@ -90,7 +91,7 @@ describe('after it closes, however it closes', () => {
   const closed = app.slice(app.indexOf('if (!showsMenu) return'), app.indexOf('}, [pageGuard, showsMenu])'))
 
   it('the page is free again, and the focus is back on the three lines', () => {
-    expect(menu).toMatch(/return \(\) => \{\s*window\.removeEventListener\('resize', place\)\s*menu\.close\(\)\s*\}/)
+    expect(menu).toMatch(/return \(\) => \{\s*window\.removeEventListener\('resize', place\)\s*stopFollowing\(\)\s*menu\.close\(\)\s*\}/)
     expect(closed).toMatch(/return \(\) => \{\s*pageGuard\.screenOpened\(\)\s*menuButton\.current\?\.focus\(\{ preventScroll: true \}\)/)
   })
 
@@ -128,6 +129,6 @@ it('the slide is short, and there is none if the phone asks for less motion', ()
 
 it('new styles use relative text sizes and named colours only (D75)', () => {
   const part = css.slice(css.indexOf('/* ----- Menu (Menu.tsx)'), css.indexOf('/* ----- Question frame'))
-  for (const size of part.match(/font-size:[^;]*/g)!) expect(size).toMatch(/^font-size:\s*[\d.]+rem$/)
+  expect(wrongTextSizes(part)).toEqual([])
   expect(part).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
 })

@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { wrongTextSizes } from './css-rules.ts'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const app = read('../src/app.tsx')
@@ -69,7 +70,7 @@ describe('the greeting panel', () => {
   })
 
   it('handwritten lines never wrap, and never get smaller than 26px (40px for the large ones)', () => {
-    const smallest = (name: string) => Number(css.match(new RegExp(`\\n\\.${name} \\{[^}]*font-size: clamp\\(([\\d.]+)rem`))![1]) * 18
+    const smallest = (name: string) => Number(css.match(new RegExp(`\\n\\.${name} \\{[^}]*font-size: clamp\\(([\\d.]+)px`))![1])
     expect(smallest('handwritten')).toBeCloseTo(26, 1)
     expect(smallest('greeting-wide')).toBeCloseTo(40, 1)
     for (const name of ['handwritten', 'greeting']) expect(css).toMatch(new RegExp(`\\n\\.${name} \\{[^}]*white-space: nowrap`))
@@ -93,7 +94,10 @@ describe('the calendar (D190, D193)', () => {
   })
 
   it('the key and the day that was tapped share a space that keeps its height', () => {
-    expect(css).toMatch(/\.calendar-foot \{ height: 3\.5556rem;/) // 64px
+    expect(css).toMatch(/\.calendar-foot \{ display: grid;[^}]*min-height: 64px;/)
+    // With larger text they need more than that: the longest day is always there, unseen.
+    expect(css).toMatch(/\.calendar-foot > \* \{ grid-area: 1 \/ 1;/)
+    expect(css).toMatch(/\.foot-unseen \{ visibility: hidden;/)
   })
 
   it('Week or Month is kept while the app is open, and never stored', () => {
@@ -103,7 +107,7 @@ describe('the calendar (D190, D193)', () => {
 
   it('new styles use relative text sizes and named colours only (D75)', () => {
     const part = css.slice(css.indexOf('/* ----- Calendar'), css.indexOf('.link-button {'))
-    for (const size of part.match(/font-size:[^;]*/g)!) expect(size).toMatch(/^font-size:\s*[\d.]+rem$/)
+    expect(wrongTextSizes(part)).toEqual([])
     expect(part).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
   })
 })

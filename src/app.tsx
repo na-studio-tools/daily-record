@@ -56,6 +56,7 @@ import { DB_NAME, DB_VERSION, openTrackerDB, type TrackerDatabase } from './stor
 import { scopeFor, showsTestBanner } from './storage/scope.ts'
 import { getStoredQuestionnaire, getTheme, requestPersistenceOnce } from './storage/settings.ts'
 import { createStuckWatch } from './storage/stuck.ts'
+import { onTextSizeChange } from './textSize.ts'
 
 type DbStatus =
   | { kind: 'opening' }
@@ -105,6 +106,8 @@ export function App() {
   // a day in "Past days", or "Look and feel" on Customise. So the second tap of a double tap can't land on it: not
   // on the three lines, an answer, Next, or a button of the page that has just opened.
   const [pageGuard] = useState(() => createTapGuard())
+  // D262: and after the text has changed size, because everything has moved. Back and Next too.
+  useLayoutEffect(() => onTextSizeChange(() => pageGuard.screenOpened()), [pageGuard])
   // D189: the menu is over any page but "Get help now", and only while the
   // database can be used.
   const topRow = useRef<HTMLElement>(null)

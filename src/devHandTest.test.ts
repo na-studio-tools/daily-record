@@ -5,7 +5,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadDayAnswers } from './checkin/loadDay.ts'
 import { isBackupReminderDue } from './export/reminderDue.ts'
-import { addMadeUpBackup, addMadeUpRecord, changeHeldNotes, clockNote, hasHeldNotes, readHandTestOptions, startPretendClock, tabStorage, withTrouble, type HandTestOptions } from './devHandTest.ts'
+import { addMadeUpBackup, addMadeUpRecord, changeHeldNotes, clockNote, hasHeldNotes, readHandTestOptions, startPretendClock, startPretendTextSize, tabStorage, withTrouble, type HandTestOptions } from './devHandTest.ts'
 import { DB_NAME, openTrackerDB, TEST_SCOPE, type TrackerDatabase } from './storage/db.ts'
 import { getNote, saveNote } from './storage/notes.ts'
 import { saveRating } from './storage/records.ts'
@@ -26,6 +26,27 @@ function madeUpPage() {
 }
 
 const options = (search: string) => readHandTestOptions(search) as HandTestOptions
+
+describe('the pretend text size (D260)', () => {
+  const sizes = (search: string) => {
+    const { page, leave, comeBack } = madeUpPage()
+    const set: number[] = []
+    startPretendTextSize(readHandTestOptions(search), page, (base) => set.push(base))
+    for (let i = 0; i < 2; i++) { leave(); comeBack() }
+    return set
+  }
+  it('is set at once, and with two sizes it changes each time you come back', () => {
+    expect(sizes('?handtest=a1&text=135')).toEqual([24.3])
+    expect(sizes('?handtest=a1&text=100-165')).toEqual([18, 29.7, 18])
+  })
+  it('stays within what the phone can ask for', () => {
+    expect(sizes('?handtest=a1&text=82')).toEqual([(18 * 14) / 17])
+    expect(sizes('?handtest=a1&text=200')).toEqual([36])
+  })
+  it('does nothing without the switch, or with one it does not understand', () => {
+    for (const search of ['', '?text=135', '?handtest=a1', '?handtest=a1&text=', '?handtest=a1&text=300', '?handtest=a1&text=50', '?handtest=a1&text=big', '?handtest=a1&text=100-', '?handtest=a1&text=100-900']) expect(sizes(search), search).toEqual([])
+  })
+})
 
 describe('the pretend clock', () => {
   beforeEach(() => {

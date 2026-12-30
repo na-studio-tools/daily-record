@@ -6,6 +6,7 @@
 
 import type { ComponentChildren, RefObject } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
+import { onTextSizeChange } from '../textSize.ts'
 import { EARLIER_NOT_SAVED, EARLIER_NOT_SAVED_NAME, NOT_SAVED, type SectionBar } from './flow.ts'
 import type { FailedLine } from './saveState.ts'
 import { closeUp } from './spacing.ts'
@@ -42,7 +43,7 @@ export function SectionPanel({ bars }: { bars: SectionBar[] }) {
 // D188: everything below the panel, with room around the question. If six answers
 // don't fit above the bottom bar, that room closes up by just what is missing.
 // Worked out when a question opens, on coming back from another screen, and when
-// the window changes size, always before the screen is drawn. Never after a tap
+// the window or the text changes size, always before the screen is drawn. Never after a tap
 // or a save, so the answers can't move under a finger.
 export function QuestionSheet({ screenKey, isShown, answers, children }: {
   screenKey: string
@@ -55,15 +56,19 @@ export function QuestionSheet({ screenKey, isShown, answers, children }: {
     const fit = () => fitAnswers(sheet.current!, answers === 6)
     fit()
     window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
+    const stopFollowing = onTextSizeChange(fit)
+    return () => {
+      window.removeEventListener('resize', fit)
+      stopFollowing()
+    }
   }, [screenKey, isShown, answers])
   return <div ref={sheet} class={answers === 6 ? 'sheet six-answers' : 'sheet two-answers'}>{children}</div>
 }
 
 function fitAnswers(sheet: HTMLElement, isSix: boolean) {
   const set = (above: number, below: number) => {
-    sheet.style.setProperty('--closed-above', `${above / 18}rem`)
-    sheet.style.setProperty('--closed-below', `${below / 18}rem`)
+    sheet.style.setProperty('--closed-above', `${above}px`)
+    sheet.style.setProperty('--closed-below', `${below}px`)
   }
   set(0, 0) // measure with the full spacing
   const answers = sheet.querySelector('.choices')
@@ -73,8 +78,7 @@ function fitAnswers(sheet: HTMLElement, isSix: boolean) {
   const bar = getComputedStyle(buttons.parentElement!)
   const barStart = buttons.getBoundingClientRect().top - parseFloat(bar.paddingTop) - parseFloat(bar.borderTopWidth)
   const answersEnd = answers.getBoundingClientRect().bottom + window.scrollY
-  const pixel = parseFloat(getComputedStyle(document.documentElement).fontSize) / 18
-  const { above, below } = closeUp(answersEnd / pixel, barStart / pixel)
+  const { above, below } = closeUp(answersEnd, barStart)
   set(above, below)
 }
 
@@ -114,7 +118,7 @@ let roomFor: HTMLElement | null = null
 // used in index.css), so everything can be scrolled into view above it. The bar
 // is measured, because its height depends on the text size and on "Not saved".
 // The room never shrinks while a question is open: near the end of the page,
-// that would move the answers under a finger.
+// that would move the answers under a finger. Only another text size starts it again.
 function keepClearOfBar(bar: HTMLElement): () => void {
   const page = document.documentElement
   let width = 0
@@ -138,9 +142,14 @@ function keepClearOfBar(bar: HTMLElement): () => void {
   measure()
   const watcher = new ResizeObserver(measure)
   watcher.observe(bar)
+  const stopFollowing = onTextSizeChange(() => {
+    width = 0
+    measure()
+  })
   document.addEventListener('focusin', onFocus)
   return () => {
     watcher.disconnect()
+    stopFollowing()
     document.removeEventListener('focusin', onFocus)
     if (roomFor !== bar) return
     roomFor = null

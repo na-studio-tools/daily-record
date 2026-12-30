@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { wrongTextSizes } from './css-rules.ts'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const checkIn = read('../src/checkin/CheckIn.tsx')
@@ -79,19 +80,16 @@ describe('"All questions" close button (D65)', () => {
     expect(head).toMatch(/background:\s*var\(--bg\)/)
   })
 
-  it('the close button has a large tap target (at least 3rem each way)', () => {
+  it('the close button has a large tap target (at least 54px each way)', () => {
     const button = rule('.close-button')
-    expect(button).toMatch(/min-width:\s*3rem/)
-    expect(button).toMatch(/min-height:\s*3rem/)
+    expect(button).toMatch(/min-width:\s*54px/)
+    expect(button).toMatch(/min-height:\s*54px/)
   })
 
   it('new styles use relative text sizes and colour variables only (D75)', () => {
     for (const selector of ['.list-head', '.list-head h2', '.close-button']) {
       const body = rule(selector)
-      // Text sizes only: a 1px dividing line is not text.
-      for (const size of body.match(/font-size:[^;]*/g) ?? []) {
-        expect(size, selector).toMatch(/^font-size:\s*[\d.]+r?em$/)
-      }
+      expect(wrongTextSizes(`${selector} {${body}}`)).toEqual([])
       expect(body, selector).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
     }
   })
@@ -102,7 +100,7 @@ describe('"All questions" close button (D65)', () => {
     // the page behind it only while it is open. And words of a note that are shown on
     // their own (D256), which have nothing pinned in them.
     const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
-    const overflowRules = withoutComments.split('\n').map((line) => line.trim()).filter((line) => /overflow/.test(line))
+    const overflowRules = withoutComments.split('\n').map((line) => line.trim()).filter((line) => /overflow/.test(line) && !/overflow-wrap: (break-word|normal);/.test(line)) // about breaking words
     expect(overflowRules).toEqual([
       '@supports (overflow: clip) {',
       'main { position: relative; isolation: isolate; overflow: clip; }',
@@ -110,7 +108,7 @@ describe('"All questions" close button (D65)', () => {
       'html:has(.menu[open]) { overflow: hidden; }',
       'overflow-y: auto;', // .menu-scroll
       '.kept-words { overflow-wrap: anywhere; white-space: pre-wrap; }', // not "overflow" at all
-      '.note-problem .kept-words { max-height: 12rem; overflow-y: auto; }',
+      '.note-problem .kept-words { max-height: 216px; overflow-y: auto; }',
       expect.stringMatching(/^\.visually-hidden/),
     ])
   })

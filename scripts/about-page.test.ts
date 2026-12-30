@@ -33,7 +33,7 @@ it('comes after the version and "Update now", and before "Back"', () => {
 
 it('28px above a subheading and 8px below it, on the pages to read only (D230)', () => {
   const css = read('src/index.css')
-  expect(css).toContain('.reading h3 { margin: 1.5556rem 0 0.4444rem; }')
+  expect(css).toContain('.reading h3 { margin: 28px 0 7.99px; }')
   expect(css).toContain('.reading h3 + * { margin-top: 0; }')
   expect(page).toContain('<section class="screen reading">')
 })

@@ -1,6 +1,19 @@
 /* Phone-first styles. The colours are in theme.css: only their names are used here.
    Answer buttons all look the same: no severity or good/bad colours.
-   Sizes are in rem. 1rem is 18px, so 54px is 3rem. */
+
+   Text sizes (D260, D262). The words follow the phone's text size; nothing else does.
+   - 1rem is 18px at the normal size, from 14.8 to 36px (see textSize.ts). So only text sizes
+     and line heights are in rem. Margins, padding, icons and the smallest size of a button
+     are in px, and stay the same at every text size.
+   - Words in tight places grow only as far as the screen is wide:
+     min(what the phone asks for, max(the normal size, a share of --page)).
+     So they are never smaller than normal at normal or above, and get smaller below it.
+   - Never smaller than 13px, or 16px in a box to type in: max(13px, ...). Handwriting is
+     never smaller than at the normal size.
+   scripts/text-size-wiring.test.ts keeps these rules.
+   Read 19.99px as 20px, and 1.49px as 1.5px. These lengths were in rem before, which made them
+   a hair less than whole, and they are kept as they were so that nothing moved at the normal
+   size. A new length can simply be whole. */
 
 /* The app's own two fonts (see fonts.ts). Everything else, and all of "Get help
    now", uses the device's own font. */
@@ -20,28 +33,30 @@
 :root {
   --font-title: Georgia, serif;
   --font-greeting: cursive;
-  --row: 1.7778rem; /* 32px: the space between the ruled lines */
+  --row: calc(3px + 1.61112rem); /* 32px: the space between the ruled lines */
+  --page: min(100vw, 576px); /* the width of the page */
+  --if-larger: clamp(0px, (1rem - 18px) * 1000, 1000px); /* 0 at the normal text size and below */
   --ruled: linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) calc(100% - 1px));
   font: 18px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
-  scroll-padding-bottom: calc(var(--bar-room, 0px) + 0.5rem);
+  scroll-padding-bottom: calc(var(--bar-room, 0px) + 9px);
 }
 .has-literata { --font-title: 'Literata', Georgia, serif; }
 .has-nanum-pen { --font-greeting: 'Nanum Pen Script', cursive; }
 
 * { box-sizing: border-box; }
 
-body { margin: 0; }
+body { margin: 0; overflow-wrap: break-word; } /* a word is broken only if it is wider than its place */
 
 main {
-  max-width: 32rem;
+  max-width: 576px;
   margin: 0 auto;
   min-height: 100vh;
   min-height: 100dvh;
   /* The room for the bottom bar is measured (see QuestionFrame.tsx). */
-  padding: 0.5rem 1rem calc(var(--bar-room, 0px) + 1.5rem);
+  padding: 9px 18px calc(var(--bar-room, 0px) + 27px);
 }
 
 /* Ruled lines, on Home, the question and "Done" screens only. They start so that the
@@ -57,55 +72,56 @@ main {
     position: absolute;
     z-index: -1;
     top: 0;
-    left: -1rem;
-    right: -1rem;
-    height: 400rem;
+    left: -18px;
+    right: -18px;
+    height: 7200px;
     background: var(--ruled) 0 0 / 100% var(--row);
   }
-  .done-sheet::before, .home-sheet::before { background-position: 0 1.1111rem; }
+  .done-sheet::before, .home-sheet::before { background-position: 0 19.99px; }
   /* Between the panel and the question: the same lines, counted from the question up. */
   .above-question { background: var(--ruled) 0 100% / 100% var(--row); }
 }
 
 h2, h3 { font-family: var(--font-title); font-weight: 600; }
 .help h2 { font-family: inherit; font-weight: 700; }
-h2 { font-size: 1.35rem; line-height: 1.3; margin: 0.5rem 0 1rem; }
+h2 { font-size: 1.35rem; line-height: 1.3; margin: 9px 0 18px; }
 /* The title of a page (D201): 29px, starting at the same height on each of the seven, and
    16px above what follows. The lists' titles are in their pinned bar, not here. */
-.screen > h2 { margin-bottom: 0.8889rem; font-size: 1.6111rem; line-height: 1.1; }
+.screen > h2 { margin-bottom: 16px; font-size: min(1.6111rem, var(--page) * 0.17); line-height: 1.1; }
 .screen > h2 + * { margin-top: 0; }
 /* Pages to read (D230): 28px above a subheading and 8px below it. */
-.reading h3 { margin: 1.5556rem 0 0.4444rem; }
+.reading h3 { margin: 28px 0 7.99px; }
 .reading h3 + * { margin-top: 0; }
-.steps { padding-left: 1.5556rem; } /* room for the numbers, 28px */
-.steps li + li { margin-top: 0.4444rem; }
+.steps { padding-left: 28px; } /* room for the numbers, 28px */
+.steps li + li { margin-top: 7.99px; }
 /* The time on "Daily reminder", beside its label, and its button below (D236). */
-.reminder-time { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.6667rem; font-weight: 600; }
+.reminder-time { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 12px; font-weight: 600; }
 .reminder-time input {
-  min-width: 8rem;
-  min-height: 3rem; /* 54px */
-  padding: 0.3rem 1rem;
+  min-width: 144px;
+  min-height: 54px;
+  padding: 5.4px 18px;
   border: 2px solid var(--border);
-  border-radius: 1.2222rem;
+  border-radius: 21.9996px;
   background: var(--card);
   color: inherit;
   font: inherit;
+  font-size: max(16px, 1rem);
 }
 /* "Get help now": 20px words, 24px apart, and a button of 60px. */
-.help > h2, .help > p { margin: 0 0 1.3333rem; }
-.help > h2 { margin-top: 0.5rem; }
+.help > h2, .help > p { margin: 0 0 23.99px; }
+.help > h2 { margin-top: 9px; }
 .help > p { font-size: 1.1111rem; line-height: 1.45; }
 .help .nav { margin-top: 0; }
-.help .nav button { min-height: 3.3333rem; border-radius: 1.6667rem; font-size: 1.0556rem; font-weight: 700; }
+.help .nav button { min-height: 59.99px; border-radius: 30.0006px; font-size: 1.0556rem; font-weight: 700; }
 
 button {
   font: inherit;
   color: inherit;
   cursor: pointer;
-  min-height: 3rem;
-  padding: 0.6rem 1rem;
+  min-height: 54px;
+  padding: 10.8px 18px;
   border: 2px solid var(--border);
-  border-radius: 1.5rem; /* pill-shaped on one line; still looks right on two */
+  border-radius: 27px; /* pill-shaped on one line; still looks right on two */
   background: var(--card);
 }
 
@@ -121,10 +137,10 @@ button:focus, a:focus { outline: none; }
 .keyboard-in-use :is(button, a, input):focus { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .test-banner {
-  margin: 0 0 0.75rem;
-  padding: 0.6rem 0.8rem;
+  margin: 0 0 13.5px;
+  padding: 10.8px 14.4px;
   border: 2px solid var(--warn-border);
-  border-radius: 1.2rem;
+  border-radius: 21.6px;
   background: var(--warn-bg);
   color: var(--warn-text);
   font-weight: 700;
@@ -133,8 +149,8 @@ button:focus, a:focus { outline: none; }
 
 /* The top row: the menu on the left, "Get help now" on the right. It keeps its
    height when empty (D88). */
-.top { display: flex; align-items: center; justify-content: flex-end; min-height: 2.6rem; margin-bottom: 0.4rem; }
-.top-button { min-height: 2.6rem; padding: 0.3rem 1rem; font-size: 0.95rem; font-weight: 600; }
+.top { display: flex; align-items: center; justify-content: flex-end; min-height: 46.8px; margin-bottom: 7.2px; }
+.top-button { min-height: 46.8px; padding: 0 18px; font-size: min(0.95rem, max(17.1px, min(var(--page) * 0.066, 25px))); font-weight: 600; }
 
 /* 48px each way. The three lines start level with the page's text, and the button
    is a little taller than the row without making it taller. */
@@ -142,15 +158,15 @@ button:focus, a:focus { outline: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2.6667rem;
-  height: 2.6667rem;
+  width: 48px;
+  height: 48px;
   min-height: 0;
-  margin: -0.05rem auto -0.05rem -0.6111rem;
+  margin: -0.9px auto -0.9px -10.99px;
   padding: 0;
   border: none;
   background: none;
 }
-.menu-lines { width: 1.4444rem; fill: currentColor; }
+.menu-lines { width: 25.99px; fill: currentColor; }
 
 .day-note { margin: 0; line-height: var(--row); color: var(--muted); }
 
@@ -166,19 +182,19 @@ a { color: var(--accent); font-weight: 700; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin: 0 -1rem 0.75rem;
-  padding: 0.5rem 1rem;
+  gap: 13.5px;
+  margin: 0 -18px 13.5px;
+  padding: 9px 18px;
   background: var(--bg);
   border-bottom: 1px solid var(--edge);
 }
-.list-head h2 { margin: 0; }
+.list-head h2 { margin: 0; font-size: min(1.35rem, max(24.3px, min(var(--page) * 0.07, 30px))); }
 .close-button {
   flex-shrink: 0;
-  min-width: 3rem;
-  min-height: 3rem;
+  min-width: 54px;
+  min-height: 54px;
   padding: 0;
-  font-size: 1.75rem;
+  font-size: 31.5px; /* an icon */
   line-height: 1;
   font-weight: 700;
 }
@@ -209,34 +225,34 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc(var(--menu-left, 1rem) - 1rem);
-  width: min(18.1111rem, 100% - max(2.4444rem, 44px));
-  border-radius: 0 1.2222rem 1.2222rem 0;
+  left: calc(var(--menu-left, 18px) - 18px);
+  width: min(325.99px, 100% - max(43.99px, 44px));
+  border-radius: 0 21.9996px 21.9996px 0;
   background: var(--bg);
   animation: menu-in 0.22s ease-out;
 }
-@keyframes menu-in { from { transform: translateX(calc(-100% - 1.1111rem)); } }
+@keyframes menu-in { from { transform: translateX(calc(-100% - 19.99px)); } }
 @media (prefers-reduced-motion: reduce) { .menu-panel { animation: none; } }
 /* Wider than the panel by the small tabs, which would be cut off otherwise. That
    strip lets taps through to the area beside the menu. */
 .menu-scroll {
   position: absolute;
-  inset: 0 -1.1111rem 0 0;
+  inset: 0 -19.99px 0 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   pointer-events: none;
-  padding: max(var(--menu-top, 0px), 0.5rem, env(safe-area-inset-top)) 2.1111rem max(1rem, env(safe-area-inset-bottom)) 1rem;
+  padding: max(var(--menu-top, 0px), 9px, env(safe-area-inset-top)) 37.99px max(18px, env(safe-area-inset-bottom)) 18px;
 }
 .menu-scroll button { pointer-events: auto; }
-.menu-top { margin-bottom: 1rem; }
-.menu-close { font-size: 1.75rem; line-height: 1; font-weight: 700; }
+.menu-top { margin-bottom: 18px; }
+.menu-close { font-size: 31.5px; line-height: 1; font-weight: 700; }
 .menu-items { list-style: none; margin: 0; padding: 0; }
 .menu-items li { position: relative; }
 .menu-item {
   display: block;
   width: 100%;
-  min-height: 4.1112rem; /* 74px */
-  padding: 0.6111rem 0;
+  min-height: 74px;
+  padding: 10.99px 0;
   border: none;
   border-bottom: 1px solid var(--edge);
   border-radius: 0;
@@ -247,11 +263,11 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
 .menu-line { display: block; color: var(--muted); font-size: 0.8889rem; line-height: 1.4; }
 .menu-tab {
   position: absolute;
-  top: calc(50% - 1.2222rem);
-  right: -2.1111rem;
-  width: 1.1111rem;
-  height: 2.4444rem;
-  border-radius: 0 0.5556rem 0.5556rem 0;
+  top: calc(50% - 21.99px);
+  right: -37.99px;
+  width: 19.99px;
+  height: 43.99px;
+  border-radius: 0 10.0008px 10.0008px 0;
 }
 .tab-home { background: var(--tab-home); }
 .tab-past-days { background: var(--tab-past-days); }
@@ -268,46 +284,48 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
    the rest of the page. The words and bars in them stay in line with the page. */
 .day-tab {
   width: fit-content;
-  max-width: calc(100% + 0.6667rem);
-  margin: 0 -0.3333rem;
-  padding: 0.45rem 1.1rem 0.35rem 1.4333rem;
-  border-radius: 1.2rem 1.2rem 0 0;
+  max-width: calc(100% + 12px);
+  margin: 0 -5.99px;
+  padding: 8.1px 19.8px 6.3px 25.8px;
+  border-radius: 21.6px 21.6px 0 0;
   background: var(--panel);
 }
 .day-word { margin-right: 0.15em; font-family: var(--font-title); font-weight: 600; }
 
 /* Moving backwards with a keyboard: stop below the pinned bar. */
-.list-head + .question-list .list-entry { scroll-margin-top: 6rem; }
+.list-head + .question-list .list-entry { scroll-margin-top: 108px; }
 
-.past-days-link { margin: 1rem 0 0; text-align: center; }
+.past-days-link { margin: 18px 0 0; text-align: center; }
 .day-status { flex-shrink: 0; color: var(--muted); font-size: 0.9rem; }
 
-.question-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.question-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7.2px; }
 .list-entry {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
+  gap: 4px 13.5px;
   width: 100%;
   text-align: left;
   border-width: 1px;
 }
-.list-title { flex: 1; }
-.mark { flex-shrink: 0; font-size: 0.85rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 0.3rem; }
+/* The day's status, or "Answered", goes below when it doesn't fit beside the longest word. */
+.list-title { flex: 1 1 7em; } /* with larger text, "Answered" goes below it */
+.mark { flex-shrink: 0; font-size: max(13px, 0.85rem); font-weight: 700; padding: 2.7px 9px; border-radius: 5.4px; }
 /* Answered/empty marks are plain: no good/bad colours. */
 .mark-answered { color: var(--accent); background: var(--panel); }
 .mark-empty { color: var(--muted); border: 1px dashed var(--border); }
 
 /* Joined to the tab above it. */
-.panel { margin: 0 -0.3333rem; padding: 0.75rem 1.3333rem 0.5rem; border-radius: 0 1.2rem 1.2rem 1.2rem; background: var(--panel); }
+.panel { margin: 0 -5.99px; padding: 13.5px 23.99px 9px; border-radius: 0 21.6px 21.6px 21.6px; background: var(--panel); }
 
 /* D63, D94: the place in the check-in, not how much is answered. The current
    section is bold, so it doesn't rely on colour. */
-.sections { display: flex; gap: 0.5rem; }
+.sections { display: flex; gap: 9px; }
 .section { flex: 1 1 0; min-width: min-content; }
-.section-bar { height: 0.5rem; border: 1px solid var(--accent); border-radius: 0.25rem; background: var(--card); }
-.section-fill { height: 100%; border-radius: 0.2rem; background: var(--accent); }
-.section-name { display: block; margin-top: 0.15rem; color: var(--muted); font-size: 0.95rem; }
+.section-bar { height: 9px; border: 1px solid var(--accent); border-radius: 4.5px; background: var(--card); }
+.section-fill { height: 100%; border-radius: 3.6px; background: var(--accent); }
+.section-name { display: block; margin-top: 2.7px; color: var(--muted); font-size: min(0.95rem, max(17.1px, var(--page) * 0.056)); }
 .section-current { color: var(--text); font-weight: 700; }
 
 /* As wide as the page column, and solid. "Not saved" makes it grow upwards. */
@@ -317,28 +335,30 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
   bottom: 0;
   left: 0;
   right: 0;
-  max-width: 32rem;
+  max-width: 576px;
   margin: 0 auto;
   /* 12px above the buttons, and 30px or the home indicator's space below them. */
-  padding: 0.6667rem 1rem max(1.6667rem, env(safe-area-inset-bottom));
+  padding: 12px 18px max(30px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--edge);
   background: var(--bg);
+  font-size: min(1rem, max(18px, (var(--page) - 100px) / 10.8)); /* so that the three buttons stay in one row */
 }
-.bottom-buttons { display: flex; flex-wrap: wrap; gap: min(0.5rem, 9px); }
-.bottom-buttons button { min-height: 3rem; padding: 0.3rem min(0.3rem, 5px); font-weight: 600; }
-/* Back and Next are 94px, All questions takes the rest. With very large text they
-   first shrink to their words, then wrap, and Next stays on the right. */
-.bottom-side { flex: 100 1 0; min-width: min-content; max-width: 5.2222rem; }
+.bottom-buttons { display: flex; flex-wrap: wrap; gap: 9px; }
+.bottom-buttons button { min-height: 54px; padding: 5.4px 5px; font-weight: 600; }
+/* Back and Next are 94px, All questions takes the rest. With larger text they
+   shrink to their words. */
+.bottom-side { flex: 100 1 0; min-width: min-content; max-width: 93.99px; }
 .bottom-middle { flex: 1 1 0; min-width: min-content; }
+@media (min-width: 341px) { .bottom-middle { white-space: nowrap; } }
 .bottom-buttons .main-button { margin-left: auto; }
 .bottom-buttons .bottom-middle { border-color: transparent; background: var(--panel); }
 /* A past day is grey, so there it gets the outline of "Back", or it would look switched off. */
 .past-day .bottom-buttons .bottom-middle { border-color: var(--border); }
 .not-saved {
-  margin: -0.3333rem 0 0.3333rem; /* close to its neighbours, so it hides less of the last answer */
-  padding: 0.3rem 0.4rem;
+  margin: -5.99px 0 5.99px; /* close to its neighbours, so it hides less of the last answer */
+  padding: 5.4px 7.2px;
   border: 2px solid var(--warn-border);
-  border-radius: 1.2rem;
+  border-radius: 21.6px;
   background: var(--warn-bg);
   color: var(--warn-text);
   font-weight: 600;
@@ -346,24 +366,25 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
 }
 
 /* The same line about another question: a button, 44px high or more. */
-.not-saved-earlier { width: 100%; min-height: 2.5rem; text-decoration: underline; }
+.not-saved-earlier { width: 100%; min-height: 45px; text-decoration: underline; }
 
 /* ----- The question and the space around it, on the ruled lines (D188) -----
    --closed-above and --closed-below: how much is closed up when six answers
    don't fit (see QuestionFrame.tsx). */
-.above-question { margin: 0 -1rem; padding: 0 1rem; }
-.words { padding: 0.1rem 0.3rem; margin-left: -0.3rem; background: var(--bg); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.above-question { margin: 0 -18px; padding: 0 18px; }
+.words { padding: 1.8px 5.4px; margin-left: -5.4px; background: var(--bg); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .words:empty { display: none; }
-.saves-note { margin: 0; padding-top: 0.7778rem; font-size: 0.95rem; line-height: 1.3333rem; }
+.saves-note { margin: 0; padding-top: 14px; font-size: 0.95rem; line-height: 1.3333rem; }
 /* From the panel to the question: 67px, with the words in the middle. It keeps its
    height when empty, so the answers don't move. */
 .answer-state {
+  --words: min(0.9rem, max(16.2px, var(--page) * 0.07)); /* they share the row with the note's button */
   display: flex;
   align-items: center;
-  height: calc(3.7222rem - var(--closed-above, 0rem));
+  height: max(66.99px - var(--closed-above, 0px), 2.3em); /* or two lines of larger words, whatever they say */
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--words);
   line-height: 1.2;
 }
 .answer-saved { color: var(--good-text); font-weight: 600; }
@@ -376,67 +397,71 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
 .note-small {
   position: relative;
   flex-shrink: 0;
-  height: min(2.4444rem, 100%);
+  height: min(43.99px, 100%);
   min-height: 0;
   margin-left: auto;
-  padding: 0 1rem;
-  font-size: 0.9444rem;
+  padding: 0 18px;
+  font-size: min(0.9444rem, max(17px, var(--page) * 0.052));
   line-height: 1;
   white-space: nowrap;
 }
-.note-small::after { content: ''; position: absolute; inset: min(0px, (100% - 2.4444rem) / 2) 0; }
+.note-small.note-failed { max-width: calc(100% - 7 * var(--words)); white-space: normal; } /* two lines if it has to */
+.note-small::after { content: ''; position: absolute; inset: min(0px, (100% - 43.99px) / 2) 0; }
 /* On "Done": 20px below the questions that are still empty. */
-.note-wide { width: 100%; min-height: 3rem; }
-.question-list + .note-wide { margin-top: 1.1111rem; }
+.note-wide { width: 100%; min-height: 54px; }
+.question-list + .note-wide { margin-top: 19.99px; }
 /* The page: 16px above, 20px at the sides, 22px below, as in the greeting. */
-.panel.note-panel { padding: 0.8889rem 1.1111rem 1.2222rem; }
-.note-title { margin: 0; font-family: var(--font-greeting); font-size: min(10.5vw, 2.1111rem); font-weight: 400; line-height: 1; text-align: center; white-space: nowrap; } /* 38px, smaller only where it wouldn't fit */
-html:not(.has-nanum-pen) .note-title { font-size: min(8vw, 1.6111rem); }
-.note-panel label { display: block; margin-top: 0.4444rem; font-weight: 700; line-height: 1.3; }
-.note-panel > p { margin: 0.2222rem 0 0.4444rem; font-size: 0.8333rem; line-height: 1.35; } /* 15px */
+.panel.note-panel { padding: 16px 19.99px 21.99px; }
+.note-title { margin: 0; font-family: var(--font-greeting); font-size: min(var(--page) * 0.105, max(37.99px, 2.1111rem)); font-weight: 400; line-height: 1; text-align: center; white-space: nowrap; } /* 38px, smaller only where it wouldn't fit */
+html:not(.has-nanum-pen) .note-title { font-size: min(var(--page) * 0.08, 29px); }
+.note-panel label { display: block; margin-top: 7.99px; font-weight: 700; line-height: 1.3; }
+.note-panel > p { margin: 3.99px 0 7.99px; font-size: max(13px, 0.8333rem); line-height: 1.35; } /* 15px */
 /* Whole lines of 32px, with faint lines that scroll with the words. */
 .note-box {
   display: block;
   width: 100%;
-  height: calc(var(--note-lines, 7) * var(--row) + 0.6667rem + 4px);
-  padding: 0.3333rem 0.6667rem;
+  height: calc(var(--note-lines, 7) * var(--row) + 12px + 4px);
+  padding: 5.99px 12px;
   border: 2px solid var(--border);
-  border-radius: 0.7778rem;
-  background: var(--ruled) 0 0.3333rem / 100% var(--row) local var(--card);
+  border-radius: 14.0004px;
+  background: var(--ruled) 0 5.99px / 100% var(--row) local var(--card);
   color: inherit;
   font: inherit;
+  font-size: max(16px, 1rem);
   line-height: var(--row);
   resize: none;
 }
 /* Marked in the same way whenever it is in use, also with the phone's own keyboard. */
 .note-box:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.note-panel > .note-state { display: flex; justify-content: space-between; gap: 0.6667rem; margin: 0.4444rem 0 0; }
-.note-problem { margin-top: 0.6667rem; }
+/* With larger text there is always room for two lines, so "Done" doesn't move when "✓ Saved" appears. */
+.note-panel > .note-state { display: flex; justify-content: space-between; gap: 12px; min-height: min(2.7em, var(--if-larger)); margin: 7.99px 0 0; }
+.note-problem { margin-top: 12px; }
 .kept-words { overflow-wrap: anywhere; white-space: pre-wrap; }
-.note-problem .kept-words { max-height: 12rem; overflow-y: auto; }
-.note-under { margin: 0.6667rem 0; font-size: 0.9444rem; line-height: 1.35; }
-.note-done { width: 100%; min-height: 3.3333rem; margin: 0 0 var(--keyboard-room, 0px); border-radius: 1.6667rem; font-size: 1.0556rem; font-weight: 700; } /* 60px */
+.note-problem .kept-words { max-height: 216px; overflow-y: auto; }
+.note-under { margin: 12px 0; font-size: 0.9444rem; line-height: 1.35; }
+.note-done { width: 100%; min-height: 59.99px; margin: 0 0 var(--keyboard-room, 0px); border-radius: 30.0006px; font-size: 1.0556rem; font-weight: 700; }
 
 .question { margin: 0; font-size: 1.2778rem; line-height: var(--row); } /* 23px */
 .two-answers .question { font-size: 1.4444rem; } /* 26px */
 
-.choices { display: flex; flex-direction: column; gap: 0.3889rem; margin-top: calc(0.8889rem - var(--closed-below, 0rem)); } /* 7px apart, 16px below the question */
-.two-answers .choices { gap: 0.5556rem; margin-top: 1.2222rem; } /* 10px and 22px */
+.choices { display: flex; flex-direction: column; gap: 7px; margin-top: calc(16px - var(--closed-below, 0px)); } /* 7px apart, 16px below the question */
+.two-answers .choices { gap: 10px; margin-top: 21.99px; } /* 10px and 22px */
 
 .choice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.9rem;
+  gap: 2px 16.2px;
   width: 100%;
-  min-height: 3rem;
-  padding: 0.4rem 1.1rem;
+  min-height: 54px;
+  padding: 7.2px 19.8px;
   text-align: left;
 }
 
-.two-answers .choice { min-height: 3.7778rem; border-radius: 1.8889rem; } /* 68px */
+.two-answers .choice { min-height: 68px; border-radius: 34.0002px; }
 
-.choice-label { font-size: 1.25rem; font-weight: 700; min-width: 1.5rem; }
-.choice-detail { color: var(--muted); }
+.choice-label { font-size: 1.25rem; font-weight: 700; min-width: 1.2em; } /* 27px */
+.choice-detail { flex: 1 1 4em; flex-basis: min-content; color: var(--muted); }
 
 .choice[aria-pressed='true'] {
   border-color: var(--accent);
@@ -444,242 +469,253 @@ html:not(.has-nanum-pen) .note-title { font-size: min(8vw, 1.6111rem); }
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 .choice[aria-pressed='true'] .choice-detail { color: var(--text); }
-/* Its room is always kept, so a long label can't wrap, and move the answers, when it is chosen. */
-.choice::after { content: '✓ chosen'; visibility: hidden; flex-shrink: 0; margin-left: auto; font-size: 0.9rem; color: var(--accent); }
+/* Its room is always kept, so a long label can't wrap, and move the answers, when it is chosen.
+   With larger text it goes below the label, chosen or not. */
+.choice::after { content: '✓ chosen'; visibility: hidden; flex-shrink: 0; margin-left: auto; font-size: min(0.9rem, max(16.2px, var(--page) * 0.05)); color: var(--accent); }
 .choice[aria-pressed='true']::after { visibility: visible; }
 
-.note { color: var(--muted); font-size: 0.95rem; margin-top: 1rem; }
-.hint { color: var(--muted); font-size: 0.85rem; margin: 1rem 0 0; }
+.note { color: var(--muted); font-size: 0.95rem; margin-top: 18px; }
+.hint { color: var(--muted); font-size: max(13px, 0.85rem); margin: 18px 0 0; }
 
 .nav {
   display: flex;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: 1rem;
-  padding-bottom: 0.75rem;
+  gap: 13.5px;
+  margin-top: 18px;
+  padding-bottom: 13.5px;
 }
-.nav button { flex: 1; min-height: 3.25rem; font-weight: 600; }
+.nav button { flex: 1; min-height: 58.5px; font-weight: 600; }
 
 /* ----- Greeting (Greeting.tsx): the panel on Home and "Done" -----
-   Sizes in vw only ever make words smaller, on a narrow screen, so nothing wraps. */
-.panel.greeting-panel { padding: 0.8889rem 1.1111rem 1.2222rem; text-align: center; } /* 16, 20, 22px */
-.greeting-row { display: flex; align-items: center; justify-content: center; gap: 0.6667rem; height: 4.4444rem; } /* 12 and 80px */
+   The handwriting never gets smaller than at the normal text size, and grows only as far as
+   the page is wide, so it never wraps. */
+.panel.greeting-panel { padding: 16px 19.99px 21.99px; text-align: center; } /* 16, 20, 22px */
+.greeting-row { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 79.99px; }
 .greeting {
   position: relative;
-  top: 0.0556rem;
+  top: 1px;
   margin: 0;
   font-family: var(--font-greeting);
-  font-size: 2.7778rem; /* 50px, on lines of 38px */
+  font-size: max(50px, min(2.7778rem, var(--page) * 0.157)); /* 50px, on lines of 38px */
   font-weight: 400;
-  line-height: 2.1111rem;
+  line-height: max(37.99px, 0.7599em);
   white-space: nowrap;
 }
-.greeting-large { top: 0.7778rem; font-size: min(20.6vw, 4.2222rem); line-height: 1; } /* 76px, 14px lower */
+.greeting-large { top: 14px; font-size: min(var(--page) * 0.206, max(75.99px, 4.2222rem)); line-height: 1; } /* 76px, 14px lower */
 /* If the handwriting font wasn't ready in time, the device's own is used, which can be wider. */
-html:not(.has-nanum-pen) :is(.greeting-large, .greeting-wide) { font-size: 2.6667rem; }
-html:not(.has-nanum-pen) .handwritten { font-size: 1.4444rem; }
-.row-notebook .greeting { top: -0.1111rem; min-width: 9.8889rem; } /* 178px */
-.greeting-wide { font-size: clamp(2.2222rem, 13vw, 2.7778rem); }
-.drawing { flex-shrink: 0; width: 4.4444rem; height: 4.4444rem; fill: none; }
+html:not(.has-nanum-pen) :is(.greeting-large, .greeting-wide) { font-size: 48px; }
+html:not(.has-nanum-pen) .handwritten { font-size: 26px; }
+.row-notebook .greeting { top: -1.99px; min-width: 178px; }
+.greeting-wide { font-size: clamp(39.99px, var(--page) * 0.13, max(50px, 2.7778rem)); }
+.drawing { flex-shrink: 0; width: 79.99px; height: 79.99px; fill: none; }
 /* Pulled in, because these two have empty space at their sides. */
-.row-mug .drawing { margin: 0 -0.4444rem 0 -0.2222rem; }
-.row-notebook .drawing { margin: 0 -0.2222rem; }
+.row-mug .drawing { margin: 0 -7.99px 0 -3.99px; }
+.row-notebook .drawing { margin: 0 -3.99px; }
 .fill-mug, .fill-cover, .fill-leaf { fill: var(--drawing-main); }
 .fill-flower, .fill-ribbon { fill: var(--drawing-second); }
 .fill-pot, .fill-label { fill: var(--drawing-plain); }
 .fill-card { fill: var(--card); }
 .line { stroke: var(--text); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.handwritten { margin: 0.2222rem 0 0; font-family: var(--font-greeting); font-size: clamp(1.4444rem, 8.4vw, 1.7222rem); line-height: 1.8889rem; white-space: nowrap; } /* 31px, never under 26px, 34px high */
-.greeting-button { width: 100%; min-height: 3.3333rem; margin-top: 1rem; border-radius: 1.6667rem; font-size: 1.0556rem; font-weight: 700; } /* 60px, 19px */
-.greeting-small { margin: 0.5556rem 0 0; font-size: 0.8333rem; line-height: 1.4; } /* 15px */
-.greeting-panel .message { margin: 0.5556rem 0 0; }
-.greeting-panel .question-list { margin-top: 0.5556rem; }
+.handwritten { margin: 3.99px 0 0; font-family: var(--font-greeting); font-size: clamp(25.99px, var(--page) * 0.084, max(30.99px, 1.7222rem)); line-height: max(34px, 1.09em); white-space: nowrap; } /* 31px, never under 26px, 34px high */
+.greeting-button { width: 100%; min-height: 59.99px; margin-top: 18px; border-radius: 30.0006px; font-size: 1.0556rem; font-weight: 700; } /* 60px, 19px */
+.greeting-small { margin: 10px 0 0; font-size: max(13px, 0.8333rem); line-height: 1.4; } /* 15px */
+.greeting-panel .message { margin: 10px 0 0; }
+.greeting-panel .question-list { margin-top: 10px; }
 
 /* "Done" */
-.greeting-panel .question-list, .done-sheet .question-list { gap: 0.5556rem; } /* 10px */
-.home-sheet { padding-top: 1.1111rem; } /* 20px */
+.greeting-panel .question-list, .done-sheet .question-list { gap: 10px; }
+.home-sheet { padding-top: 19.99px; }
 
 /* ----- Calendar (home/Calendar.tsx) ----- */
-.calendar { margin: 0 -0.3333rem; } /* 12px from the screen's edges, like the panel */
-.calendar-tabs { display: flex; justify-content: flex-end; gap: 0.2222rem; padding-right: 1.3333rem; }
+.calendar { margin: 0 -5.99px; } /* 12px from the screen's edges, like the panel */
+.calendar-tabs { display: flex; justify-content: flex-end; gap: 3.99px; padding-right: 23.99px; }
 .calendar-tab {
   position: relative;
-  min-width: 4.3333rem; /* 78 by 44px */
-  min-height: 2.4444rem;
-  padding: 0.2rem 0.8rem;
-  border: 0.0833rem solid var(--edge);
+  min-width: 77.99px; /* 78 by 44px */
+  min-height: 43.99px;
+  padding: 3.6px 14.4px;
+  border: 1.49px solid var(--edge);
   border-bottom: none;
-  border-radius: 0.7778rem 0.7778rem 0 0;
+  border-radius: 14.0004px 14.0004px 0 0;
   background: var(--other-tab);
   font-family: var(--font-title);
-  font-size: 0.8889rem;
+  font-size: min(0.8889rem, max(16px, var(--page) * 0.056));
   font-weight: 600;
 }
 /* Joined to the card: it covers the card's top edge. */
-.calendar-tab[aria-pressed='true'] { z-index: 1; margin-bottom: -0.0833rem; padding-bottom: 0.2833rem; background: var(--card); }
-.calendar-card { padding: 0.4444rem 0.4444rem 0; border: 0.0833rem solid var(--edge); border-radius: 1.2222rem; background: var(--card); }
+.calendar-tab[aria-pressed='true'] { z-index: 1; margin-bottom: -1.49px; padding-bottom: 5.0994px; background: var(--card); }
+.calendar-card { padding: 7.99px 7.99px 0; border: 1.49px solid var(--edge); border-radius: 21.9996px; background: var(--card); }
 .calendar-head { display: flex; align-items: center; justify-content: space-between; }
-.calendar-head h3 { margin: 0; font-size: 1.1111rem; line-height: 1.3; }
-.calendar-arrow, .move-button { width: 2.4444rem; height: 2.4444rem; min-height: 0; padding: 0.6667rem; border: none; background: none; }
+.calendar-head h3 { margin: 0; font-size: min(1.1111rem, max(20px, var(--page) * 0.09)); line-height: 1.3; }
+.calendar-arrow, .move-button { width: 43.99px; height: 43.99px; min-height: 0; padding: 12px; border: none; background: none; }
 .calendar-arrow svg, .move-button svg { display: block; width: 100%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .calendar-arrow[aria-disabled='true'], .move-button[aria-disabled='true'] { opacity: 0.3; cursor: default; }
-.calendar-row { display: grid; grid-template-columns: repeat(7, 1fr); }
-.calendar-names { color: var(--muted); font-size: 0.7778rem; line-height: 1.6; text-align: center; }
+.calendar-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); } /* seven equal columns, whatever is in them */
+.calendar-names { color: var(--muted); font-size: max(13px, min(0.7778rem, max(14px, var(--page) * 0.052))); line-height: 1.6; text-align: center; }
 .calendar-day {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 2.5556rem; /* 46px */
+  height: 46px;
   min-height: 0;
   padding: 0;
   border: none;
   border-radius: 0;
   background: none;
-  font-size: 0.8889rem;
+  font-size: min(0.8889rem, max(16px, min(var(--page) * 0.054, 22px)));
 }
 .day-quiet { color: var(--muted); }
 /* The band is 40px high, so two rows of it don't touch. */
-.in-band::before { content: ''; position: absolute; inset: 0.1667rem 0; background: var(--cycle-band); }
-.band-starts::before { border-top-left-radius: 1.1111rem; border-bottom-left-radius: 1.1111rem; }
-.band-ends::before { border-top-right-radius: 1.1111rem; border-bottom-right-radius: 1.1111rem; }
-.disc { position: relative; display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%; }
+.in-band::before { content: ''; position: absolute; inset: 3px 0; background: var(--cycle-band); }
+.band-starts::before { border-top-left-radius: 19.9998px; border-bottom-left-radius: 19.9998px; }
+.band-ends::before { border-top-right-radius: 19.9998px; border-bottom-right-radius: 19.9998px; }
+.disc { position: relative; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; }
 .disc.all { background: var(--day-all); color: var(--day-all-text); font-weight: 600; }
-.disc.part { border: 0.1111rem solid var(--day-all); background: var(--day-part); font-weight: 600; }
-.disc.none { border: 0.0833rem solid var(--border); background: var(--card); }
-/* Today: a smaller disc with a second ring, 43px wide. */
-.day-today .disc { width: 1.7778rem; height: 1.7778rem; }
-.day-today::after { content: ''; position: absolute; width: 2.3889rem; height: 2.3889rem; border: 0.1111rem solid var(--day-all); border-radius: 50%; }
-.calendar-day[aria-pressed='true'] .disc { box-shadow: 0 0 0 0.1944rem var(--text); }
-/* The key, or the day that was tapped. It keeps its height, so nothing below moves. */
-.calendar-foot { height: 3.5556rem; margin-top: 0.4444rem; } /* 64px */
+.disc.part { border: 1.99px solid var(--day-all); background: var(--day-part); font-weight: 600; }
+.disc.none { border: 1.49px solid var(--border); background: var(--card); }
+/* Today: a smaller disc with a second ring, 43px wide inside, or less in a narrow column. */
+.day-today .disc { width: 32px; height: 32px; }
+.day-today::after { content: ''; position: absolute; width: min(43px, 100% - 4px); aspect-ratio: 1; border: 1.99px solid var(--day-all); border-radius: 50%; }
+.calendar-day[aria-pressed='true'] .disc { box-shadow: 0 0 0 3.4992px var(--text); }
+@media (max-width: 340px) { .calendar-day[aria-pressed='true'] .disc { box-shadow: 0 0 0 2.5px var(--text); } } /* clear of its neighbours */
+/* The key, or the day that was tapped. Both are always there, one of them unseen, and so is
+   the longest day there can be. So it keeps its height at every text size, and nothing below
+   moves. */
+.calendar-foot { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; min-height: 64px; margin-top: 7.99px; }
+.calendar-foot > * { grid-area: 1 / 1; }
+.foot-unseen { visibility: hidden; }
 .calendar-foot p { margin: 0; }
-.calendar-key { display: flex; justify-content: center; gap: 0.7778rem; font-size: 0.8333rem; line-height: 1.7; white-space: nowrap; }
-.calendar-key span { display: flex; align-items: center; gap: 0.3333rem; }
-.calendar-key .disc { width: 0.8889rem; height: 0.8889rem; }
-.cycle-line { font-size: 0.8333rem; line-height: 1.7; text-align: center; }
-.chosen-day { display: flex; align-items: center; justify-content: space-between; gap: 0.6667rem; height: 3.2222rem; padding: 0 0.3889rem 0 0.8889rem; border-radius: 1.6111rem; background: var(--panel); }
-.chosen-day p { font-size: 0.8889rem; line-height: 1.3; }
-.chosen-day button { min-height: 2.4444rem; padding: 0 1.3333rem; font-weight: 600; }
-.done-sheet { padding-top: 1.1111rem; } /* 20px */
+.calendar-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; font-size: max(13px, 0.8333rem); line-height: 1.7; white-space: nowrap; }
+.calendar-key span { display: flex; align-items: center; gap: 5.99px; }
+.calendar-key .disc { width: 16px; height: 16px; }
+.cycle-line { font-size: max(13px, 0.8333rem); line-height: 1.7; text-align: center; }
+.chosen-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 57.99px; padding: min(6px, var(--if-larger)) 7px min(6px, var(--if-larger)) 16px; border-radius: 28.9998px; background: var(--panel); }
+.chosen-day p { flex: 1 1 6em; font-size: 0.8889rem; line-height: 1.3; }
+.chosen-day button { min-height: 43.99px; padding: 0 23.99px; font-weight: 600; }
+.done-sheet { padding-top: 19.99px; }
 .done-sheet h3 { margin: 0; font-size: 1.1111rem; line-height: var(--row); } /* 20px on a 32px line */
-.empty-hint { margin: 0 0 0.6667rem; line-height: var(--row); } /* 12px below */
+.empty-hint { margin: 0 0 12px; line-height: var(--row); } /* 12px below */
 
 /* ----- The small boxes on Home (home/Blocks.tsx) ----- */
-.blocks { display: flex; gap: 0.6667rem; margin: 0 -0.3333rem; } /* 12px apart */
-.block { flex: 1 1 0; min-width: 0; min-height: 7.1111rem; padding: 0.8889rem; border-radius: 1.2222rem; background: var(--box); } /* 128px */
-.block h3 { margin: 0 0 0.3333rem; font-family: inherit; font-size: 0.8889rem; line-height: 1.3; }
+.blocks { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 -5.99px; } /* 12px apart, one above the other when they are too narrow for their words */
+.block { flex: 1 1 7.5em; min-width: 0; min-height: 127.99px; padding: 16px; border-radius: 21.9996px; background: var(--box); }
+.block h3 { margin: 0 0 5.99px; font-family: inherit; font-size: 0.8889rem; line-height: 1.3; }
 .block p { margin: 0; font-size: 0.9444rem; line-height: 1.3; }
 .block .block-main { font-family: var(--font-title); font-size: 1.1111rem; font-weight: 600; }
-.block button { min-height: 2.4444rem; margin-top: 0.6667rem; padding: 0.2rem 1.1111rem; font-size: 0.9444rem; font-weight: 600; }
+.block button { min-height: 43.99px; margin-top: 12px; padding: 3.6px 19.99px; font-size: 0.9444rem; font-weight: 600; }
 /* A past day's failed save (D195), the reminder or the update message on Home: one of them
    at most, always first, straight below the panel. */
-.home-sheet .day-not-saved, .home-sheet .backup-reminder, .home-sheet .update-message { margin: 0 -0.3333rem; border-radius: 1.2222rem; }
+.home-sheet .day-not-saved, .home-sheet .backup-reminder, .home-sheet .update-message { margin: 0 -5.99px; border-radius: 21.9996px; }
 /* Home, whatever is on it: the first thing is 20px below the panel, the rest 16px apart. */
-.home-sheet > * + * { margin-top: 0.8889rem; }
+.home-sheet > * + * { margin-top: 16px; }
 
-/* ----- Look and feel (look/LookPage.tsx) ----- */
-.look h3 { margin: 1.1111rem 0 0.5556rem; font-size: 1.1111rem; line-height: 1.3; } /* 20px */
-.preview { margin: 0 -0.3333rem; -webkit-user-select: none; user-select: none; } /* 12px from the screen's edges */
+/* ----- Look and feel (look/LookPage.tsx) -----
+   The picture at the top is a drawing of the app: like the other drawings, it has the same
+   size at every text size, so its words are in px. */
+.look h3 { margin: 19.99px 0 10px; font-size: 1.1111rem; line-height: 1.3; }
+.preview { margin: 0 -5.99px; -webkit-user-select: none; user-select: none; } /* 12px from the screen's edges */
 .preview p { margin: 0; }
-.preview .preview-word { margin: 0 0.3333rem 0.2222rem; color: var(--muted); font-size: 0.8889rem; line-height: 1.4; }
-.preview-card { padding: 0.7778rem; border: 0.0833rem solid var(--border); border-radius: 1.2222rem; background: var(--bg); }
-.preview-panel { padding: 0.7778rem 0.8889rem 0.8889rem; border-radius: 1rem; background: var(--panel); text-align: center; }
+.preview .preview-word { margin: 0 5.99px 3.99px; color: var(--muted); font-size: 0.8889rem; line-height: 1.4; }
+.preview-card { padding: 14px; border: 1.49px solid var(--border); border-radius: 21.9996px; background: var(--bg); }
+.preview-panel { padding: 14px 16px 16px; border-radius: 18px; background: var(--panel); text-align: center; }
 .preview-hello, .preview-ready { font-family: var(--font-greeting); white-space: nowrap; }
-.preview-hello { font-size: 2.8889rem; line-height: 0.9; } /* 52px */
-.preview-ready { font-size: 1.3889rem; line-height: 1.2; } /* 25px */
-.preview .preview-bar { margin-top: 0.5556rem; padding: 0.4444rem; border-radius: 1.3rem; background: var(--main-bg); color: var(--main-text); font-size: 0.8889rem; font-weight: 700; }
-.preview-days { display: flex; justify-content: space-around; background: var(--ruled) 0 -1.5rem / 100% var(--row); } /* the discs sit on a line */
-.preview .preview-days { margin: 0 -0.7778rem; padding: 0.6111rem 1.1111rem; } /* 11px above and below the days, so that "Not saved" fits on a small phone */
-.preview-days .disc { width: 1.3333rem; height: 1.3333rem; } /* 24px */
-.preview .preview-box { padding: 0.3333rem 0.8889rem; border-radius: 0.8889rem; background: var(--box); font-size: 0.8889rem; font-weight: 700; line-height: 1.3; }
+.preview-hello { font-size: 52.0002px; line-height: 0.9; }
+.preview-ready { font-size: 25.0002px; line-height: 1.2; }
+.preview .preview-bar { margin-top: 10px; padding: 7.99px; border-radius: 23.4px; background: var(--main-bg); color: var(--main-text); font-size: 16.0002px; font-weight: 700; }
+.preview-days { display: flex; justify-content: space-around; background: var(--ruled) 0 -27px / 100% 32px; } /* the discs sit on a line */
+.preview .preview-days { margin: 0 -14px; padding: 10.99px 19.99px; } /* 11px above and below the days, so that "Not saved" fits on a small phone */
+.preview-days .disc { width: 23.99px; height: 23.99px; }
+.preview .preview-box { padding: 5.99px 16px; border-radius: 16.0002px; background: var(--box); font-size: 16.0002px; font-weight: 700; line-height: 1.3; }
 /* Two columns, or one if a name wouldn't fit. */
-.colours { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5556rem; margin: 0 -0.3333rem; } /* 10px */
-.colour { display: flex; align-items: center; gap: 0.3333rem; min-height: 3rem; padding: 0.3rem 0.6111rem; text-align: left; } /* 54px */
+.colours { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); gap: 10px; margin: 0 -5.99px; }
+.colour { display: flex; align-items: center; gap: 5.99px; min-height: 54px; padding: 5.4px 10.99px; text-align: left; }
 .colour[aria-pressed='true'] { border-color: var(--text); background: var(--theme-soft); }
 .colour-discs, .look-discs { display: flex; flex-shrink: 0; align-items: center; }
 /* The strong colour in front (22px), then the soft one, and the second one behind it (14px). */
 .colour-discs { isolation: isolate; }
-.colour-discs i { position: relative; width: 0.7778rem; height: 0.7778rem; margin-left: -0.3889rem; border: 0.0556rem solid var(--border); border-radius: 50%; }
-.disc-strong.disc-strong { z-index: 2; width: 1.2222rem; height: 1.2222rem; margin-left: 0; border: none; background: var(--theme-strong); }
+.colour-discs i { position: relative; width: 14px; height: 14px; margin-left: -7px; border: 1px solid var(--border); border-radius: 50%; }
+.disc-strong.disc-strong { z-index: 2; width: 21.99px; height: 21.99px; margin-left: 0; border: none; background: var(--theme-strong); }
 .disc-soft { z-index: 1; background: var(--theme-soft); }
 .disc-second { background: var(--theme-second); }
 .colour-name { flex: 1; }
 .colour-tick { visibility: hidden; font-weight: 700; } /* its room is always kept, so nothing moves */
 .colour[aria-pressed='true'] .colour-tick { visibility: visible; }
-.look .message { margin: 0.6667rem -0.3333rem 0; }
+.look .message { margin: 12px -5.99px 0; }
 
 /* ----- Customise (CustomisePage.tsx) -----
    Its cards are 12px from the screen's edges, like those on Home. */
-.customise h3 { margin: 0 0 0.2222rem; font-size: 1.1111rem; line-height: 1.3; } /* 20px */
+.customise h3 { margin: 0 0 3.99px; font-size: 1.1111rem; line-height: 1.3; } /* 20px */
 .look-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6667rem;
-  width: calc(100% + 0.6667rem);
-  margin: 0 -0.3333rem 1.3333rem;
-  padding: 1rem 1.1111rem; /* 18 and 20px, with the outline */
+  gap: 12px;
+  width: calc(100% + 12px);
+  margin: 0 -5.99px 23.99px;
+  padding: 18px 19.99px; /* 18 and 20px, with the outline */
   border: none;
-  border-radius: 1.2222rem;
+  border-radius: 21.9996px;
   line-height: 1.4;
   text-align: left;
 }
-.look-discs i { width: 1.2222rem; height: 1.2222rem; border: 0.1111rem solid var(--main-text); border-radius: 50%; background: var(--theme-strong); } /* 22px */
-.look-discs i + i { margin-left: -0.4444rem; }
+.look-discs i { width: 21.99px; height: 21.99px; border: 1.99px solid var(--main-text); border-radius: 50%; background: var(--theme-strong); }
+.look-discs i + i { margin-left: -7.99px; }
 .customise .note { margin: 0; line-height: 1.4; }
-.always-on { margin: 0.8889rem -0.3333rem; padding: 0.8889rem 1.1111rem; border-radius: 1.2222rem; background: var(--panel); } /* 16 and 20px */
+.always-on { margin: 16px -5.99px; padding: 16px 19.99px; border-radius: 21.9996px; background: var(--panel); } /* 16 and 20px */
 .always-on p { margin: 0; line-height: 1.4; }
-.block-rows { list-style: none; margin: 0 -0.3333rem 0.8889rem; padding: 0; display: flex; flex-direction: column; gap: 0.5556rem; } /* 10px */
-.block-row { padding: 0.6667rem 0.4444rem 0.6667rem 0.8889rem; border: 0.0833rem solid var(--edge); border-radius: 1.2222rem; background: var(--card); }
+.block-rows { list-style: none; margin: 0 -5.99px 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.block-row { padding: 12px 7.99px 12px 16px; border: 1.49px solid var(--edge); border-radius: 21.9996px; background: var(--card); }
 /* The name takes the room that is left, on two lines if it has to. The buttons
-   never shrink (D197). */
-.block-controls { display: flex; align-items: center; gap: 0.2222rem; }
-.block-name { flex: 1 1 0; min-width: 0; font-size: 0.9444rem; font-weight: 700; line-height: 1.3; } /* 17px */
-.shown-button { flex-shrink: 0; min-width: 4.8889rem; min-height: 2.4444rem; margin: 0 0.2222rem 0 0.4444rem; padding: 0.2rem 0.6rem; font-size: 0.9444rem; font-weight: 600; } /* 88 by 44px */
+   never shrink (D197). With larger text they go below the name. */
+.block-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 3.99px; }
+.block-name { flex: 1 1 4em; min-width: 0; overflow-wrap: normal; font-size: 0.9444rem; font-weight: 700; line-height: 1.3; } /* 17px */
+.shown-button { flex-shrink: 0; min-width: 88px; min-height: 43.99px; margin: 0 3.99px 0 7.99px; padding: 3.6px 10.8px; font-size: 0.9444rem; font-weight: 600; } /* 88 by 44px */
 .shown-button.is-shown { border-color: var(--accent); background: var(--accent); color: var(--main-text); }
+.move-buttons { display: flex; gap: 3.99px; margin-left: auto; } /* always side by side */
 .move-button { flex-shrink: 0; }
-.block-row .message { margin: 0.6667rem 0.4444rem 0 0; padding: 0.4rem 0.8rem; }
+.block-row .message { margin: 12px 7.99px 0 0; padding: 7.2px 14.4px; }
 
 .link-button {
-  min-height: 2.75rem;
+  min-width: 44px;
+  min-height: 49.5px;
   border: none;
-  padding: 0.25rem 0;
+  padding: 4.5px 0;
   text-align: left;
   text-decoration: underline;
   color: var(--accent);
   background: none;
 }
 
-.loading { margin-top: 2rem; color: var(--muted); }
+.loading { margin-top: 36px; color: var(--muted); }
 
 /* "Question file" */
-h3 { font-size: 1.1rem; margin: 1.5rem 0 0.25rem; }
-.wide { width: 100%; min-height: 3.25rem; font-weight: 600; margin-top: 0.5rem; }
+h3 { font-size: 1.1rem; margin: 27px 0 4.5px; }
+.wide { width: 100%; min-height: 58.5px; font-weight: 600; margin-top: 9px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.message { margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 1.2rem; }
-.message p { margin: 0.3rem 0; }
+.message { margin-top: 18px; padding: 13.5px 18px; border-radius: 21.6px; }
+.message p { margin: 5.4px 0; }
 .message-ok { background: var(--good); }
 .message-problem { border: 2px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-text); }
-.banner-link { color: var(--warn-text); font-weight: 700; min-height: 2.5rem; }
+.banner-link { color: var(--warn-text); font-weight: 700; min-height: 45px; }
 
 /* D42: shown in place of the check-in when the database isn't usable. */
 .status-screen { font-size: 1.1rem; }
 /* A note that isn't saved yet, below the Reload button (D256). */
-.status-screen button + p { margin-top: 0.8889rem; }
-.status-screen .kept-words { padding: 0.6667rem; border-radius: 0.7778rem; background: var(--card); -webkit-user-select: text; user-select: text; }
+.status-screen button + p { margin-top: 16px; }
+.status-screen .kept-words { padding: 12px; border-radius: 14.0004px; background: var(--card); -webkit-user-select: text; user-select: text; }
 /* DEV ONLY hand-test line (npm run dev with ?handtest in the address). */
-.dev-note { font-size: 0.85rem; padding: 0.3rem 0.6rem; border: 1px dashed var(--border); color: var(--muted); border-radius: 0.3rem; }
+.dev-note { font-size: max(13px, 0.85rem); padding: 5.4px 10.8px; border: 1px dashed var(--border); color: var(--muted); border-radius: 5.4px; }
 
 /* Back up and restore (R1), and "A new version is ready" (D105) */
-.backup-reminder, .update-message { margin-top: 0.8889rem; padding: 1rem; border: 1px solid var(--edge); border-radius: 1.2rem; background: var(--card); }
+.backup-reminder, .update-message { margin-top: 16px; padding: 18px; border: 1px solid var(--edge); border-radius: 21.6px; background: var(--card); }
 .backup-reminder { border-color: transparent; background: var(--box); }
 .backup-reminder .link-button { color: var(--text); } /* the accent is too faint on some of these */
-.backup-reminder p, .update-message p { margin: 0.6rem 0 0; }
+.backup-reminder p, .update-message p { margin: 10.8px 0 0; }
 .backup-reminder p:first-child, .update-message p:first-child { margin-top: 0; }
-.backup-reminder-actions { display: flex; align-items: center; gap: 1rem; }
+.backup-reminder-actions { display: flex; align-items: center; gap: 18px; }
 .backup-reminder-actions .wide { flex: 1; margin-top: 0; }
-.restore-step { margin-top: 0.75rem; }
+.restore-step { margin-top: 13.5px; }
 .wide.secondary { font-weight: 400; }
 .wide.danger { border-color: var(--warn-border); background: var(--warn-bg); color: var(--warn-text); }

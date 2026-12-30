@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { wrongTextSizes } from './css-rules.ts'
 
 const src = fileURLToPath(new URL('../src', import.meta.url))
 const read = (path: string) => readFileSync(join(src, path), 'utf8')
@@ -139,6 +140,6 @@ describe('the buttons', () => {
 
 it('new styles use relative text sizes and named colours only (D75)', () => {
   const part = css.slice(css.indexOf("/* ----- The day's note"), css.indexOf('.question { margin: 0;'))
-  for (const size of part.match(/font-size:[^;]*/g)!) expect(size).toMatch(/^font-size:\s*(min\([\d.]+vw, [\d.]+rem\)|[\d.]+rem)$/)
+  expect(wrongTextSizes(part)).toEqual([])
   expect(part).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
 })

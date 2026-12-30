@@ -120,9 +120,9 @@ it('looks like the other pages to read, with relative sizes and named colours on
   expect(code).toContain('<section class="screen reading">')
   expect(code).toMatch(/<ol class="steps">(\s*<li>[^<]*<\/li>){3}\s*<\/ol>/) // numbered by the browser, so screen readers hear the numbers
   const css = read('../src/index.css')
-  expect(css).toMatch(/\.steps \{ padding-left: [\d.]+rem; \}/)
+  expect(css).toMatch(/\.steps \{ padding-left: 28px; \}/)
   const field = /\.reminder-time input \{([^}]*)\}/.exec(css)![1]
-  expect(field).toContain('font: inherit;') // 18px: under 16px an iPhone zooms in
-  expect(field).toContain('min-height: 3rem;')
+  expect(field).toContain('font-size: max(16px, 1rem);') // under 16px an iPhone zooms in
+  expect(field).toContain('min-height: 54px;')
   expect(field).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl/i)
 })

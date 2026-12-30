@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { dayHeading, dayLabel } from '../checkin/day.ts'
 import { DayTab } from '../checkin/QuestionFrame.tsx'
 import { createTapGuard } from '../checkin/tapGuard.ts'
+import { onTextSizeChange } from '../textSize.ts'
 import { linesThatFit, MOST_LINES, scrollToShow } from './noteBox.ts'
 import type { Note } from './noteEditor.ts'
 import { noteLabel, noteTitle, problemWords } from './noteWords.ts'
@@ -53,10 +54,16 @@ export function NotePage({ note, isPast, visit, behindMenu, onCannotRead, onDone
   const box = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
     if (!isRead) return
-    const fit = () => fitBox(page.current!, box.current!)
+    // Never while someone is typing.
+    const fit = () => document.activeElement !== box.current && fitBox(page.current!, box.current!)
     fit()
     window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
+    // Another text size moves everything anyway, so then always.
+    const stopFollowing = onTextSizeChange(() => fitBox(page.current!, box.current!))
+    return () => {
+      window.removeEventListener('resize', fit)
+      stopFollowing()
+    }
   }, [isRead])
   useEffect(() => (isRead ? keepAboveKeyboard(page.current!, box.current!) : undefined), [isRead])
 
@@ -172,9 +179,8 @@ export function NotePage({ note, isPast, visit, behindMenu, onCannotRead, onDone
 }
 
 // The box is 5 to 7 lines high, so that "Done" fits on a small phone. Worked out when the
-// page opens and when the window changes size, never while someone is typing.
+// page opens and when the window or the text changes size.
 function fitBox(page: HTMLElement, box: HTMLTextAreaElement) {
-  if (document.activeElement === box) return
   box.style.setProperty('--note-lines', String(MOST_LINES))
   const doneEnds = page.querySelector('.note-done')!.getBoundingClientRect().bottom + window.scrollY
   const lines = linesThatFit(doneEnds, window.innerHeight, parseFloat(getComputedStyle(box).lineHeight))

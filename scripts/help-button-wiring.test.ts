@@ -22,14 +22,14 @@ describe('"Get help now" in the header (D88)', () => {
 
   it('shares the header only with the menu, which is at the other end of the row (D189)', () => {
     expect(header.match(/<(button|[A-Z]\w*)/g)).toEqual(['<MenuButton', '<button'])
-    expect(css).toMatch(/\.menu-button \{[^}]*margin: -0\.05rem auto -0\.05rem -0\.6111rem;/)
+    expect(css).toMatch(/\.menu-button \{[^}]*margin: -0\.9px auto -0\.9px -10\.99px;/)
     expect(app).toContain("const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')")
   })
 
   it('the row keeps its height when it is empty, so nothing jumps', () => {
-    // At least 44px: 2.6rem is 46.8px.
-    expect(css).toMatch(/\.top \{[^}]*min-height: 2\.6rem/)
-    expect(css).toMatch(/\.top-button \{[^}]*min-height: 2\.6rem/)
+    // At least 44px, and the same at every text size.
+    expect(css).toMatch(/\.top \{[^}]*min-height: 46\.8px/)
+    expect(css).toMatch(/\.top-button \{[^}]*min-height: 46\.8px/)
   })
 
   it('a double-tap cannot open "Question file" through the TEST banner', () => {

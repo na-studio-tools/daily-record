@@ -17,6 +17,8 @@
 //   &clock=2200    a pretend clock that starts at 22:00 today, on each load.
 //   &away=3        each time you come back to this tab, the pretend clock has
 //                  moved on 3 hours (1 to 99).
+//   &text=135      the text at 1.35 times the normal size (82 to 200), as if the phone asked for it.
+//   &text=100-165  the same, and each time you come back to this tab it changes to the other one.
 //   &backedup=3    a made-up question file, made-up answers and a made-up last
 //                  backup 3 check-in days ago (1 to 99), added once (D106).
 // The next three work normally for two saves after each load, then:
@@ -43,6 +45,7 @@ import { DB_NAME, TEST_SCOPE, type RatingValue, type Scope, type TrackerDatabase
 import { saveNote } from './storage/notes.ts'
 import { answerAnyBleeding, answerBleedingKind, answerPeriodStart, saveRating } from './storage/records.ts'
 import { recordBackupMade, storeQuestionnaire } from './storage/settings.ts'
+import { LARGEST_BASE, NORMAL_BASE, SMALLEST_BASE } from './textSize.ts'
 
 export interface HandTestOptions {
   dbName: string
@@ -57,6 +60,7 @@ export interface HandTestOptions {
   backedUpDaysAgo: number // 0 = no made-up backup
   noteTrouble: 'notefailing' | 'notestuck' | 'notechanged' | null
   noCopy: boolean
+  textSizes: number[] // the page's base in px, one or two. Empty = no pretend text size
 }
 
 export function readHandTestOptions(search: string): HandTestOptions | null {
@@ -82,7 +86,33 @@ export function readHandTestOptions(search: string): HandTestOptions | null {
     backedUpDaysAgo: /^[1-9]\d?$/.test(backedUp) ? Number(backedUp) : 0,
     noteTrouble: (['notefailing', 'notestuck', 'notechanged'] as const).find((name) => params.has(name)) ?? null,
     noCopy: params.has('nocopy'),
+    textSizes: readTextSizes(params.get('text') ?? ''),
   }
+}
+
+function readTextSizes(given: string): number[] {
+  if (!/^\d{2,3}(-\d{2,3})?$/.test(given)) return []
+  const percents = given.split('-').map(Number)
+  if (percents.some((percent) => percent < 82 || percent > 200)) return []
+  return percents.map((percent) => Math.min(LARGEST_BASE, Math.max(SMALLEST_BASE, (NORMAL_BASE * percent) / 100)))
+}
+
+// Call it before the first screen is drawn, as the phone's own size would be read.
+export function startPretendTextSize(
+  options: HandTestOptions | null,
+  page: Pick<Document, 'addEventListener' | 'visibilityState'>,
+  set: (base: number) => void,
+): void {
+  const sizes = options?.textSizes ?? []
+  if (sizes.length === 0) return
+  let now = 0
+  set(sizes[now])
+  if (sizes.length === 1) return
+  page.addEventListener('visibilitychange', () => {
+    if (page.visibilityState !== 'visible') return
+    now = 1 - now
+    set(sizes[now])
+  })
 }
 
 const isPretending = ({ clock, awayHours }: HandTestOptions) => clock !== null || awayHours > 0
