@@ -4,9 +4,10 @@ import './index.css'
 import { App } from './app.tsx'
 import { readHandTestOptions, startPretendTextSize } from './devHandTest.ts'
 import { watchForKeyboard } from './keyboard.ts'
-import { setPageBase } from './textSize.ts'
+import { followPhoneTextSize, setPageBase } from './textSize.ts'
 
 watchForKeyboard(window, document.documentElement.classList)
-// DEV ONLY (npm run dev): a pretend text size, before the first screen. Never in the published app.
-if (import.meta.env.DEV) startPretendTextSize(readHandTestOptions(window.location.search), document, setPageBase)
+// The text size, before the first screen. DEV ONLY (npm run dev): a pretend one. Never in the published app.
+const isPretend = import.meta.env.DEV && startPretendTextSize(readHandTestOptions(window.location.search), document, setPageBase)
+if (!isPretend) followPhoneTextSize(navigator)
 render(<App />, document.getElementById('app')!)

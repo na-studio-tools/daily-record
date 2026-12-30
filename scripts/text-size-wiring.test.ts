@@ -100,3 +100,26 @@ describe('another text size while the app is open (D262)', () => {
     expect(read('../src/notes/NotePage.tsx')).toContain('onTextSizeChange(() => fitBox(page.current!, box.current!))')
   })
 })
+
+describe('the phone\'s own size (D260, D263)', () => {
+  const main = read('../src/main.tsx')
+  const textSize = read('../src/textSize.ts')
+  it('is read before the first screen is drawn, unless a hand test pretends another one', () => {
+    const order = ['const isPretend = import.meta.env.DEV && startPretendTextSize(', 'if (!isPretend) followPhoneTextSize(navigator)', 'render(<App />'].map((text) => main.indexOf(text))
+    expect(order).not.toContain(-1)
+    expect(order).toEqual(order.toSorted((a, b) => a - b))
+  })
+  it('there is one switch to turn it off', () => {
+    expect(textSize.match(/FOLLOWS_PHONE/g)).toHaveLength(2) // the switch, and the one place it is used
+    expect(textSize).toContain('if (!isOn || !isIPhoneOrIPad(device)) return')
+  })
+  it('the box that reads it is measurable, but nobody meets it, and it makes the page no larger', () => {
+    const box = rules.find(([selector]) => selector === '.phone-size')![1]
+    expect(box.trim()).toBe('position: fixed; top: 0; left: 0; width: 1em; height: 1em; visibility: hidden; pointer-events: none;')
+    expect(textSize).toContain("box.setAttribute('aria-hidden', 'true')")
+    expect(textSize).not.toMatch(/tabIndex|textContent/)
+  })
+  it('nothing about it is stored', () => {
+    expect(textSize).not.toMatch(/Storage|indexedDB|storage\//)
+  })
+})

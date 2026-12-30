@@ -27,7 +27,7 @@ it('buttons and links have one only while a keyboard is in use, and a field gets
 })
 
 it('the page is watched from the start, before the first screen', () => {
-  expect(read('main.tsx')).toMatch(/watchForKeyboard\(window, document\.documentElement\.classList\)\s*(\/\/[^\n]*\n)?(if \(import\.meta\.env\.DEV\) startPretendTextSize\([^\n]*\n)?render\(/)
+  expect(read('main.tsx')).toMatch(/watchForKeyboard\(window, document\.documentElement\.classList\)\s*\/\/ The text size[^\n]*\nconst isPretend[^\n]*\nif \(!isPretend\)[^\n]*\nrender\(/)
 })
 
 it('"not a keyboard" comes from the finger, pen or mouse going down, never from a click', () => {

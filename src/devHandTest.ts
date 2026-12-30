@@ -97,22 +97,24 @@ function readTextSizes(given: string): number[] {
   return percents.map((percent) => Math.min(LARGEST_BASE, Math.max(SMALLEST_BASE, (NORMAL_BASE * percent) / 100)))
 }
 
-// Call it before the first screen is drawn, as the phone's own size would be read.
+// Call it before the first screen is drawn, as the phone's own size is read. true = there is
+// a pretend size, so the phone's own isn't followed.
 export function startPretendTextSize(
   options: HandTestOptions | null,
   page: Pick<Document, 'addEventListener' | 'visibilityState'>,
   set: (base: number) => void,
-): void {
+): boolean {
   const sizes = options?.textSizes ?? []
-  if (sizes.length === 0) return
+  if (sizes.length === 0) return false
   let now = 0
   set(sizes[now])
-  if (sizes.length === 1) return
+  if (sizes.length === 1) return true
   page.addEventListener('visibilitychange', () => {
     if (page.visibilityState !== 'visible') return
     now = 1 - now
     set(sizes[now])
   })
+  return true
 }
 
 const isPretending = ({ clock, awayHours }: HandTestOptions) => clock !== null || awayHours > 0

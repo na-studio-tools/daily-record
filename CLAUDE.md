@@ -300,7 +300,7 @@ D189 replaced the pinned past-day bar, "Back to today" and most "Past days" link
 
 ## New and changed screens (D75)
 - Any new or changed screen uses relative text sizes (`rem` or `em`, never `px` for text), so the phone's text-size setting can apply. Everything that isn't words is in px (D262). And only the colour variables in `src/theme.css` (never a colour written directly), so dark mode can be added later.
-- The base text size in `src/index.css` is 18px. The layout holds from 14/17 of it to twice, but the phone's setting doesn't reach the app yet: that is the last step of the text size build (D260).
+- The base text size in `src/index.css` is 18px. On an iPhone or iPad it follows the phone's setting, from 14/17 of that to twice (D260).
 
 ## Test answers are kept apart (D6)
 - Every rating is saved with the instrumentId it was answered under. Placeholder TEST items use the instrumentId `placeholder`; a real question file may not use that id.
@@ -439,6 +439,7 @@ Can only be checked on an iPhone, in the Home Screen app (still to do unless mar
 - The button on "Daily reminder": adding it twice; using it without a connection (D253).
 - Notes (D255, D256): whether the keyboard ever covers the line being typed; whether the two floating buttons do (D263: if so, they should scroll away with the page while the keyboard is open); whether the faint lines scroll with the words; what VoiceOver says on the page, on the buttons and after a failed save; the note's button beside "✓ Saved" in daylight, in all four colours; whether the temporary copy is gone once the app has been closed.
 - The four colours in daylight and at low brightness (D199).
+- The text size (D260): whether the app opens in the phone's size at once, at the smallest, the normal and the largest setting, the larger accessibility sizes included; whether it changes while the app stays open, such as from Control Centre, and on coming back; the size set only for this app in the phone's settings, if a Home Screen app has one.
 - The two floating buttons (D261): whether the blur looks right and scrolling stays smooth; whether they stay in place when the page is pulled past its end; "Increase Contrast"; "Back" to the same place.
 
 A reload or "Update now" always opens Home (D190).
@@ -485,7 +486,10 @@ GitHub Pages, public repo. The questionnaire item file never goes in the repo.
   4. The menu's × has the same circle as the menu button.
   5. Below normal, words in tight places get smaller too, down to 13px. Handwriting is the exception.
 
-Built 30 Dec, not published: the layout holds at every text size (D260, D262, D263).
+Built 30 Dec, not published: the text follows the phone, the layout holds at every text size, and two buttons float (D260 to D263). Laptop hand test and phone check still to do.
+- The phone's size (`src/textSize.ts`): on an iPhone or iPad only, never on a Mac, the app asks the browser how large the phone's own text is (`-apple-system-body`). 17 is the normal size and gives 18px; the rest go in step, from 14.8px to 36px. Anything else gives 18px. It is read before the first screen is drawn, and again when it changes while the app is open and on coming back. Nothing is stored, and nothing in the app sets it.
+- It is read from an empty box of one letter (`.phone-size`). It must stay measurable, so never `display: none`. Screen readers, keyboards and taps never reach it, and it doesn't make the page longer or wider.
+- HOW TO TURN IT OFF, if it goes wrong on a phone: in `src/textSize.ts`, change `FOLLOWS_PHONE` from `true` to `false`, run `npm run check` (every test still passes), commit, and the owner pushes. Everyone then gets the normal size. The two buttons still float.
 - One number decides every text size: the page's base (`src/textSize.ts`). In `src/index.css` only words and the space between their lines are in rem. Margins, padding, icons and the smallest size of a button are in px, and don't change. The top of that file explains how a size is written.
 - At larger sizes, "nothing cut off or hidden" comes before the older layout rules. These hold at the normal size and below only: handwriting, the day and the names on one line; all seven menu items, "Update now", "Back" on "Get help now" and "Done" on the note in view without scrolling; Customise's buttons in one line with the name; no answer hidden behind the bottom bar; one line for "not saved" in that bar. Handwriting still never wraps: it stops growing where the panel ends.
 - These grow all the way: questions, answers, instructions, messages, "Get help now" the page. These grow only as far as the width allows: the bottom bar, whose buttons always stay in one row; "Get help now" the button; the note's button and the words beside it; section names; the calendar's month, days and numbers; "✓ chosen"; the titles of the two lists; handwriting.
@@ -507,7 +511,7 @@ Every session still starts with the sync check. Decisions to expect at the next 
 Build order (D251, with the change in D259; replaces D89 and D181; this order wins over any other in this file). Each is its own session:
   1. Three small changes (D252; published, version e22a7fdc, laptop hand test and phone check passed 29 Dec): the line under the reminder button (D250), a past day's failed save shown on Home (D195, D253, D254), the word check (D84, D174).
   2. Notes (D161, D255, D256): published 30 Dec (version 18b5d079), laptop hand test and phone check passed (D258). The Customise choices, `homeBlocks` and `colour`, joined the backup file with them.
-  3. Text that follows the phone's text size, with the calendar fix, and two floating buttons (D259 to D263). In progress.
+  3. Text that follows the phone's text size, with the calendar fix, and two floating buttons (D259 to D263). Built 30 Dec, not published.
   4. Deleting all data (D110, D111). It goes online on Sat 2 Jan at the earliest (D259).
   5. The tap bar trial (D64).
   6. Light or dark.
@@ -533,11 +537,11 @@ Build order (D251, with the change in D259; replaces D89 and D181; this order wi
 - D138 (a gentle prompt on "Done for today" for a question left empty 3 days running): with the D23 progress screens, after clinical review of its wording (D253).
 - npm's 5 "moderate" security warnings. All come from Preact's build helper (`@preact/preset-vite`), which runs on the computer only and isn't shipped. npm's suggested fix (`--force`) makes breaking changes.
 - Network scanner gaps 3, 4, 7, 8 (later task; gap 6 moved into Stage 5, D44): bare `fetch` without a bracket; `//host` addresses without http; WebRTC and WebTransport; a narrow exception for the service worker.
-- D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size, and light or dark, are planned before the beta (D200, D251).
+- D73 (long-term goal, not in the MVP plan): display customisation (theme, text size, font, dark mode, language). Following the phone's text size is built (D260); light or dark is planned before the beta (D200, D251).
 
 ## Not now / before wider release
 - Known gaps to fix before wider release:
-  - Safari doesn't seem to tell the app about "Reduce Transparency". If so, on an iPhone the two floating buttons stay a little see-through with it on. "Increase Contrast" does make them solid (D263).
+  - Safari doesn't tell the app about "Reduce Transparency" (checked in a Mac's Safari engine, 30 Dec), so on an iPhone the two floating buttons stay a little see-through with it on. "Increase Contrast" does make them solid (D263).
   - A failed save of an answer is forgotten when the app reloads or closes, and Home says nothing about a day that can't be opened (D195, D253). The calendar shows what is really stored.
   - If changing an answer fails, the question later shows the older, stored answer with "✓ Saved", on today's check-in and on a past day (D254).
   - The cycle line and the band come back the day after a gap, when a period may have started without being recorded. How to show the cycle day after a gap is still open (D194).
