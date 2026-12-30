@@ -74,6 +74,12 @@
   --main-bg: #1d1b20;
   --main-text: #ffffff;
 
+  /* The two buttons that float over the page, the menu and "Get help now" (D261): the colour
+     of a card, a little see-through, and a soft shadow. The words on them stay easy to read
+     over anything: scripts/theme-contrast.test.ts checks it. */
+  --floating: rgba(255, 253, 247, 0.72);
+  --floating-shadow: rgba(29, 27, 32, 0.18);
+
   /* The menu: the dimmed page beside it */
   --dimmed: rgba(29, 27, 32, 0.5);
 

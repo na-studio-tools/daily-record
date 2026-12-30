@@ -35,12 +35,15 @@
   --font-greeting: cursive;
   --row: calc(3px + 1.61112rem); /* 32px: the space between the ruled lines */
   --page: min(100vw, 576px); /* the width of the page */
+  --top-gap: max(9px, env(safe-area-inset-top)); /* above the two floating buttons */
+  --top-room: calc(var(--top-gap) + 54px); /* where they end, and 7.2px below them */
   --if-larger: clamp(0px, (1rem - 18px) * 1000, 1000px); /* 0 at the normal text size and below */
   --ruled: linear-gradient(to bottom, transparent calc(100% - 1px), var(--line) calc(100% - 1px));
   font: 18px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--top-room) + 8px);
   scroll-padding-bottom: calc(var(--bar-room, 0px) + 9px);
 }
 .has-literata { --font-title: 'Literata', Georgia, serif; }
@@ -147,37 +150,58 @@ button:focus, a:focus { outline: none; }
   text-align: center;
 }
 
-/* The top row: the menu on the left, "Get help now" on the right. It keeps its
-   height when empty (D88). */
-.top { display: flex; align-items: center; justify-content: flex-end; min-height: 46.8px; margin-bottom: 7.2px; }
+/* The top row: the menu on the left, "Get help now" on the right. They float: they stay at
+   the top while the page scrolls under them, with nothing behind them, and a tap between
+   them reaches the page (D261). The row keeps its height when empty (D88). "bottom" is for
+   the TEST banner at large sizes: it would push them off a small screen. */
+.top {
+  position: sticky;
+  z-index: 3;
+  top: var(--top-gap);
+  bottom: calc(var(--bar-room, 0px) + 9px);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 46.8px;
+  margin-bottom: 7.2px;
+  pointer-events: none;
+}
+.top button { background: var(--card); box-shadow: 0 2px 8px var(--floating-shadow); pointer-events: auto; }
+/* A little see-through, for these two only, and only where the browser can blur what is
+   behind them, and the phone doesn't ask for more contrast or less see-through. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .top button { background: var(--floating); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .top button { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 .top-button { min-height: 46.8px; padding: 0 18px; font-size: min(0.95rem, max(17.1px, min(var(--page) * 0.066, 25px))); font-weight: 600; }
 
-/* 48px each way. The three lines start level with the page's text, and the button
-   is a little taller than the row without making it taller. */
+/* A circle, as high as "Get help now". × in the menu is the same, in the same place. */
 .menu-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 46.8px;
+  height: 46.8px;
   min-height: 0;
-  margin: -0.9px auto -0.9px -10.99px;
+  margin-right: auto;
   padding: 0;
-  border: none;
-  background: none;
+  border-radius: 50%;
 }
-.menu-lines { width: 25.99px; fill: currentColor; }
+.menu-lines { width: 22px; fill: currentColor; }
 
 .day-note { margin: 0; line-height: var(--row); color: var(--muted); }
 
 a { color: var(--accent); font-weight: 700; }
 
 /* D65: the "All questions" heading and its close button stay pinned to the
-   top while the list scrolls. A solid background, so list items don't show
-   through. No parent element sets overflow, so sticking works. */
+   top while the list scrolls, below the two floating buttons. A solid background, up to the
+   top of the screen, so list items don't show through. No parent element sets overflow, so
+   sticking works. */
 .list-head {
   position: sticky;
-  top: 0;
+  top: var(--top-room);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -188,6 +212,7 @@ a { color: var(--accent); font-weight: 700; }
   background: var(--bg);
   border-bottom: 1px solid var(--edge);
 }
+.list-head::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: calc(var(--top-room) + 1px); background: inherit; }
 .list-head h2 { margin: 0; font-size: min(1.35rem, max(24.3px, min(var(--page) * 0.07, 30px))); }
 .close-button {
   flex-shrink: 0;
@@ -228,6 +253,7 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
   left: calc(var(--menu-left, 18px) - 18px);
   width: min(325.99px, 100% - max(43.99px, 44px));
   border-radius: 0 21.9996px 21.9996px 0;
+  --menu-row: max(var(--menu-top, 0px), var(--top-gap));
   background: var(--bg);
   animation: menu-in 0.22s ease-out;
 }
@@ -241,10 +267,12 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
   overflow-y: auto;
   overscroll-behavior: contain;
   pointer-events: none;
-  padding: max(var(--menu-top, 0px), 9px, env(safe-area-inset-top)) 37.99px max(18px, env(safe-area-inset-bottom)) 18px;
+  padding: calc(var(--menu-row) + 64.8px) 37.99px max(18px, env(safe-area-inset-bottom)) 18px;
+  scroll-padding-top: calc(var(--menu-row) + 54px);
 }
 .menu-scroll button { pointer-events: auto; }
-.menu-top { margin-bottom: 18px; }
+/* × and "Get help now" stay in their place while the items scroll under them. */
+.menu-top { position: absolute; top: var(--menu-row); bottom: auto; left: 18px; right: 18px; margin: 0; }
 .menu-close { font-size: 31.5px; line-height: 1; font-weight: 700; }
 .menu-items { list-style: none; margin: 0; padding: 0; }
 .menu-items li { position: relative; }
@@ -292,8 +320,8 @@ html:has(.menu[open]) { overflow: hidden; } /* the page behind can't be scrolled
 }
 .day-word { margin-right: 0.15em; font-family: var(--font-title); font-weight: 600; }
 
-/* Moving backwards with a keyboard: stop below the pinned bar. */
-.list-head + .question-list .list-entry { scroll-margin-top: 108px; }
+/* Moving backwards with a keyboard: stop below the pinned title too. */
+.list-head + .question-list .list-entry { scroll-margin-top: 140px; }
 
 .past-days-link { margin: 18px 0 0; text-align: center; }
 .day-status { flex-shrink: 0; color: var(--muted); font-size: 0.9rem; }

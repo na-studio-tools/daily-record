@@ -30,7 +30,7 @@ export function appOpened(now: Date): Place {
   }
 }
 
-const isUnderneath = (view: View): view is Underneath => view === 'home' || view === 'checkin' || view === 'list' || view === 'note'
+export const isUnderneath = (view: View): view is Underneath => view === 'home' || view === 'checkin' || view === 'list' || view === 'note'
 
 // Home always works out today's date again, and closes a past day.
 export function goHome(place: Place, now: Date): Place {

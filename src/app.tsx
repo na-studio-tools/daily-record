@@ -18,7 +18,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { AboutPage } from './AboutPage.tsx'
 import { CheckIn, type CheckInControls } from './checkin/CheckIn.tsx'
 import {
-  answersReplaced, appOpened, changeAnAnswer, comeBack, goBack, goHome, openNote, openNoteFromHome, openPage, openPastDay, openToday,
+  answersReplaced, appOpened, changeAnAnswer, comeBack, goBack, goHome, isUnderneath, openNote, openNoteFromHome, openPage, openPastDay, openToday,
   type Page, type Place,
 } from './checkin/comingBack.ts'
 import { createDaySaves } from './checkin/daySaves.ts'
@@ -56,7 +56,9 @@ import { DB_NAME, DB_VERSION, openTrackerDB, type TrackerDatabase } from './stor
 import { scopeFor, showsTestBanner } from './storage/scope.ts'
 import { getStoredQuestionnaire, getTheme, requestPersistenceOnce } from './storage/settings.ts'
 import { createStuckWatch } from './storage/stuck.ts'
+import { createSamePlace, type Kept } from './samePlace.ts'
 import { onTextSizeChange } from './textSize.ts'
+import { keepClearOfTopButtons } from './topButtons.ts'
 
 type DbStatus =
   | { kind: 'opening' }
@@ -108,6 +110,10 @@ export function App() {
   const [pageGuard] = useState(() => createTapGuard())
   // D262: and after the text has changed size, because everything has moved. Back and Next too.
   useLayoutEffect(() => onTextSizeChange(() => pageGuard.screenOpened()), [pageGuard])
+  // D261: nothing a keyboard reaches is left behind the two floating buttons.
+  useEffect(keepClearOfTopButtons, [])
+  // D263: "Back" returns to the same place on the page. The page has moved then, so taps wait.
+  const [samePlace] = useState(() => createSamePlace(() => pageGuard.screenOpened()))
   // D189: the menu is over any page but "Get help now", and only while the
   // database can be used.
   const topRow = useRef<HTMLElement>(null)
@@ -277,6 +283,7 @@ export function App() {
       const next = comeBack(place, new Date())
       setPlace(next)
       if (next.today.date === today.date) return
+      samePlace.forgetAll()
       hasMoved.current = true
       if (next.view === 'home' || next.view === 'pastdays') window.scrollTo(0, 0)
     }
@@ -327,6 +334,8 @@ export function App() {
 
   // Every change of screen, except from one question to the next.
   const move = (change: (place: Place) => Place) => {
+    samePlace.stopWaiting()
+    if (isUnderneath(view)) samePlace.forget('underneath') // an earlier place, unless it is kept below
     hasMoved.current = true
     setPlace(change)
     window.scrollTo(0, 0)
@@ -334,8 +343,19 @@ export function App() {
   const toHome = () => move((p) => goHome(p, new Date()))
   const toPage = (page: Page) => move((p) => openPage(p, page))
   const toPastDays = () => toPage('pastdays')
+  // D263: "Get help now", and the pages from the menu, lead back to the same place on the page.
+  const toPageAndBack = (page: Page, kept: Kept) => {
+    const here = samePlace.here()
+    toPage(page)
+    samePlace.keep(kept, here)
+  }
+  const toHelp = () => toPageAndBack('help', 'help')
   // × on "Past days", and on "All questions".
-  const closeList = () => move((p) => goBack(p, new Date()))
+  const closeList = () => {
+    move((p) => goBack(p, new Date()))
+    if (view === 'help') samePlace.goBackTo('help')
+    else if (view !== 'look' && !isUnderneath(view)) samePlace.goBackTo('underneath')
+  }
   // These also start the 0.4 seconds in which the whole page ignores taps (D194).
   const back = () => {
     pageGuard.screenOpened()
@@ -348,12 +368,17 @@ export function App() {
   const openDay = (day: string) => openScreen((p) => openPastDay(p, day, new Date()))
   // Loading or unloading a question file, or a restore. The page itself stays open.
   const replaceCheckIns = () => {
+    samePlace.forgetAll()
     setPlace((p) => answersReplaced(p, new Date()))
     setReplaced((n) => n + 1)
   }
 
   // Today's check-in stays on its question. "Home" in the menu closes a past day.
-  const chooseFromMenu = (item: MenuItem) => (item === 'home' ? toHome() : toPage(item))
+  const chooseFromMenu = (item: MenuItem) => {
+    if (item === 'home') toHome()
+    else if (isUnderneath(view)) toPageAndBack(item, 'underneath')
+    else toPage(item) // over another page: "Back" still leads to what is underneath both
+  }
 
   // Everything two open check-ins share. Each has its own day in its key, so an answer
   // always goes to the day it was given on (D194).
@@ -406,7 +431,7 @@ export function App() {
       <header class="top" ref={topRow}>
         {ready && view !== 'help' && <MenuButton button={menuButton} onOpen={() => setPlace((p) => ({ ...p, menuOpen: true }))} />}
         {view !== 'help' && (
-          <button type="button" class="top-button help-button" onClick={() => toPage('help')}>
+          <button type="button" class="top-button help-button" onClick={toHelp}>
             Get help now
           </button>
         )}
@@ -584,7 +609,7 @@ export function App() {
           topRow={topRow}
           onClose={() => setPlace((p) => ({ ...p, menuOpen: false }))}
           onChoose={chooseFromMenu}
-          onHelp={() => toPage('help')}
+          onHelp={toHelp}
         />
       )}
     </main>

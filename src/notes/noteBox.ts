@@ -14,10 +14,14 @@ export function linesThatFit(doneEnds: number, screenHeight: number, lineHeight:
 interface Span { top: number; bottom: number }
 
 // With the on-screen keyboard open: how far to scroll so that the whole box is in the part
-// of the screen that is left. 0 = it is, or it is too tall for that part. Then the browser
+// of the screen that is left, below the two floating buttons if it fits there (D263).
+// buttonsEnd: where they end. 0 = it is, or it is too tall for that part. Then the browser
 // alone keeps the line that is being typed in view.
-export function scrollToShow(box: Span, visible: Span): number {
-  if (box.bottom - box.top > visible.bottom - visible.top) return 0
+export function scrollToShow(box: Span, screen: Span, buttonsEnd: number): number {
+  const height = box.bottom - box.top
+  const below = { top: Math.max(screen.top, buttonsEnd), bottom: screen.bottom }
+  const visible = height <= below.bottom - below.top ? below : screen
+  if (height > visible.bottom - visible.top) return 0
   if (box.bottom > visible.bottom) return box.bottom - visible.bottom
   return Math.min(0, box.top - visible.top)
 }

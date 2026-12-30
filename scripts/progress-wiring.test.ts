@@ -144,7 +144,7 @@ describe('the bottom bar (D186, D187)', () => {
   it('the page leaves room for it, measured, and never scrolls by itself after a save', () => {
     expect(frame).toContain("page.style.setProperty('--bar-room', `${room}px`)")
     expect(frame).toContain('new ResizeObserver(measure)')
-    expect(css.match(/var\(--bar-room, 0px\)/g)).toHaveLength(2) // the page's end, and keyboard scrolling
+    expect(css.match(/var\(--bar-room, 0px\)/g)).toHaveLength(3) // the page's end, keyboard scrolling, and the two floating buttons (D261)
     // The one scroll here is for a keyboard moving to something behind the bar.
     expect(frame.match(/scrollBy|scrollTo|scrollIntoView/g)).toEqual(['scrollBy'])
     expect(frame).toMatch(/if \(!item\?\.matches\(':focus-visible'\)[^\n]*\) return/)

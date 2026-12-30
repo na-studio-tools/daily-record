@@ -38,10 +38,10 @@ describe('where the menu is', () => {
 
   it('each leads to its page, from the top of the page, and closes the menu', () => {
     // Closing the menu, and where each page goes back to, are tested in comingBack.test.ts.
-    expect(app).toContain("const chooseFromMenu = (item: MenuItem) => (item === 'home' ? toHome() : toPage(item))")
+    expect(app).toMatch(/const chooseFromMenu = \(item: MenuItem\) => \{\s*if \(item === 'home'\) toHome\(\)\s*else if \(isUnderneath\(view\)\) toPageAndBack\(item, 'underneath'\)\s*else toPage\(item\)/)
     expect(app).toContain('const toHome = () => move((p) => goHome(p, new Date()))')
     expect(app).toContain('const toPage = (page: Page) => move((p) => openPage(p, page))')
-    expect(app).toMatch(/const move = [^{]*\{\s*hasMoved\.current = true\s*setPlace\(change\)\s*window\.scrollTo\(0, 0\)\s*\}/)
+    expect(app).toMatch(/const move = [^{]*\{\s*samePlace\.stopWaiting\(\)[^\n]*\n[^\n]*samePlace\.forget\('underneath'\)[^\n]*\n\s*hasMoved\.current = true\s*setPlace\(change\)\s*window\.scrollTo\(0, 0\)\s*\}/)
     for (const view of ['setup', 'backup', 'dailyreminder', 'customise', 'about']) expect(app).toContain(`{ready && view === '${view}' && `)
     expect(read('../src/SetupPage.tsx')).toContain('Question file</h2>')
   })

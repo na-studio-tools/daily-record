@@ -16,13 +16,13 @@ const header = app.slice(app.indexOf('<header class="top"'), app.indexOf('</head
 
 describe('"Get help now" in the header (D88)', () => {
   it('is hidden on the help page only, so it stays on every other screen', () => {
-    expect(header).toMatch(/\{view !== 'help' && \(\s*<button type="button" class="top-button help-button" onClick=\{\(\) => toPage\('help'\)\}>\s*Get help now\s*<\/button>\s*\)\}/)
+    expect(header).toMatch(/\{view !== 'help' && \(\s*<button type="button" class="top-button help-button" onClick=\{toHelp\}>\s*Get help now\s*<\/button>\s*\)\}/)
     expect(app.match(/class="top-button help-button"/g)).toHaveLength(1)
   })
 
   it('shares the header only with the menu, which is at the other end of the row (D189)', () => {
     expect(header.match(/<(button|[A-Z]\w*)/g)).toEqual(['<MenuButton', '<button'])
-    expect(css).toMatch(/\.menu-button \{[^}]*margin: -0\.9px auto -0\.9px -10\.99px;/)
+    expect(css).toMatch(/\.menu-button \{[^}]*margin-right: auto;/)
     expect(app).toContain("const onCheckIn = ready !== null && (view === 'checkin' || view === 'list')")
   })
 

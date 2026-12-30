@@ -178,6 +178,17 @@ describe.each(THEMES)('%s is easy to see', (theme) => {
     expect(at('--main-text', '--accent')).toBeGreaterThanOrEqual(4.5) // "Shown"
   })
 
+  it('the two floating buttons, over anything the page can show (D261)', () => {
+    const [r, g, b, share] = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(c['--floating'])!.slice(1).map(Number)
+    expect(share).toBe(0.72)
+    const over = (behind: string) => `#${[r, g, b].map((v, i) => Math.round(v * share + parseInt(behind.slice(1 + 2 * i, 3 + 2 * i), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`
+    expect(over('#fffdf7')).toBe(c['--card']) // the colour of a card
+    // The black button included, and black and white, for whatever the blur mixes.
+    const behind = [...Object.values(c), ...Object.values(colours(theme, true))].filter((value) => /^#/.test(value))
+    expect(behind).toContain(c['--main-bg'])
+    for (const colour of [...behind, '#000000', '#ffffff']) expect(contrast(c['--text'], over(colour)), colour).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('the same on a past day', () => {
     const past = colours(theme, true)
     for (const under of ['--bg', '--card', '--panel']) expect(contrast(past['--accent'], past[under]), under).toBeGreaterThanOrEqual(4.5)

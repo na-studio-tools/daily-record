@@ -77,13 +77,14 @@ export function Menu({ topRow, onClose, onChoose, onHelp }: {
       {/* Screen readers and keyboards close it with × or Escape instead. */}
       <div class="menu-beside" aria-hidden="true" onClick={() => guard.answer(onClose)} />
       <div class="menu-panel" ref={panel}>
+        {/* Not inside the part that scrolls, so these two stay in their place (D261). */}
+        <div class="top menu-top">
+          <button type="button" class="menu-button menu-close" aria-label="Close menu" onClick={() => guard.answer(onClose)}>
+            <span aria-hidden="true">×</span>
+          </button>
+          <button type="button" class="top-button help-button" onClick={() => isSliding() || onHelp()}>Get help now</button>
+        </div>
         <div class="menu-scroll">
-          <div class="top menu-top">
-            <button type="button" class="menu-button menu-close" aria-label="Close menu" onClick={() => guard.answer(onClose)}>
-              <span aria-hidden="true">×</span>
-            </button>
-            <button type="button" class="top-button help-button" onClick={() => isSliding() || onHelp()}>Get help now</button>
-          </div>
           <ul class="menu-items">
             {ITEMS.map((item) => (
               <li key={item.goesTo}>

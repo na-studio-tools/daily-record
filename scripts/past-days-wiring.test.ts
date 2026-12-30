@@ -83,7 +83,7 @@ describe("today's check-in stays open underneath a past day (D194)", () => {
   it('a new check-in day, a restore, and loading or unloading a question file replace both', () => {
     // The day: today's has it in its key, and coming back closes the past one (comingBack.test.ts).
     expect(app).toContain('const answerSet = scope ? `${scope.dataset}|${scope.instrumentId}|${replaced}` : \'\'')
-    expect(app).toMatch(/const replaceCheckIns = \(\) => \{\s*setPlace\(\(p\) => answersReplaced\(p, new Date\(\)\)\)\s*setReplaced\(\(n\) => n \+ 1\)/)
+    expect(app).toMatch(/const replaceCheckIns = \(\) => \{\s*samePlace\.forgetAll\(\)\s*setPlace\(\(p\) => answersReplaced\(p, new Date\(\)\)\)\s*setReplaced\(\(n\) => n \+ 1\)/)
     expect(app).toMatch(/onChanged=\{\(loaded\) => \{\s*replaceCheckIns\(\)/)
     expect(app).toMatch(/onRestored=\{\(\) => \{\s*notes\.restored\(\)\s*replaceCheckIns\(\)/)
   })
@@ -163,7 +163,7 @@ describe('ways to the list (D189)', () => {
   })
 
   it('closing the list goes back to where it was opened from, by the tested rule (comingBack.test.ts)', () => {
-    expect(app).toContain('const closeList = () => move((p) => goBack(p, new Date()))')
+    expect(app).toMatch(/const closeList = \(\) => \{\s*move\(\(p\) => goBack\(p, new Date\(\)\)\)/)
     expect(app).toMatch(/onOpen=\{openDay\}\s*onClose=\{closeList\}/)
     expect(app).toContain('onCloseList: closeList,')
   })

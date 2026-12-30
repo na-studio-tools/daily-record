@@ -15,9 +15,12 @@ it('5 to 7 lines, as many as let "Done" fit on the screen', () => {
 
 it('scrolls just enough to bring the whole box above the keyboard', () => {
   const visible = { top: 0, bottom: 380 }
-  expect(scrollToShow({ top: 100, bottom: 300 }, visible)).toBe(0)
-  expect(scrollToShow({ top: 266, bottom: 441 }, visible)).toBe(61)
-  expect(scrollToShow({ top: -40, bottom: 135 }, visible)).toBe(-40)
+  expect(scrollToShow({ top: 100, bottom: 300 }, visible, 64)).toBe(0)
+  expect(scrollToShow({ top: 266, bottom: 441 }, visible, 64)).toBe(61)
+  expect(scrollToShow({ top: -40, bottom: 135 }, visible, 64)).toBe(-104) // and below the two floating buttons (D263)
+  expect(scrollToShow({ top: 30, bottom: 200 }, { top: 90, bottom: 380 }, 64)).toBe(-60) // the phone has moved them off the screen
+  // It fits on the screen, but not below the buttons: then its end counts.
+  expect(scrollToShow({ top: 100, bottom: 460 }, visible, 64)).toBe(80)
   // Too tall for what is left, such as a phone on its side: the browser follows the typed line.
-  expect(scrollToShow({ top: 266, bottom: 441 }, { top: 0, bottom: 150 })).toBe(0)
+  expect(scrollToShow({ top: 266, bottom: 441 }, { top: 0, bottom: 150 }, 64)).toBe(0)
 })

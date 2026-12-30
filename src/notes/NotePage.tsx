@@ -9,6 +9,7 @@ import { dayHeading, dayLabel } from '../checkin/day.ts'
 import { DayTab } from '../checkin/QuestionFrame.tsx'
 import { createTapGuard } from '../checkin/tapGuard.ts'
 import { onTextSizeChange } from '../textSize.ts'
+import { topButtonsEnd } from '../topButtons.ts'
 import { linesThatFit, MOST_LINES, scrollToShow } from './noteBox.ts'
 import type { Note } from './noteEditor.ts'
 import { noteLabel, noteTitle, problemWords } from './noteWords.ts'
@@ -188,7 +189,8 @@ function fitBox(page: HTMLElement, box: HTMLTextAreaElement) {
 }
 
 // While the phone's keyboard is open, the page gets as much room at its end as the keyboard
-// covers, and scrolls just enough to bring the whole box above it.
+// covers, and scrolls just enough to bring the whole box above it, and below the two buttons
+// at the top if there is room.
 function keepAboveKeyboard(page: HTMLElement, box: HTMLTextAreaElement): (() => void) | undefined {
   const visible = window.visualViewport
   if (!visible) return
@@ -197,7 +199,7 @@ function keepAboveKeyboard(page: HTMLElement, box: HTMLTextAreaElement): (() => 
     const covered = isTyping && visible.scale === 1 ? Math.max(0, document.documentElement.clientHeight - visible.height) : 0
     page.style.setProperty('--keyboard-room', `${covered}px`)
     if (covered === 0) return
-    window.scrollBy(0, scrollToShow(box.getBoundingClientRect(), { top: visible.offsetTop, bottom: visible.offsetTop + visible.height - 8 }))
+    window.scrollBy(0, scrollToShow(box.getBoundingClientRect(), { top: visible.offsetTop, bottom: visible.offsetTop + visible.height - 8 }, topButtonsEnd() + 8))
   }
   visible.addEventListener('resize', show)
   box.addEventListener('focus', show)

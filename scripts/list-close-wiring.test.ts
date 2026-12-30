@@ -76,7 +76,7 @@ describe('"All questions" close button (D65)', () => {
   it('the top bar sticks to the top with a solid background', () => {
     const head = rule('.list-head')
     expect(head).toMatch(/position:\s*sticky/)
-    expect(head).toMatch(/top:\s*0/)
+    expect(head).toContain('top: var(--top-room);') // below the two floating buttons (D261)
     expect(head).toMatch(/background:\s*var\(--bg\)/)
   })
 
