@@ -12,10 +12,19 @@ const OTHERS: NoteProblem[] = [{ kind: 'too-long', over: 5 }, { kind: 'changed-e
 
 describe('the button on a question', () => {
   it('with and without a note', () => {
-    expect(questionButton(note(false), true)).toEqual({ words: '+ Day note', name: 'Add a note about today', failed: false })
-    expect(questionButton(note(true), true)).toEqual({ words: 'Day note', name: 'Change your note about today', failed: false })
+    expect(questionButton(note(false), true)).toEqual({ words: '+ Note', name: 'Add a note about today', failed: false })
+    expect(questionButton(note(true), true)).toEqual({ words: 'Note', name: 'Change your note about today', failed: false })
     expect(questionButton(note(false), false).name).toBe('Add a note about this day')
     expect(questionButton(note(true), false).name).toBe('Change your note about this day')
+  })
+
+  it('the name for screen readers has the words on the button in it (D258)', () => {
+    for (const isToday of [true, false]) {
+      for (const state of [note(false), note(true), note(true, NOT_SAVED), note(false, NOT_REMOVED)]) {
+        const { words, name } = questionButton(state, isToday)
+        expect(name!.toLowerCase()).toContain(words.replace('+ ', '').toLowerCase())
+      }
+    }
   })
 
   it('not saved', () => {

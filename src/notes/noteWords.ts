@@ -17,7 +17,8 @@ export interface NoteButton {
 
 type State = Pick<Note, 'hasWords' | 'problem'>
 
-// On a question: short, because it shares its row with "✓ Saved".
+// On a question: short, because it shares its row with "✓ Saved" (D258). The name for
+// screen readers always has the button's own words in it.
 export function questionButton(note: State, isToday: boolean): NoteButton {
   const problem = note.problem()
   if (problem) {
@@ -25,8 +26,8 @@ export function questionButton(note: State, isToday: boolean): NoteButton {
     return { words, name: `${words}. Open it.`, failed: true }
   }
   return note.hasWords()
-    ? { words: 'Day note', name: `Change your note about ${dayWord(isToday)}`, failed: false }
-    : { words: '+ Day note', name: `Add a note about ${dayWord(isToday)}`, failed: false }
+    ? { words: 'Note', name: `Change your note about ${dayWord(isToday)}`, failed: false }
+    : { words: '+ Note', name: `Add a note about ${dayWord(isToday)}`, failed: false }
 }
 
 // On "Done".
